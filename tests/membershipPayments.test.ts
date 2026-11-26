@@ -18,7 +18,7 @@ import {
 const now = new Date('2026-10-17T15:00:00Z');
 test('billing period keeps full desktop label and compact month-year for mobile', () => {
   assert.equal(billingPeriodLabel('2026-11'), 'noviembre de 2026');
-  const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
+  const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   for (const [index, month] of months.entries()) {
     assert.equal(billingPeriodShortLabel(`2026-${String(index + 1).padStart(2, '0')}`), `${month}-26`);
   }
