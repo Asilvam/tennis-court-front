@@ -25,6 +25,52 @@ export interface BillingContext {
   dues: MembershipDue[];
   billing?: { minimumStartPeriod: string; currentPeriod: string };
 }
+
+export function mandatoryActiveCargaDueIds(context: BillingContext, currentPeriod: string): string[] {
+  const activeCargaIds = new Set(
+    context.members
+      .filter(
+        (person) =>
+          person.active &&
+          person.enrolled &&
+          ['carga', 'familiar'].includes(person.memberType.trim().toLowerCase()),
+      )
+      .map((person) => person.id),
+  );
+  return context.dues
+    .filter(
+      (due) =>
+        due.status === 'OPEN' &&
+        due.period <= currentPeriod &&
+        activeCargaIds.has(due.beneficiaryId),
+    )
+    .map((due) => due.id);
+}
+
+export function reconcileMandatoryCargaSelection(
+  context: BillingContext,
+  selected: string[],
+  currentPeriod: string,
+  actorCanPay: boolean,
+): string[] {
+  if (!actorCanPay) return [];
+  const eligibleIds = new Set(
+    context.members.filter((person) => person.active && person.enrolled).map((person) => person.id),
+  );
+  const availableIds = new Set(
+    context.dues
+      .filter(
+        (due) =>
+          due.status === 'OPEN' && due.period <= currentPeriod && eligibleIds.has(due.beneficiaryId),
+      )
+      .map((due) => due.id),
+  );
+  return [...new Set([
+    ...selected.filter((id) => availableIds.has(id)),
+    ...mandatoryActiveCargaDueIds(context, currentPeriod),
+  ])];
+}
+
 export interface BillingMemberRow extends BillingPerson {
   amount: number | null;
   status: string;

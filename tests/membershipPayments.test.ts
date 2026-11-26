@@ -7,8 +7,10 @@ import {
   billingToday,
   billingPeriodLabel,
   billingPeriodShortLabel,
+  mandatoryActiveCargaDueIds,
   paymentMethodLabel,
   paymentStatusLabel,
+  reconcileMandatoryCargaSelection,
   selectedDuesTotal,
   toggleDueSelection,
   type BankDraft,
@@ -159,6 +161,29 @@ test('automatically totals full dues of the selected titular and carga only', ()
   assert.equal(selectedDuesTotal(context.dues, ['t-oct', 'c-oct']), 230);
   assert.equal(selectedDuesTotal(context.dues, ['t-oct']), 180);
   assert.equal(selectedDuesTotal(context.dues, ['c-oct']), 50);
+});
+test('active enrolled cargas are selected by default and cannot be dropped on refresh', () => {
+  assert.deepEqual(mandatoryActiveCargaDueIds(context, '2026-11'), ['c-oct']);
+  assert.deepEqual(reconcileMandatoryCargaSelection(context, [], '2026-11', true), ['c-oct']);
+  assert.deepEqual(
+    reconcileMandatoryCargaSelection(context, ['t-nov'], '2026-11', true),
+    ['t-nov', 'c-oct'],
+  );
+  assert.deepEqual(reconcileMandatoryCargaSelection(context, ['c-oct'], '2026-11', false), []);
+});
+test('only open current-or-past dues of active enrolled cargas are mandatory', () => {
+  const household = structuredClone(context);
+  household.members.push(
+    { ...household.members[1], id: 'inactive-carga', active: false },
+    { ...household.members[1], id: 'unenrolled-carga', enrolled: false },
+  );
+  household.dues.push(
+    { ...household.dues[2], id: 'inactive-due', beneficiaryId: 'inactive-carga' },
+    { ...household.dues[2], id: 'unenrolled-due', beneficiaryId: 'unenrolled-carga' },
+    { ...household.dues[2], id: 'future-due', period: '2026-12' },
+    { ...household.dues[2], id: 'paid-due', status: 'PAID' },
+  );
+  assert.deepEqual(mandatoryActiveCargaDueIds(household, '2026-11'), ['c-oct']);
 });
 test('the automatic amount resets to zero when selection is cleared', () => {
   assert.equal(selectedDuesTotal(context.dues, []), 0);

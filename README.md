@@ -115,6 +115,12 @@ sin incluir inactivos, ya habilitados o casos en revision ni confirmar el lote.
 [Contrato de generacion](../tennis-app-backend/docs/membership-generation-stage-2.md).
 Sin nuevas env, activacion, pagos reales ni certificacion en dispositivos fisicos.
 
+Etapa 3 conectada: `tests/e2e/membershipStage3.mjs` se ejecuta desde el arnes
+`test/membership-stage3.e2e.ts` del backend original. Usa React real y APIs Nest
+con JWT/MongoDB temporal, no mocks de mensualidades. Proveedor MP simulado.
+[Arquitectura y guia de pruebas aisladas](../tennis-app-backend/docs/membership-connected-stage-3.md).
+La aceptacion fisica en iPhone/iPad sigue separada; no se autoriza despliegue.
+
 Correccion local del menu tactil:
 [diagnostico, cambios y pruebas](docs/navigation-touch-fix.md). Oculta el menu
 vacio sin login y evita su cierre antes del clic de Mi historial/Logout en iPad.
@@ -222,7 +228,7 @@ npm run test:password-recovery
 
 ## Monthly Membership Payments
 
-Members use **Mis mensualidades** (`/monthlypayments`) for arrears, the current month and payment history. A titular may also select linked cargas. Mercado Pago results are verified by the backend; returning to the app never confirms money by itself.
+Members use **Mis mensualidades** (`/monthlypayments`) for arrears, the current month and payment history. The titular pays their own dues and those of linked cargas. Open dues through the current month for active, enrolled cargas are preselected and cannot be unchecked in the portal; a carga can consult their dues and history but cannot start a payment. Mercado Pago results are verified by the backend; returning to the app never confirms money by itself.
 
 Admins enter **Administrar usuarios → Pagos del socio** or **Mensualidades CTQ** (`/adminpayments`). The new stage 1 is implemented and tested locally, not deployed automatically:
 

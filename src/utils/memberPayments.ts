@@ -55,6 +55,8 @@ export function selectableMemberDues(dues: MembershipDue[], beneficiaryIds: stri
 
 export interface MembershipAccess {
   financiallyRestricted: boolean;
+  canPay?: boolean;
+  householdHasOverdueDues?: boolean;
   canReserve?: boolean;
   reason: string | null;
   mpEnabled: boolean;
