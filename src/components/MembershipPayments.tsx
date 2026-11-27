@@ -7,7 +7,7 @@ import { faArrowLeft, faArrowRight, faCreditCard, faRotateRight } from '@fortawe
 import { useAuth } from './useAuth';
 import { LoadingSpinner } from './LoadingSpinner';
 import { MembershipBillingSelect } from './MembershipBillingSelect';
-import { BillingContext, BillingPayment, billingMoney, billingPeriodLabel, billingToday, mandatoryActiveCargaDueIds, paymentMethodLabel, paymentStatusLabel, reconcileMandatoryCargaSelection, selectedDuesTotal, toggleDueSelection } from '../utils/membershipPayments';
+import { BillingContext, BillingPayment, billingMoney, billingPeriodLabel, billingToday, mandatoryFamilyDueIds, paymentMethodLabel, paymentStatusLabel, selectedDuesTotal } from '../utils/membershipPayments';
 import { legacyMembershipReturn, memberCheckoutIdentity, MemberPaymentState, MembershipAccess, membershipReference, safeMembershipCheckoutUrl, selectableMemberDues } from '../utils/memberPayments';
 import '../styles/MembershipPayments.css';
 
@@ -15,7 +15,6 @@ interface PortalContext extends BillingContext { access: MembershipAccess; curre
 interface History { items: BillingPayment[]; total: number; pageSize: number }
 const api = `${import.meta.env.VITE_API_URL}/membership-billing`;
 const canPay = (context: PortalContext) => context.access.canPay ?? (
-  context.access.role === 'admin' ||
   context.members.some(person => person.id === context.memberId && person.memberType === 'Titular')
 );
 const errorText = (error: unknown) => {
@@ -40,7 +39,6 @@ function MembershipPaymentsPortal() {
     return membershipReference(rawReference) ? rawReference : membershipReference(saved) ? saved : '';
   });
   const [context, setContext] = useState<PortalContext | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
   const [tab, setTab] = useState('dues');
   const [beneficiary, setBeneficiary] = useState('');
   const [page, setPage] = useState(1);
@@ -56,8 +54,6 @@ function MembershipPaymentsPortal() {
   const loadHome = useCallback(async () => {
     const { data } = await axios.post<PortalContext>(`${api}/me/dues`, {}, { headers: headers(), timeout: 20000 });
     setContext(data);
-    const currentPeriod = data.currentPeriod || billingToday().slice(0, 7);
-    setSelected(previous => reconcileMandatoryCargaSelection(data, previous, currentPeriod, canPay(data)));
     return data;
   }, [headers]);
   useEffect(() => {
@@ -113,6 +109,9 @@ function MembershipPaymentsPortal() {
     setReference(value);
     setParams({ reference: value }, { replace: true });
   };
+  const currentPeriod = context?.currentPeriod || billingToday().slice(0, 7);
+  const actorCanPay = context ? canPay(context) : false;
+  const selected = context && actorCanPay ? mandatoryFamilyDueIds(context, currentPeriod) : [];
   const reconcile = async () => {
     setBusy(true);
     try {
@@ -155,11 +154,7 @@ function MembershipPaymentsPortal() {
   };
 
   const eligible = context?.members.filter(person => person.active && person.enrolled).map(person => person.id) || [];
-  const visibleDues = selectableMemberDues(context?.dues || [], eligible, context?.currentPeriod || billingToday().slice(0, 7));
-  const actorCanPay = context ? canPay(context) : false;
-  const mandatoryCargaDues = new Set(context
-    ? mandatoryActiveCargaDueIds(context, context.currentPeriod || billingToday().slice(0, 7))
-    : []);
+  const visibleDues = selectableMemberDues(context?.dues || [], eligible, currentPeriod);
   const total = selectedDuesTotal(context?.dues || [], selected);
   const resumeUrl = safeMembershipCheckoutUrl(payment?.initPoint);
   return <main className="member-payments" aria-busy={busy || loading}>
@@ -175,25 +170,21 @@ function MembershipPaymentsPortal() {
     </section>}
     <div className="mp-tabs" role="tablist" aria-label="Mensualidades"><button role="tab" id="mp-dues-tab" aria-controls="mp-dues-panel" aria-selected={tab === 'dues'} onClick={() => setTab('dues')}>Cuotas</button><button role="tab" id="mp-history-tab" aria-controls="mp-history-panel" aria-selected={tab === 'history'} onClick={() => setTab('history')}>Historial de pagos</button></div>
     {loading ? <div className="mp-loading"><LoadingSpinner size={56} /></div> : !context ? <p>No se pudieron cargar tus mensualidades. Vuelve a intentarlo con el botón actualizar.</p> : tab === 'dues' ? <section id="mp-dues-panel" role="tabpanel" aria-labelledby="mp-dues-tab">
-      <div className="mp-filters"><span>Vencimiento: día 5 del mes siguiente</span></div>
+      <div className="mp-filters"><span>Cuotas hasta el mes en curso</span></div>
       {context.members.map(person => <section className="mp-beneficiary" key={person.id}>
         <h2>{person.name} <small>{person.memberType}</small></h2>
         {!person.active || !person.enrolled ? <p>Requiere revisión administrativa antes de generar cuotas.</p> : <>
-          <div className="mp-dues">{visibleDues.filter(due => due.beneficiaryId === person.id).map(due => {
-            const requiredForTitular = mandatoryCargaDues.has(due.id);
-            return (
-              <label className={`mp-due${actorCanPay ? '' : ' mp-due--readonly'}`} key={due.id}>
-                {actorCanPay && <input type="checkbox" aria-label={`${person.name}, ${billingPeriodLabel(due.period)}${requiredForTitular ? ', incluida obligatoriamente en el pago del titular' : ''}`} checked={selected.includes(due.id)} disabled={busy || requiredForTitular} onChange={() => setSelected(previous => toggleDueSelection(visibleDues, previous, due.id))} />}
-                <span>{billingPeriodLabel(due.period)}{due.pricingMode === 'TEST' && <small className="mp-test">Prueba</small>}{requiredForTitular && <small className="mp-required">Incluida en el pago del titular</small>}</span>
+          <div className="mp-dues">{visibleDues.filter(due => due.beneficiaryId === person.id).map(due => (
+              <div className="mp-due mp-due--readonly" key={due.id}>
+                <span>{billingPeriodLabel(due.period)}{due.pricingMode === 'TEST' && <small className="mp-test">Prueba</small>}</span>
                 <strong>{billingMoney(due.amount)}</strong>
-              </label>
-            );
-          })}</div>
+              </div>
+          ))}</div>
           {!visibleDues.some(due => due.beneficiaryId === person.id) && <p className="mp-empty">Sin cuotas por pagar en este período.</p>}
         </>}
       </section>)}
       {actorCanPay ? <>
-        <div className="mp-checkout"><div><span>{selected.length} cuota(s) seleccionadas</span><strong>{billingMoney(total)}</strong></div><button className="mp-primary" disabled={busy || !selected.length || !context.access.mpEnabled} onClick={checkout}>{busy ? <LoadingSpinner size={22} /> : <FontAwesomeIcon icon={faCreditCard} />} Pagar con Mercado Pago</button></div>
+        <div className="mp-checkout"><div><span>{selected.length} cuotas incluidas en el pago</span><strong>{billingMoney(total)}</strong></div><button className="mp-primary" disabled={busy || !selected.length || !context.access.mpEnabled} onClick={checkout}>{busy ? <LoadingSpinner size={22} /> : <FontAwesomeIcon icon={faCreditCard} />} Pagar con Mercado Pago</button></div>
         {!context.access.mpEnabled && <p className="mp-empty">El pago en línea aún no está habilitado. Los pagos bancarios se registran con administración.</p>}
       </> : <p className="mp-empty">Las cuotas del grupo familiar las paga el titular. Puedes consultar tus cuotas e historial, pero no iniciar un pago.</p>}
     </section> : <section id="mp-history-panel" role="tabpanel" aria-labelledby="mp-history-tab">

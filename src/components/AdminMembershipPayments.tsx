@@ -28,6 +28,7 @@ import {
   billingMoney,
   billingPeriodLabel,
   billingToday,
+  mandatoryFamilyDueIds,
   paymentMethodLabel,
   paymentStatusLabel,
   selectedDuesTotal,
@@ -77,7 +78,10 @@ function BankPaymentForm({
   backLabel?: string;
 }) {
   const initialDate = useRef(billingToday());
-  const [selected, setSelected] = useState<string[]>([]);
+  const [optionalSelection, setOptionalSelection] = useState<string[]>([]);
+  const currentPeriod = context.billing?.currentPeriod || billingToday().slice(0, 7);
+  const required = new Set(mandatoryFamilyDueIds(context, currentPeriod));
+  const selected = [...required, ...optionalSelection];
   const [draft, setDraft] = useState<Omit<BankDraft, 'amount'>>({
     method: 'BANK_TRANSFER',
     payerId: context.memberId,
@@ -92,7 +96,7 @@ function BankPaymentForm({
   const request = useRef<{ key: string; hash: string }>();
   const reviewedReference = useRef<string>();
   const dirty =
-    selected.length > 0 ||
+    optionalSelection.length > 0 ||
     draft.method !== 'BANK_TRANSFER' ||
     draft.payerId !== context.memberId ||
     draft.receivedDate !== initialDate.current ||
@@ -222,10 +226,11 @@ function BankPaymentForm({
                       <input
                         type="checkbox"
                         checked={selected.includes(row.id)}
-                        disabled={row.status !== 'OPEN' || !person.active || !person.enrolled}
+                        disabled={required.has(row.id) || row.status !== 'OPEN' || !person.active || !person.enrolled}
                         onChange={() => {
-                          setSelected((previous) =>
-                            toggleDueSelection(context.dues, previous, row.id),
+                          setOptionalSelection(
+                            toggleDueSelection(context.dues, selected, row.id)
+                              .filter((id) => !required.has(id)),
                           );
                           change('verified', false);
                         }}
@@ -235,7 +240,7 @@ function BankPaymentForm({
                         <small>
                           {row.status !== 'OPEN'
                             ? paymentStatusLabel(row.status)
-                            : `Hasta ${dateLabel(new Date(new Date(row.dueAt).getTime() - 1).toISOString())}`}
+                            : `Hasta ${dateLabel(new Date(new Date(row.dueAt).getTime() - 1).toISOString())}${required.has(row.id) ? ' · Incluida' : ''}`}
                         </small>
                       </span>
                       <strong>
@@ -458,17 +463,30 @@ export default function AdminMembershipPayments() {
     const version = requestVersion.current;
     setLoading(true);
     try {
-      const response = await axios.get<BillingContext>(
-        `${endpoint}/members/${id}`,
-        { headers: auth() },
+      const getMember = (id: string) => axios.get<BillingContext>(
+        `${endpoint}/members/${encodeURIComponent(id)}`, { headers: auth() },
       );
+      const response = await getMember(id);
       if (version !== requestVersion.current) return;
       const person = response.data.members.find(member => member.id === id);
-      if (!person?.active || !person.enrolled || !response.data.dues.some(due => due.status === 'OPEN' && response.data.members.some(member => member.id === due.beneficiaryId && member.active && member.enrolled))) {
+      if (!person?.active || !person.enrolled) {
         await Swal.fire({ icon: 'info', title: 'Sin cuotas disponibles', text: 'Revisa las cuotas del socio antes de registrar un pago.', confirmButtonText: 'Aceptar' });
         return;
       }
-      setContext(response.data);
+      if (person.memberType !== 'Titular' && !person.titularId)
+        throw new Error('Asocia un titular activo a la carga antes de registrar el pago.');
+      const family = person.titularId && person.memberType !== 'Titular'
+        ? (await getMember(person.titularId)).data
+        : response.data;
+      if (version !== requestVersion.current) return;
+      const titular = family.members.find((row) => row.id === family.memberId);
+      if (!titular?.active || titular.memberType !== 'Titular')
+        throw new Error('El grupo familiar no tiene un titular activo.');
+      if (!family.dues.some(due => due.status === 'OPEN' && family.members.some(member => member.id === due.beneficiaryId && member.active && member.enrolled))) {
+        await Swal.fire({ icon: 'info', title: 'Sin cuotas disponibles', text: 'No hay cuotas abiertas en el grupo familiar.', confirmButtonText: 'Aceptar' });
+        return;
+      }
+      setContext(family);
       if (memberId) setMemberDetails(response.data);
     } catch (error) {
       if (version === requestVersion.current) await notice('No se pudieron consultar las cuotas', error);

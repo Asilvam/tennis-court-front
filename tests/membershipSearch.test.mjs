@@ -173,8 +173,31 @@ test('opening payment only reads existing dues; it never prepares months',async(
   const request=h.requests.at(-1);
   assert.ok(request.url.endsWith(`/members/${id}`));
   assert.equal(request.options.params,undefined);
-  request.resolve({data:{memberId:id,members:[{id,name:'Fixture',active:true,enrolled:true}],dues:[]}});
+  request.resolve({data:{memberId:id,members:[{id,name:'Fixture',memberType:'Titular',active:true,enrolled:true}],dues:[]}});
   await flush();
   assert.equal(h.dialogs.at(-1).title,'Sin cuotas disponibles');
   assert.equal(h.requests.length,3);
+});
+test('opening a manual payment from a carga loads the full family', async () => {
+  const id = '111111111111111111111111';
+  const titularId = '222222222222222222222222';
+  const carga = { id, titularId, name: 'Carga fixture', active: true, enrolled: true, memberType: 'Carga' };
+  const titular = { id: titularId, name: 'Titular fixture', active: true, enrolled: true, memberType: 'Titular' };
+  find(node => node.props?.['aria-label'] === 'Actualizar mensualidades').props.onClick();
+  render();
+  await finish(h.requests.at(-1), [carga]);
+  find(node => node.props?.['aria-label'] === 'Registrar pago de Carga fixture').props.onClick();
+  render();
+  h.requests.at(-1).resolve({ data: { memberId: id, members: [carga], dues: [] } });
+  await flush();
+  const familyRequest = h.requests.at(-1);
+  assert.ok(familyRequest.url.endsWith(`/members/${titularId}`));
+  const family = {
+    memberId: titularId,
+    members: [titular, carga],
+    dues: [{ id: 'carga-due', status: 'OPEN', beneficiaryId: id }],
+  };
+  familyRequest.resolve({ data: family });
+  await flush();
+  assert.equal(find(node => node.props?.context === family)?.props.context.memberId, titularId);
 });

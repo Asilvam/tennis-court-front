@@ -7,10 +7,9 @@ import {
   billingToday,
   billingPeriodLabel,
   billingPeriodShortLabel,
-  mandatoryActiveCargaDueIds,
+  mandatoryFamilyDueIds,
   paymentMethodLabel,
   paymentStatusLabel,
-  reconcileMandatoryCargaSelection,
   selectedDuesTotal,
   toggleDueSelection,
   type BankDraft,
@@ -91,7 +90,7 @@ test('non-collectible history and void dues are never selected or demanded befor
   const renewed = structuredClone(context);
   renewed.dues[0].status = 'ARCHIVED';
   assert.deepEqual(toggleDueSelection(renewed.dues, [], 't-nov'), ['t-nov']);
-  assert.equal(bankPaymentPayload(renewed, ['t-nov'], { ...draft, amount: '180' }, now).amount, 180);
+  assert.equal(bankPaymentPayload(renewed, ['t-nov', 'c-oct'], draft, now).amount, 230);
   assert.throws(() => bankPaymentPayload(renewed, ['t-oct'], { ...draft, amount: '180' }, now), /disponible/);
   renewed.dues[0].status = 'VOID';
   assert.deepEqual(toggleDueSelection(renewed.dues, [], 't-oct'), []);
@@ -109,7 +108,7 @@ test('cash uses a separate method and never submits a bank reference', () => {
 test('cash requires explicit receipt of the complete amount and cannot bypass full-dues rules', () => {
   assert.throws(() => bankPaymentPayload(context, ['t-oct', 'c-oct'], { ...draft, method: 'CASH', verified: false }, now), /efectivo/);
   assert.throws(() => bankPaymentPayload(context, ['t-oct', 'c-oct'], { ...draft, method: 'CASH', amount: '229' }, now), /exactamente/);
-  assert.throws(() => bankPaymentPayload(context, ['t-nov'], { ...draft, method: 'CASH', amount: '180' }, now), /consecutivos/);
+  assert.throws(() => bankPaymentPayload(context, ['t-nov'], { ...draft, method: 'CASH', amount: '180' }, now), /todas las cuotas/);
 });
 test('cash accepts an empty bank-reference field while bank transfers still require it', () => {
   assert.equal(bankPaymentPayload(context, ['t-oct', 'c-oct'], { ...draft, method: 'CASH', reference: '' }, now).method, 'CASH');
@@ -162,16 +161,18 @@ test('automatically totals full dues of the selected titular and carga only', ()
   assert.equal(selectedDuesTotal(context.dues, ['t-oct']), 180);
   assert.equal(selectedDuesTotal(context.dues, ['c-oct']), 50);
 });
-test('active enrolled cargas are selected by default and cannot be dropped on refresh', () => {
-  assert.deepEqual(mandatoryActiveCargaDueIds(context, '2026-11'), ['c-oct']);
-  assert.deepEqual(reconcileMandatoryCargaSelection(context, [], '2026-11', true), ['c-oct']);
-  assert.deepEqual(
-    reconcileMandatoryCargaSelection(context, ['t-nov'], '2026-11', true),
-    ['t-nov', 'c-oct'],
-  );
-  assert.deepEqual(reconcileMandatoryCargaSelection(context, ['c-oct'], '2026-11', false), []);
+test('requires all issued household dues through the current month and keeps advances optional', () => {
+  assert.deepEqual(mandatoryFamilyDueIds(context, '2026-10'), ['t-oct', 'c-oct']);
+  assert.deepEqual(mandatoryFamilyDueIds(context, '2026-11'), ['t-oct', 't-nov', 'c-oct']);
+  assert.throws(() => bankPaymentPayload(context, ['c-oct'], { ...draft, amount: '50' }, now), /todas las cuotas/);
+  assert.throws(() => bankPaymentPayload(context, ['t-oct'], { ...draft, amount: '180' }, now), /todas las cuotas/);
+  const external = bankPaymentPayload(context, ['t-oct', 'c-oct', 't-nov'], {
+    ...draft, payerId: '', payerName: 'Pagador externo', amount: '410',
+  }, now);
+  assert.equal(external.payerName, 'Pagador externo');
+  assert.equal(external.payerMemberId, undefined);
 });
-test('only open current-or-past dues of active enrolled cargas are mandatory', () => {
+test('only open current-or-past dues of active enrolled family members are mandatory', () => {
   const household = structuredClone(context);
   household.members.push(
     { ...household.members[1], id: 'inactive-carga', active: false },
@@ -183,7 +184,7 @@ test('only open current-or-past dues of active enrolled cargas are mandatory', (
     { ...household.dues[2], id: 'future-due', period: '2026-12' },
     { ...household.dues[2], id: 'paid-due', status: 'PAID' },
   );
-  assert.deepEqual(mandatoryActiveCargaDueIds(household, '2026-11'), ['c-oct']);
+  assert.deepEqual(mandatoryFamilyDueIds(household, '2026-11'), ['t-oct', 't-nov', 'c-oct']);
 });
 test('the automatic amount resets to zero when selection is cleared', () => {
   assert.equal(selectedDuesTotal(context.dues, []), 0);
@@ -239,14 +240,14 @@ test('rejects future and nonexistent dates', () => {
 test('does not skip unpaid months or exceed current plus three months', () => {
   assert.throws(
     () => bankPaymentPayload(context, ['t-nov'], { ...draft, amount: '180' }, now),
-    /meses consecutivos/,
+    /todas las cuotas/,
   );
   const future = {
     ...context,
     dues: [...context.dues, { ...context.dues[0], id: 't-feb', period: '2027-02' }],
   };
   assert.throws(
-    () => bankPaymentPayload(future, ['t-oct', 't-nov', 't-feb'], { ...draft, amount: '540' }, now),
+    () => bankPaymentPayload(future, ['t-oct', 'c-oct', 't-nov', 't-feb'], { ...draft, amount: '590' }, now),
     /meses consecutivos/,
   );
 });

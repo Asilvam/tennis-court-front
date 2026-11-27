@@ -3,6 +3,7 @@ export interface BillingPerson {
   name: string;
   email: string;
   memberType: string;
+  titularId?: string;
   active: boolean;
   enrolled: boolean;
   billingStartPeriod?: string;
@@ -26,15 +27,10 @@ export interface BillingContext {
   billing?: { minimumStartPeriod: string; currentPeriod: string };
 }
 
-export function mandatoryActiveCargaDueIds(context: BillingContext, currentPeriod: string): string[] {
-  const activeCargaIds = new Set(
+export function mandatoryFamilyDueIds(context: BillingContext, currentPeriod: string): string[] {
+  const activeIds = new Set(
     context.members
-      .filter(
-        (person) =>
-          person.active &&
-          person.enrolled &&
-          ['carga', 'familiar'].includes(person.memberType.trim().toLowerCase()),
-      )
+      .filter((person) => person.active && person.enrolled)
       .map((person) => person.id),
   );
   return context.dues
@@ -42,33 +38,9 @@ export function mandatoryActiveCargaDueIds(context: BillingContext, currentPerio
       (due) =>
         due.status === 'OPEN' &&
         due.period <= currentPeriod &&
-        activeCargaIds.has(due.beneficiaryId),
+        activeIds.has(due.beneficiaryId),
     )
     .map((due) => due.id);
-}
-
-export function reconcileMandatoryCargaSelection(
-  context: BillingContext,
-  selected: string[],
-  currentPeriod: string,
-  actorCanPay: boolean,
-): string[] {
-  if (!actorCanPay) return [];
-  const eligibleIds = new Set(
-    context.members.filter((person) => person.active && person.enrolled).map((person) => person.id),
-  );
-  const availableIds = new Set(
-    context.dues
-      .filter(
-        (due) =>
-          due.status === 'OPEN' && due.period <= currentPeriod && eligibleIds.has(due.beneficiaryId),
-      )
-      .map((due) => due.id),
-  );
-  return [...new Set([
-    ...selected.filter((id) => availableIds.has(id)),
-    ...mandatoryActiveCargaDueIds(context, currentPeriod),
-  ])];
 }
 
 export interface BillingMemberRow extends BillingPerson {
@@ -214,6 +186,9 @@ export function bankPaymentPayload(
   const rows = context.dues.filter((row) => selected.includes(row.id));
   if (rows.length !== selected.length || rows.some((row) => row.status !== 'OPEN'))
     throw new Error('Una cuota no está disponible. Recarga los datos.');
+  const current = context.billing?.currentPeriod || billingToday(now).slice(0, 7);
+  if (mandatoryFamilyDueIds(context, current).some((id) => !selected.includes(id)))
+    throw new Error('El pago debe incluir todas las cuotas pendientes del grupo familiar.');
   const latest = advancePeriods(now).at(-1)!;
   for (const row of rows) {
     const person = context.members.find((person) => person.id === row.beneficiaryId);
