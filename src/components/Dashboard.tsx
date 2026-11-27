@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { DateTime } from 'luxon';
 import '../styles/Dashboard.css';
 import axios from "axios";
-import Modal from './Modal';
+import Modal, { type BookingPlayer } from './Modal';
 import Swal from "sweetalert2";
 import { getTokenFromLocalStorage } from "../utils/tokenUtils.ts";
 import { getUserInfoFromLocalStorage } from "../utils/userUtils.ts";
@@ -181,7 +181,7 @@ const Dashboard: React.FC = () => {
         isPayed: boolean;
     } | null>(null);
     const [isModalOpen, setModalOpen] = useState(false);
-    const [playersNames, setPlayersNames] = useState<string[]>([]);
+    const [bookingPlayers, setBookingPlayers] = useState<BookingPlayer[]>([]);
     const [activeReserve, setActiveReserve] = useState<CourtReserve[] | null>(null);
     const blockedStatusCache = useRef<Record<string, boolean>>({});
 
@@ -296,20 +296,18 @@ const Dashboard: React.FC = () => {
     );
 
 
-    const getPlayersNames = useCallback(async () => {
-        const playersNames = await axios.get(`${apiUrl}/register/names`, {
+    const getBookingPlayers = useCallback(async (signal: AbortSignal) => {
+        const { data } = await axios.get<BookingPlayer[]>(`${apiUrl}/register/booking-players`, {
+            signal,
             headers: {
                 Authorization: `Bearer ${token}`,
             },
         });
-        const namesWithoutMe = () => {
-            return playersNames.data.filter((name: string) => name !== namePlayer);
-        }
-        setPlayersNames(namesWithoutMe);
-    }, [apiUrl, namePlayer, token]);
+        if (!signal.aborted) setBookingPlayers(data);
+    }, [apiUrl, token]);
 
     const getActiveReserves = useCallback(async () => {
-        const url = `${apiUrl}/court-reserve/active/${namePlayer}`;
+        const url = `${apiUrl}/court-reserve/my-active`;
         const headers = { Authorization: `Bearer ${token}` };
         try {
             const { data } = await axios.get(url, { headers });
@@ -318,7 +316,7 @@ const Dashboard: React.FC = () => {
             console.error("Error fetching active reserves:", error);
             setActiveReserve(null);
         }
-    }, [apiUrl, namePlayer, token]);
+    }, [apiUrl, token]);
 
     // const getActiveNigthsLigths = async () => {
     //     const url = `${apiUrl}/register/active/${namePlayer}`;
@@ -377,8 +375,15 @@ const Dashboard: React.FC = () => {
 
 
     useEffect(() => {
-        void getPlayersNames();
-    }, [getPlayersNames]);
+        if (!isModalOpen || !token) return;
+        const controller = new AbortController();
+        setBookingPlayers([]);
+        void getBookingPlayers(controller.signal).catch(async () => {
+            if (!controller.signal.aborted)
+                await Swal.fire({ icon: 'error', title: 'Jugadores no disponibles', text: 'Cierra y vuelve a abrir la reserva para intentar de nuevo.' });
+        });
+        return () => controller.abort();
+    }, [getBookingPlayers, isModalOpen, token]);
 
     useEffect(() => {
         const currentToken = getTokenFromLocalStorage();
@@ -544,7 +549,7 @@ const Dashboard: React.FC = () => {
                     title="Reserva de Cancha"
                     isOpen={isModalOpen}
                     selectedTimeSlot={selectedTimeSlot}
-                    playersNames={playersNames}
+                    bookingPlayers={bookingPlayers}
                     onClose={handleCloseModal}
                     onReservationCreated={async () => {
                         await Promise.all([fetchData(), getActiveReserves()]);

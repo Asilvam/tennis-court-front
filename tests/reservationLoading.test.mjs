@@ -12,7 +12,7 @@ const result = await build({
       react: `export default {};export const useState=initial=>{const h=globalThis.__reserveLoading,i=h.cursor++;if(!(i in h.states))h.states[i]=initial;return[h.states[i],v=>h.states[i]=typeof v==='function'?v(h.states[i]):v];};export const useRef=initial=>{const h=globalThis.__reserveLoading,i=h.refCursor++;return h.refs[i]||={current:initial};};export const useEffect=()=>{};`,
       'react/jsx-runtime': `export const Fragment='Fragment';export const jsx=(type,props)=>({type,props});export const jsxs=jsx;`,
       'react-router-dom': `export const useNavigate=()=>()=>{};`,
-      axios: `export default {isAxiosError:()=>false};`,
+      axios: `export default {isAxiosError:()=>false,post:async (url,data)=>{globalThis.__reserveLoading.requests.push({url,data});return {status:202};}};`,
       sweetalert2: `export default {fire:async o=>{globalThis.__reserveLoading.dialogs.push(o);return {};}};`,
       '@fortawesome/react-fontawesome': `export const FontAwesomeIcon='Icon';`,
       '@fortawesome/free-solid-svg-icons': `export const faCalendarCheck=0,faClock=0,faUser=0,faUsers=0,faMapMarkerAlt=0,faTimes=0,faTrophy=0;`,
@@ -33,10 +33,10 @@ const result = await build({
 const { default: Modal } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 let h;
 const nodes = n => Array.isArray(n) ? n.flatMap(nodes) : n && typeof n === 'object' ? [n, ...nodes(n.props?.children)] : [];
-const render = () => { h.cursor = 0; h.refCursor = 0; h.tree = Modal({ title: 'Reserva ficticia', isOpen: true, selectedTimeSlot: { courtId: '1', date: '2099-01-01', time: '08:15-10:00', player1: 'Fixture', isPayed: false }, playersNames: [], onClose: () => h.closed++, onReservationCreated: () => h.refreshed++ }); };
+const render = () => { h.cursor = 0; h.refCursor = 0; h.tree = Modal({ title: 'Reserva ficticia', isOpen: true, selectedTimeSlot: { courtId: '1', date: '2099-01-01', time: '08:15-10:00', player1: 'Fixture', isPayed: false }, bookingPlayers: h.players, onClose: () => h.closed++, onReservationCreated: () => h.refreshed++ }); };
 const button = className => nodes(h.tree).find(n => n.type === 'button' && n.props.className === className);
 const flush = async () => { await new Promise(setImmediate); render(); };
-beforeEach(() => { h = { states: [], refs: [], releases: 0, closed: 0, refreshed: 0, dialogs: [] }; globalThis.__reserveLoading = h; render(); });
+beforeEach(() => { h = { states: [], refs: [], releases: 0, closed: 0, refreshed: 0, dialogs: [], players: [], requests: [] }; globalThis.__reserveLoading = h; render(); });
 afterEach(() => { delete globalThis.__reserveLoading; });
 
 test('cancelling a reservation shows loading until its hold is released and prevents duplicate requests', async () => {
@@ -62,4 +62,23 @@ test('failed hold release clears loading and leaves the reservation open for an 
   assert.ok(!nodes(button('btn-cancel')).some(n => n.type === 'Spinner'));
   h.error = null; button('btn-cancel').props.onClick(); await flush();
   assert.equal(h.releases, 2); assert.equal(h.closed, 1);
+});
+
+test('distinguishes players with the same name and submits only the selected ID', async () => {
+  const selected = '100000000000000000000002';
+  h.players = [
+    { id: '100000000000000000000001', name: 'Socio Fixture' },
+    { id: selected, name: 'Socio Fixture' },
+  ];
+  render();
+  const select = nodes(h.tree).find((node) => node.type === 'Select' && node.props.inputId === 'reservation-player-2');
+  assert.equal(select.props.options.length, 2);
+  assert.notEqual(select.props.options[0].label, select.props.options[1].label);
+  select.props.onChange(select.props.options[1]);
+  render();
+  const submit = nodes(h.tree).find((node) => node.type === 'button' && node.props.className?.includes('btn-confirm'));
+  await submit.props.onClick();
+  assert.equal(h.requests[0].data.player2Id, selected);
+  assert.equal(Object.hasOwn(h.requests[0].data, 'player2'), false);
+  assert.equal(JSON.stringify(h.requests[0].data).includes('Socio Fixture'), false);
 });

@@ -53,6 +53,51 @@
   white-space: nowrap;
 }
 
+.ar-hero-actions,
+.ar-preview-heading,
+.ar-preview-counts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.ar-container .ar-preview-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--ctq-border-soft);
+  border-radius: 6px;
+  background: var(--ctq-surface-top);
+  color: var(--ctq-accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ar-container .ar-preview-button:disabled { opacity: 0.6; cursor: default; }
+.ar-container .ar-preview-close { justify-content: center; width: 44px; }
+.ar-block-preview { margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--ctq-border-soft); }
+.ar-preview-heading { justify-content: space-between; }
+.ar-preview-heading h2 { margin: 0; font-size: 18px; line-height: 1.35; }
+.ar-preview-counts, .ar-preview-row span, .ar-preview-empty { color: var(--ctq-text-muted); font-size: 13px; }
+.ar-preview-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.ar-preview-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--ctq-border-soft);
+  overflow-wrap: anywhere;
+}
+.ar-preview-row span { display: block; }
+.ar-preview-row [data-status="WOULD_CANCEL"] { color: #ffb4b4; }
+.ar-preview-row [data-status="KEEP_PAID"] { color: #92e5b2; }
+.ar-preview-row [data-status="REVIEW"] { color: #ffe384; }
+
 .ar-table-wrapper {
   width: 100%;
 }

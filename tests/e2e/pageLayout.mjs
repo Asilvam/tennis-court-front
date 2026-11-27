@@ -65,13 +65,13 @@ try {
           if (path === '/membership-billing/me/dues') return respond({ ...billing, currentPeriod: '2026-10', access: { mpEnabled: false, financiallyRestricted: false, reason: null } });
           if (method !== 'GET') { unexpected.push(`${method} ${path}`); return route.abort(); }
           if (path === '/news-ctq' || path === '/match-ranking') return respond([]);
-          if (path === '/register/names') return respond([name, 'Otro Socio Nombre Completo']);
+          if (path === '/register/booking-players') return respond([{ id: '000000000000000000000002', name: 'Otro Socio Nombre Completo' }]);
           if (path === '/register') return respond([{ ...member, namePlayer: name, statePlayer: true, emailVerified: true, updatePayment: true, partnerType: 'Titular', titularId: null, role: 'user', cellular: '+56912345678' }]);
           if (path.includes('/register/profile/')) return respond({ namePlayer: name, email, category: 'Tercera', points: 1635, imageUrlProfile: variant === 'empty' ? undefined : '/images/avatar-fantasma.png' });
           if (path === '/match-ranking/ranking') return respond(variant === 'empty' ? {} : variant === 'doubles-only' ? { Dobles: ranking.Dobles } : ranking);
           if (path.includes('/match-ranking/history/')) return respond(variant === 'empty' ? [] : history);
           if (path === '/match-ranking/pending') return respond({ matches: [], member: { name, email }, totalPending: 0 });
-          if (path.startsWith('/court-reserve/active/')) return respond([]);
+          if (path === '/court-reserve/my-active') return respond([]);
           if (path.startsWith('/court-reserve/available/')) return respond([{ time: '20:00-21:30', slots: Array.from({ length: 3 }, (_, i) => ({ court: `Cancha ${i+1}`, available: i === 0, isPayed: false, isBlockedByAdmin: false, data: i ? 'reserva - Nombre Completo Apellido Largo vs Otro Socio Nombre Completo' : '' })) }]);
           if (path === '/court-reserve' || path.startsWith('/court-reserve/history/')) return respond(reserves);
           if (path === '/court-reserve/my-history') return respond({ items: reserves, total: reserves.length, cancelled: reserves.filter(row => !row.state).length, page: 1, pageSize: 25, pages: 1 });

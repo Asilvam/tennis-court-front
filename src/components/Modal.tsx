@@ -26,8 +26,9 @@ import { getTokenFromLocalStorage } from '../utils/tokenUtils';
 import { useAuth } from './useAuth';
 import { reservationAllowed } from '../utils/memberPayments';
 
-type PlayerField = 'player2' | 'player3' | 'player4';
-const playerInputIds = { player2: 'reservation-player-2', player3: 'reservation-player-3', player4: 'reservation-player-4' };
+type PlayerField = 'player2Id' | 'player3Id' | 'player4Id';
+const playerInputIds = { player2Id: 'reservation-player-2', player3Id: 'reservation-player-3', player4Id: 'reservation-player-4' };
+export type BookingPlayer = { id: string; name: string };
 
 interface ModalProps {
     title: string;
@@ -39,7 +40,7 @@ interface ModalProps {
         player1: string | undefined;
         isPayed: boolean;
     } | null;
-    playersNames: string[];
+    bookingPlayers: BookingPlayer[];
     onClose: () => void;
     onReservationCreated?: () => Promise<void> | void;
 }
@@ -47,9 +48,9 @@ interface ModalProps {
 interface ReserveFormData {
     court: string;
     player1: string | undefined;
-    player2: string;
-    player3: string;
-    player4: string;
+    player2Id: string;
+    player3Id: string;
+    player4Id: string;
     dateToPlay: string | undefined;
     turn: string | undefined;
     isPaidNight: boolean | undefined;
@@ -64,7 +65,7 @@ const Modal: React.FC<ModalProps> = ({
     title,
     isOpen,
     selectedTimeSlot,
-    playersNames,
+    bookingPlayers,
     onClose,
     onReservationCreated,
 }) => {
@@ -72,9 +73,9 @@ const Modal: React.FC<ModalProps> = ({
     const initialFormData: ReserveFormData = {
         court: '' + selectedTimeSlot?.courtId,
         player1: selectedTimeSlot?.player1,
-        player2: '',
-        player3: '',
-        player4: '',
+        player2Id: '',
+        player3Id: '',
+        player4Id: '',
         dateToPlay: selectedTimeSlot?.date,
         turn: selectedTimeSlot?.time,
         isPaidNight: selectedTimeSlot?.isPayed,
@@ -128,9 +129,9 @@ const Modal: React.FC<ModalProps> = ({
             setFormData({
                 court: '' + selectedTimeSlot.courtId,
                 player1: selectedTimeSlot.player1,
-                player2: '',
-                player3: '',
-                player4: '',
+                player2Id: '',
+                player3Id: '',
+                player4Id: '',
                 dateToPlay: selectedTimeSlot.date,
                 turn: selectedTimeSlot.time,
                 isPaidNight: selectedTimeSlot.isPayed,
@@ -153,10 +154,18 @@ const Modal: React.FC<ModalProps> = ({
         };
     }, [isOpen]);
 
-    const formattedPlayers = playersNames.map(player => ({
-        value: player,
-        label: player
+    const nameCounts = new Map<string, number>();
+    for (const { name } of bookingPlayers) nameCounts.set(name, (nameCounts.get(name) || 0) + 1);
+    const formattedPlayers = bookingPlayers.map(({ id, name }) => ({
+        value: id,
+        label: (nameCounts.get(name) || 0) > 1 ? `${name} · ${id.slice(-6)}` : name,
     }));
+    const bookingPayload = () => ({
+        ...formData,
+        player2Id: formData.player2Id || undefined,
+        player3Id: formData.player3Id || undefined,
+        player4Id: formData.player4Id || undefined,
+    });
 
     const openPlayerPicker = (field: PlayerField, query: string) => {
         savedScroll.current = body.current?.scrollTop ?? 0;
@@ -204,7 +213,7 @@ const Modal: React.FC<ModalProps> = ({
                 }
             }
         }
-        const { player2, player3, player4 } = formData;
+        const { player2Id: player2, player3Id: player3, player4Id: player4 } = formData;
         if (formData.isDouble) {
             if (formData.isVisit) {
                 if (!player3 || !player4) {
@@ -267,7 +276,7 @@ const Modal: React.FC<ModalProps> = ({
                 if (name === 'isVisit') {
                     return {
                         ...updatedState,
-                        player2: checked ? '' : updatedState.player2,
+                        player2Id: checked ? '' : updatedState.player2Id,
                         visitName: checked ? 'Visita' : '',
                         isForRanking: checked ? false : updatedState.isForRanking,
                     };
@@ -275,8 +284,8 @@ const Modal: React.FC<ModalProps> = ({
                 if (name === 'isDouble' && !checked) {
                     return {
                         ...updatedState,
-                        player3: '',
-                        player4: '',
+                        player3Id: '',
+                        player4Id: '',
                     };
                 }
             }
@@ -320,7 +329,7 @@ const Modal: React.FC<ModalProps> = ({
             didOpen: () => Swal.showLoading(),
         });
 
-        const response = await axios.post(`${apiUrl}/court-reserve`, formData, {
+        const response = await axios.post(`${apiUrl}/court-reserve`, bookingPayload(), {
             headers: { Authorization: `Bearer ${getTokenFromLocalStorage()}` },
         });
 
@@ -420,7 +429,7 @@ const Modal: React.FC<ModalProps> = ({
                 const hold = paymentHold.hold;
                 if (!hold || paymentHold.remainingSeconds <= 0) throw new Error('La retención venció o no está disponible. Cierra el modal y vuelve a seleccionar el horario.');
                 if (!paymentHold.checkoutStarted.current) {
-                    await axios.patch(`${apiUrl}/court-reserve/holds/${hold.idCourtReserve}`, formData, {
+                    await axios.patch(`${apiUrl}/court-reserve/holds/${hold.idCourtReserve}`, bookingPayload(), {
                         headers: { Authorization: `Bearer ${getTokenFromLocalStorage()}` },
                     });
                 }
@@ -514,7 +523,7 @@ const Modal: React.FC<ModalProps> = ({
                     <OptionPicker
                         key={activePicker.field}
                         id="reservation-player-search"
-                        title={activePicker.field === 'player2' && !formData.isDouble ? 'Elegir oponente' : `Elegir jugador ${activePicker.field.slice(-1)}`}
+                        title={activePicker.field === 'player2Id' && !formData.isDouble ? 'Elegir oponente' : `Elegir jugador ${activePicker.field[6]}`}
                         placeholder="Buscar jugador"
                         options={formattedPlayers}
                         value={formData[activePicker.field]}
@@ -576,13 +585,13 @@ const Modal: React.FC<ModalProps> = ({
                                     inputId="reservation-player-2"
                                     label="Oponente (Player 2)"
                                     viewport={visibleViewport}
-                                    onOpenPicker={query => openPlayerPicker('player2', query)}
-                                    value={formData.isVisit ? null : formattedPlayers.find(option => option.value === formData.player2) ?? null}
+                                    onOpenPicker={query => openPlayerPicker('player2Id', query)}
+                                    value={formData.isVisit ? null : formattedPlayers.find(option => option.value === formData.player2Id) ?? null}
                                     onChange={(selectedOption) => {
                                         if (selectedOption && 'value' in selectedOption) {
-                                            setFormData((prevState) => ({ ...prevState, player2: selectedOption.value }));
+                                            setFormData((prevState) => ({ ...prevState, player2Id: selectedOption.value }));
                                         } else {
-                                            setFormData((prevState) => ({ ...prevState, player2: '' }));
+                                            setFormData((prevState) => ({ ...prevState, player2Id: '' }));
                                         }
                                     }}
                                     options={formattedPlayers}
@@ -643,13 +652,13 @@ const Modal: React.FC<ModalProps> = ({
                                             inputId="reservation-player-3"
                                             label="Player 3"
                                             viewport={visibleViewport}
-                                            onOpenPicker={query => openPlayerPicker('player3', query)}
-                                            value={formattedPlayers.find(option => option.value === formData.player3) ?? null}
+                                            onOpenPicker={query => openPlayerPicker('player3Id', query)}
+                                            value={formattedPlayers.find(option => option.value === formData.player3Id) ?? null}
                                             onChange={(selectedOption) => {
                                                 if (selectedOption && 'value' in selectedOption) {
-                                                    setFormData((prevState) => ({ ...prevState, player3: selectedOption.value }));
+                                                    setFormData((prevState) => ({ ...prevState, player3Id: selectedOption.value }));
                                                 } else {
-                                                    setFormData((prevState) => ({ ...prevState, player3: '' }));
+                                                    setFormData((prevState) => ({ ...prevState, player3Id: '' }));
                                                 }
                                             }}
                                             options={formattedPlayers}
@@ -664,13 +673,13 @@ const Modal: React.FC<ModalProps> = ({
                                             inputId="reservation-player-4"
                                             label="Player 4"
                                             viewport={visibleViewport}
-                                            onOpenPicker={query => openPlayerPicker('player4', query)}
-                                            value={formattedPlayers.find(option => option.value === formData.player4) ?? null}
+                                            onOpenPicker={query => openPlayerPicker('player4Id', query)}
+                                            value={formattedPlayers.find(option => option.value === formData.player4Id) ?? null}
                                             onChange={(selectedOption) => {
                                                 if (selectedOption && 'value' in selectedOption) {
-                                                    setFormData((prevState) => ({ ...prevState, player4: selectedOption.value }));
+                                                    setFormData((prevState) => ({ ...prevState, player4Id: selectedOption.value }));
                                                 } else {
-                                                    setFormData((prevState) => ({ ...prevState, player4: '' }));
+                                                    setFormData((prevState) => ({ ...prevState, player4Id: '' }));
                                                 }
                                             }}
                                             options={formattedPlayers}

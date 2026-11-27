@@ -47,8 +47,8 @@ try {
           const data = url.pathname.endsWith('/me/access') ? { name: 'Socio Fixture', role: 'user', canReserve: true, financiallyRestricted: false }
             : url.pathname === '/auth/checkBlocked' ? { blocked: false }
             : url.pathname.startsWith('/court-reserve/available/') ? fixtures
-            : url.pathname.startsWith('/court-reserve/active/') ? null
-            : url.pathname === '/register/names' ? fullNames
+            : url.pathname === '/court-reserve/my-active' ? null
+            : url.pathname === '/register/booking-players' ? fullNames.map((name, index) => ({ name, id: String(index + 1).padStart(24, '0') }))
             : url.pathname === '/match-ranking' ? [] : undefined;
           if (data !== undefined) return route.fulfill({ json: data });
           report.unexpected.push(`${request.method()} ${url.pathname}`); return route.abort();

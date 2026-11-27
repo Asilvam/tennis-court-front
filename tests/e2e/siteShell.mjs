@@ -33,7 +33,7 @@ try {
             : url.pathname === '/auth/checkBlocked' ? { blocked: false }
             : url.pathname === '/court-reserve/my-history' ? { items: [], total: 0, cancelled: 0, page: 1, pageSize: 25, pages: 1 }
             : url.pathname.startsWith('/court-reserve/available/') ? slots
-            : url.pathname.startsWith('/court-reserve/active/') ? null : [];
+            : url.pathname === '/court-reserve/my-active' ? null : [];
           return route.fulfill({ json: data });
         }
         if (url.pathname.endsWith('materialize.min.css')) return route.fulfill({ contentType: 'text/css', body: materializeCss });
