@@ -187,7 +187,8 @@ export function bankPaymentPayload(
   if (rows.length !== selected.length || rows.some((row) => row.status !== 'OPEN'))
     throw new Error('Una cuota no está disponible. Recarga los datos.');
   const current = context.billing?.currentPeriod || billingToday(now).slice(0, 7);
-  if (mandatoryFamilyDueIds(context, current).some((id) => !selected.includes(id)))
+  const through = rows.reduce((latest, row) => row.period > latest ? row.period : latest, current);
+  if (mandatoryFamilyDueIds(context, through).some((id) => !selected.includes(id)))
     throw new Error('El pago debe incluir todas las cuotas pendientes del grupo familiar.');
   const latest = advancePeriods(now).at(-1)!;
   for (const row of rows) {
@@ -230,10 +231,10 @@ export function bankPaymentPayload(
     draft.receivedDate > billingToday(now)
   )
     throw new Error('Indica una fecha válida, no futura.');
-  const payer = context.members.find((person) => person.id === draft.payerId);
-  const payerName = payer?.name || draft.payerName.trim();
-  if (!payerName || payerName.length > 140 || (draft.payerId && !payer))
-    throw new Error('Identifica a la persona que realizó el pago.');
+  const payer = context.members.find((person) => person.id === context.memberId);
+  if (!payer?.active || payer.memberType !== 'Titular' || draft.payerId !== payer.id ||
+      (draft.payerName.trim() && draft.payerName.trim() !== payer.name))
+    throw new Error('El pago debe registrarse a nombre del titular.');
   if (draft.method !== 'CASH' && (!draft.reference?.trim() || draft.reference.trim().length > 120))
     throw new Error('Indica una referencia bancaria de hasta 120 caracteres.');
   if (draft.notes.length > 1000)
@@ -241,8 +242,8 @@ export function bankPaymentPayload(
   return {
     dueIds: [...selected].sort(),
     method: draft.method,
-    payerName,
-    ...(payer ? { payerMemberId: payer.id } : {}),
+    payerName: payer.name,
+    payerMemberId: payer.id,
     receivedDate: draft.receivedDate,
     ...(draft.method === 'CASH' ? {} : { reference: draft.reference.trim() }),
     amount,

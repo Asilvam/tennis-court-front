@@ -32,7 +32,6 @@ import {
   paymentMethodLabel,
   paymentStatusLabel,
   selectedDuesTotal,
-  toggleDueSelection,
 } from '../utils/membershipPayments';
 import type {
   BankDraft,
@@ -78,10 +77,10 @@ function BankPaymentForm({
   backLabel?: string;
 }) {
   const initialDate = useRef(billingToday());
-  const [optionalSelection, setOptionalSelection] = useState<string[]>([]);
   const currentPeriod = context.billing?.currentPeriod || billingToday().slice(0, 7);
-  const required = new Set(mandatoryFamilyDueIds(context, currentPeriod));
-  const selected = [...required, ...optionalSelection];
+  const [selectedThrough, setSelectedThrough] = useState(currentPeriod);
+  const selected = mandatoryFamilyDueIds(context, selectedThrough);
+  const required = new Set(selected);
   const [draft, setDraft] = useState<Omit<BankDraft, 'amount'>>({
     method: 'BANK_TRANSFER',
     payerId: context.memberId,
@@ -96,9 +95,8 @@ function BankPaymentForm({
   const request = useRef<{ key: string; hash: string }>();
   const reviewedReference = useRef<string>();
   const dirty =
-    optionalSelection.length > 0 ||
+    selectedThrough !== currentPeriod ||
     draft.method !== 'BANK_TRANSFER' ||
-    draft.payerId !== context.memberId ||
     draft.receivedDate !== initialDate.current ||
     Boolean(draft.reference || draft.payerName || draft.notes || draft.verified);
   useUnsavedEditorChanges(dirty, saving, 'membership-payment');
@@ -226,12 +224,13 @@ function BankPaymentForm({
                       <input
                         type="checkbox"
                         checked={selected.includes(row.id)}
-                        disabled={required.has(row.id) || row.status !== 'OPEN' || !person.active || !person.enrolled}
+                        disabled={row.status !== 'OPEN' || !person.active || !person.enrolled ||
+                          person.id !== context.memberId || row.period <= currentPeriod}
                         onChange={() => {
-                          setOptionalSelection(
-                            toggleDueSelection(context.dues, selected, row.id)
-                              .filter((id) => !required.has(id)),
-                          );
+                          setSelectedThrough(selected.includes(row.id)
+                            ? (shiftBillingPeriod(row.period, -1) < currentPeriod
+                                ? currentPeriod : shiftBillingPeriod(row.period, -1))
+                            : row.period);
                           change('verified', false);
                         }}
                       />
@@ -268,27 +267,10 @@ function BankPaymentForm({
               onChange={(value) => setDraft(previous => ({ ...previous, method: value as BankDraft['method'], verified: false, ...(value === 'CASH' ? { reference: '' } : {}) }))}
               disabled={saving}
             />
-            <MembershipBillingSelect
-              label="Pagador"
-              value={draft.payerId}
-              options={[
-                ...context.members.map((person) => ({ value: person.id, label: person.name })),
-                { value: '', label: 'Otra persona' },
-              ]}
-              onChange={(value) => change('payerId', value)}
-              disabled={saving}
-            />
-            {!draft.payerId && (
-              <label>
-                Nombre del pagador
-                <input
-                  value={draft.payerName}
-                  maxLength={140}
-                  autoComplete="off"
-                  onChange={(event) => change('payerName', event.target.value)}
-                />
-              </label>
-            )}
+            <label>
+              Pagador
+              <input value={context.members.find((person) => person.id === context.memberId)?.name || ''} readOnly />
+            </label>
             <label>
               Fecha del ingreso
               <input
@@ -473,11 +455,9 @@ export default function AdminMembershipPayments() {
         await Swal.fire({ icon: 'info', title: 'Sin cuotas disponibles', text: 'Revisa las cuotas del socio antes de registrar un pago.', confirmButtonText: 'Aceptar' });
         return;
       }
-      if (person.memberType !== 'Titular' && !person.titularId)
-        throw new Error('Asocia un titular activo a la carga antes de registrar el pago.');
-      const family = person.titularId && person.memberType !== 'Titular'
-        ? (await getMember(person.titularId)).data
-        : response.data;
+      if (person.memberType !== 'Titular')
+        throw new Error('El pago se registra desde la ficha del titular.');
+      const family = response.data;
       if (version !== requestVersion.current) return;
       const titular = family.members.find((row) => row.id === family.memberId);
       if (!titular?.active || titular.memberType !== 'Titular')
@@ -767,7 +747,7 @@ export default function AdminMembershipPayments() {
                           <td className="ap-row-actions">
                             <button type="button" className="ap-icon" title="Ver cuotas del socio" aria-label={`Ver cuotas de ${member.name}`} disabled={enrollmentBusy || loading} onClick={() => navigate(`/adminpayments?memberId=${member.id}`)}><FontAwesomeIcon icon={faEye} /></button>
                             {member.canReenroll ? <button type="button" className="ap-icon" title="Reinscribir socio" aria-label={`Reinscribir a ${member.name}`} onClick={() => navigate(`/adminpayments?memberId=${member.id}`)}><FontAwesomeIcon icon={faUserCheck} /></button> : member.active && !member.enrolled ? <button type="button" className="ap-icon" title="Habilitar mensualidades" aria-label={`Habilitar mensualidades de ${member.name}`} onClick={() => navigate(`/adminpayments?memberId=${member.id}`)}><FontAwesomeIcon icon={faUserCheck} /></button> :
-                            <button
+                            member.memberType === 'Titular' ? <button
                               type="button"
                               className="ap-icon"
                               aria-label={`Registrar pago de ${member.name}`}
@@ -776,7 +756,7 @@ export default function AdminMembershipPayments() {
                               disabled={!member.active || !member.enrolled || enrollmentBusy}
                             >
                               <FontAwesomeIcon icon={faMoneyBillTransfer} />
-                            </button>}
+                            </button> : null}
                           </td>
                         </tr>
                       ))}

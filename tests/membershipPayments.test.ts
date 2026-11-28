@@ -161,16 +161,24 @@ test('automatically totals full dues of the selected titular and carga only', ()
   assert.equal(selectedDuesTotal(context.dues, ['t-oct']), 180);
   assert.equal(selectedDuesTotal(context.dues, ['c-oct']), 50);
 });
-test('requires all issued household dues through the current month and keeps advances optional', () => {
+test('requires all issued household dues through the selected advance month', () => {
   assert.deepEqual(mandatoryFamilyDueIds(context, '2026-10'), ['t-oct', 'c-oct']);
   assert.deepEqual(mandatoryFamilyDueIds(context, '2026-11'), ['t-oct', 't-nov', 'c-oct']);
   assert.throws(() => bankPaymentPayload(context, ['c-oct'], { ...draft, amount: '50' }, now), /todas las cuotas/);
   assert.throws(() => bankPaymentPayload(context, ['t-oct'], { ...draft, amount: '180' }, now), /todas las cuotas/);
-  const external = bankPaymentPayload(context, ['t-oct', 'c-oct', 't-nov'], {
-    ...draft, payerId: '', payerName: 'Pagador externo', amount: '410',
+  const advance = bankPaymentPayload(context, ['t-oct', 'c-oct', 't-nov'], {
+    ...draft, amount: '410',
   }, now);
-  assert.equal(external.payerName, 'Pagador externo');
-  assert.equal(external.payerMemberId, undefined);
+  assert.equal(advance.payerName, 'usuario test 1');
+  assert.equal(advance.payerMemberId, 'titular');
+  const future = structuredClone(context);
+  future.dues.push({ ...future.dues[2], id: 'c-nov', period: '2026-11' });
+  assert.throws(() => bankPaymentPayload(future, ['t-oct', 'c-oct', 't-nov'], {
+    ...draft, amount: '410',
+  }, now), /todas las cuotas/);
+  assert.equal(bankPaymentPayload(future, ['t-oct', 'c-oct', 't-nov', 'c-nov'], {
+    ...draft, amount: '460',
+  }, now).amount, 460);
 });
 test('only open current-or-past dues of active enrolled family members are mandatory', () => {
   const household = structuredClone(context);
@@ -216,19 +224,16 @@ test('rejects unverified income, missing bank reference and invalid payer', () =
   );
   assert.throws(
     () => bankPaymentPayload(context, ['t-oct', 'c-oct'], { ...draft, payerId: 'missing' }, now),
-    /persona/,
+    /titular/,
   );
 });
-test('external payer does not invent a member ID and deposit has a different method', () => {
-  const payload = bankPaymentPayload(
-    context,
-    ['t-oct', 'c-oct'],
-    { ...draft, method: 'BANK_DEPOSIT', payerId: '', payerName: 'Persona externa' },
-    now,
-  );
-  assert.equal(payload.method, 'BANK_DEPOSIT');
-  assert.equal(payload.payerName, 'Persona externa');
-  assert.equal('payerMemberId' in payload, false);
+test('bank deposit is registered under the titular, never under an external payer', () => {
+  assert.equal(bankPaymentPayload(context, ['t-oct', 'c-oct'], {
+    ...draft, method: 'BANK_DEPOSIT',
+  }, now).method, 'BANK_DEPOSIT');
+  assert.throws(() => bankPaymentPayload(context, ['t-oct', 'c-oct'], {
+    ...draft, payerId: '', payerName: 'Persona externa',
+  }, now), /titular/);
 });
 test('rejects future and nonexistent dates', () => {
   for (const receivedDate of ['2026-10-18', '2026-02-30', '16/10/2026', ''])

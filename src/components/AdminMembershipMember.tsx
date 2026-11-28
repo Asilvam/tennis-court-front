@@ -26,7 +26,7 @@ export function AdminMembershipMember({
     <section className="ap-member-dues" aria-label="Cuotas del socio">
       <div className="ap-section-heading">
         <h2>Cuotas del socio</h2>
-        <button
+        {person.memberType === 'Titular' && <button
           type="button"
           className="ap-primary"
           onClick={onRegister}
@@ -44,7 +44,7 @@ export function AdminMembershipMember({
           }
         >
           <FontAwesomeIcon icon={faMoneyBillTransfer} /> Registrar pago
-        </button>
+        </button>}
       </div>
       {(person.enrolled || context.members.length === 1 || person.canReenroll) && (
         <MembershipEnrollment
