@@ -3,7 +3,7 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faArrowRight, faCreditCard, faRotateRight, faCheckCircle } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faArrowRight, faCreditCard, faCheckCircle } from '@fortawesome/free-solid-svg-icons';
 import { useAuth } from './useAuth';
 import { LoadingSpinner } from './LoadingSpinner';
 import { MembershipBillingSelect } from './MembershipBillingSelect';
@@ -49,6 +49,7 @@ function MembershipPaymentsPortal() {
   const [busy, setBusy] = useState(false);
   const requestIdentity = useRef<{ hash: string; key: string }>();
   const currentStatus = useRef('');
+  const checkoutLock = useRef(false);
   const headers = useCallback(() => ({ Authorization: `Bearer ${token}` }), [token]);
 
   const loadHome = useCallback(async () => {
@@ -104,7 +105,7 @@ function MembershipPaymentsPortal() {
           if (tab === 'history') await loadHistory();
           await Swal.fire({ icon: 'success', title: 'Pago confirmado', text: `Se registraron ${billingMoney(data.amount)} en tus mensualidades.`, confirmButtonText: 'Aceptar' });
         } else currentStatus.current = data.status;
-      } catch (error) { if (active) { window.clearInterval(interval); void showError(error); } }
+      } catch { /* Retry automatically on the next poll; do not start another checkout on an unknown state. */ }
     };
     const interval = window.setInterval(() => { if (!['CONFIRMED', 'CANCELLED', 'REJECTED', 'REVIEW_REQUIRED'].includes(currentStatus.current)) void read(); }, 5000);
     void read();
@@ -122,29 +123,21 @@ function MembershipPaymentsPortal() {
   const currentPeriod = context?.currentPeriod || billingToday().slice(0, 7);
   const actorCanPay = context ? canPay(context) : false;
   const selected = context && actorCanPay ? mandatoryFamilyDueIds(context, currentPeriod) : [];
-  const reconcile = async () => {
-    setBusy(true);
-    try {
-      const { data } = await axios.post<MemberPaymentState>(`${api}/payments/${reference}/reconcile`, {}, { headers: headers(), timeout: 20000 });
-      setPayment(data);
-      currentStatus.current = data.status;
-      if (['CONFIRMED', 'CANCELLED', 'REJECTED'].includes(data.status)) {
-        requestIdentity.current = undefined;
-        sessionStorage.removeItem(`${storageKey}:identity`);
-      }
-      await loadHome();
-      if (data.status === 'CONFIRMED') window.dispatchEvent(new Event('focus'));
-      await Swal.fire({ icon: data.status === 'CONFIRMED' ? 'success' : 'info', title: paymentStatusLabel(data.status), text: data.status === 'CONFIRMED' ? 'El pago está registrado.' : 'Consultamos la operación. La confirmación puede tardar unos instantes.', confirmButtonText: 'Aceptar' });
-    } catch (error) { await showError(error); }
-    finally { setBusy(false); }
-  };
   const checkout = async () => {
-    if (!context || busy || !selected.length) return;
+    if (!context || busy || checkoutLock.current || !selected.length || paymentBlocked) return;
+    checkoutLock.current = true;
+    try {
     const total = selectedDuesTotal(context.dues, selected);
     const confirmation = await Swal.fire({ icon: 'question', title: 'Pagar mensualidades', text: `${selected.length} cuota(s) completas por ${billingMoney(total)}. Continuarás en Mercado Pago.`, showCancelButton: true, confirmButtonText: 'Continuar', cancelButtonText: 'Cancelar' });
     if (!confirmation.isConfirmed) return;
     setBusy(true);
+    let redirecting = false;
     try {
+      if (resumeUrl && payment?.status === "PENDING" && !payment.providerPaymentId && payment.checkoutStatus === "READY") {
+        window.location.assign(resumeUrl);
+        redirecting = true;
+        return;
+      }
       const stored = sessionStorage.getItem(`${storageKey}:identity`);
       if (!requestIdentity.current && stored) {
         try { const parsed = JSON.parse(stored); if (typeof parsed.hash === 'string' && typeof parsed.key === 'string') requestIdentity.current = parsed; } catch { /* Invalid local state is not payment evidence. */ }
@@ -155,33 +148,38 @@ function MembershipPaymentsPortal() {
       remember(data.reference);
       setPayment(data);
       const url = safeMembershipCheckoutUrl(data.initPoint);
-      if (url) window.location.assign(url);
+      if (url && data.status === "PENDING" && !data.providerPaymentId && data.checkoutStatus === "READY") { window.location.assign(url); redirecting = true; }
       else await Swal.fire({ icon: 'info', title: paymentStatusLabel(data.status), text: 'Consulta este intento antes de iniciar otro pago.', confirmButtonText: 'Aceptar' });
     } catch (error) {
       if (axios.isAxiosError(error) && membershipReference(error.response?.data?.reference)) remember(error.response?.data?.reference);
       await showError(error);
-    } finally { setBusy(false); }
+    } finally { if (!redirecting) setBusy(false); }
+    } finally { checkoutLock.current = false; }
   };
 
   const eligible = context?.members.filter(person => person.active && person.enrolled).map(person => person.id) || [];
   const visibleDues = selectableMemberDues(context?.dues || [], eligible, currentPeriod);
   const total = selectedDuesTotal(context?.dues || [], selected);
   const closedAttempt = (status: string) => ["CANCELLED", "REJECTED"].includes(status);
-  const historyAttempts = history.items.filter(item => closedAttempt(item.status));
-  const historyPayments = history.items.filter(item => !closedAttempt(item.status));
+  const historyAttempts = history.items.filter(item => closedAttempt(item.status) || item.status === "PENDING");
+  const historyPayments = history.items.filter(item => !closedAttempt(item.status) && item.status !== "PENDING");
   const allMembersReady = !!context?.members.length && context.members.every(person => person.active && person.enrolled);
   const noPendingDues = allMembersReady && !visibleDues.length && !context?.access.householdHasOverdueDues && !context?.access.financiallyRestricted;
   const resumeUrl = safeMembershipCheckoutUrl(payment?.initPoint);
+  const paymentBlocked = !!reference && (!payment || (!["CONFIRMED", "CANCELLED", "REJECTED"].includes(payment.status) && !(payment.status === "PENDING" && !payment.providerPaymentId && payment.checkoutStatus === "READY" && resumeUrl)));
+  useEffect(() => {
+    const reset = () => { setBusy(false); checkoutLock.current = false; };
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
   return <main className="member-payments" aria-busy={busy || loading}>
     <header className="mp-header">
       <div><h1>Mis mensualidades</h1><p>{user?.name}</p></div>
     </header>
     {context && !loading && <section className="mp-overview" aria-label="Resumen de mensualidades"><div>{!visibleDues.length && !context.access.financiallyRestricted && !context.access.householdHasOverdueDues && context.members.length > 0 && context.members.every(person => person.active && person.enrolled) && <span className="mp-reserve-ok mp-current-label">✓ Estás al día</span>}<small>Total pendiente hasta el mes en curso</small><strong>{billingMoney(visibleDues.reduce((sum, due) => sum + due.amount, 0))}</strong></div><div><small>Reservas</small><strong className={context.access.financiallyRestricted || context.access.canReserve === false ? "mp-reserve-blocked" : "mp-reserve-ok"}>{context.access.financiallyRestricted || context.access.canReserve === false ? "Restringidas" : context.access.canReserve === true ? "Habilitadas" : "Sin restricción financiera"}</strong></div></section>}
     {context?.access.financiallyRestricted && <p className="mp-access">{context.access.householdHasOverdueDues ? 'El grupo familiar tiene mensualidades vencidas. El titular debe regularizarlas para volver a reservar.' : context.access.reason === 'OVERDUE_DUES' ? 'Tienes mensualidades vencidas. No puedes crear reservas hasta regularizarlas.' : 'Las nuevas reservas están bloqueadas. Comunícate con administración para revisar tu habilitación.'}</p>}
-    {reference && (!payment || !["CONFIRMED", "CANCELLED", "REJECTED"].includes(payment.status)) && <section className="mp-attempt" aria-live="polite">
-      <div><h2>{payment ? paymentStatusLabel(payment.status) : 'Consultando intento de pago'}</h2><p>{payment?.status === 'CONFIRMED' ? 'Mensualidades registradas.' : payment?.status === 'REVIEW_REQUIRED' ? 'La operación necesita revisión de administración. No vuelvas a pagar estas cuotas.' : payment?.status === 'CANCELLED' ? 'El intento fue cerrado sin pago confirmado.' : 'La confirmación depende de Mercado Pago. No repitas el pago si ya se realizó un cobro.'}</p></div>
-      {context?.access.mpEnabled && payment?.status !== "REVIEW_REQUIRED" && <div className="mp-attempt-actions"><button disabled={busy} aria-busy={busy} onClick={reconcile}>{busy ? <LoadingSpinner size={24} label="Consultando pago" /> : <FontAwesomeIcon icon={faRotateRight} />} Actualizar estado</button>{resumeUrl && <a className="mp-button" href={resumeUrl}>Continuar pago <FontAwesomeIcon icon={faArrowRight} /></a>}</div>}
-    </section>}
+    {payment?.status === 'REVIEW_REQUIRED' && <p className="mp-access" role="status">La operación necesita revisión de administración. No vuelvas a pagar estas cuotas.</p>}
+    {busy && <div className="mp-checkout-overlay" role="status" aria-live="polite"><div><LoadingSpinner size={80} label="Preparando tu pago" /><h2>Preparando tu pago</h2><p>Conectando con Mercado Pago...</p></div></div>}
     <div className="mp-tabs" role="tablist" aria-label="Mensualidades"><button role="tab" id="mp-dues-tab" aria-controls="mp-dues-panel" aria-selected={tab === 'dues'} onClick={() => setTab('dues')}>Cuotas</button><button role="tab" id="mp-history-tab" aria-controls="mp-history-panel" aria-selected={tab === 'history'} onClick={() => setTab('history')}>Historial de pagos</button></div>
     {loading ? <div className="mp-loading"><LoadingSpinner size={56} /></div> : !context ? <div className="mp-empty"><p>No se pudieron cargar tus mensualidades.</p><button onClick={async () => { setLoading(true); try { await loadHome(); } catch (error) { await showError(error); } finally { setLoading(false); } }}>Reintentar</button></div> : tab === 'dues' ? <section id="mp-dues-panel" role="tabpanel" aria-labelledby="mp-dues-tab">
       {noPendingDues ? <div className="mp-clear-state"><FontAwesomeIcon icon={faCheckCircle} aria-hidden="true" /><h2>No tienes cuotas pendientes</h2><p>Tus mensualidades están al día.</p></div> : <>
@@ -191,14 +189,15 @@ function MembershipPaymentsPortal() {
           <div className="mp-dues">{visibleDues.filter(due => due.beneficiaryId === person.id).map(due => (
               <div className="mp-due mp-due--readonly" key={due.id}>
                 <span>{billingPeriodLabel(due.period)}{due.pricingMode === 'TEST' && <small className="mp-test">Prueba</small>}</span>
-                <div className="mp-due-amount"><strong>{billingMoney(due.amount)}</strong><small>Pendiente</small></div>
+                <div className="mp-due-amount"><strong>{billingMoney(due.amount)}</strong></div>
               </div>
           ))}</div>
           {!visibleDues.some(due => due.beneficiaryId === person.id) && <p className="mp-empty">Sin cuotas por pagar en este período.</p>}
         </>}
       </section>)}
       {actorCanPay ? selected.length > 0 && <>
-        <div className="mp-checkout"><div><span>{selected.length} cuotas incluidas en el pago</span><strong>{billingMoney(total)}</strong></div><button className="mp-primary" disabled={busy || !selected.length || !context.access.mpEnabled} onClick={checkout}>{busy ? <LoadingSpinner size={22} /> : <FontAwesomeIcon icon={faCreditCard} />} Pagar con Mercado Pago</button></div>
+        <div className="mp-checkout"><div><span>{selected.length} cuotas incluidas en el pago</span><strong>{billingMoney(total)}</strong></div><button className="mp-primary" disabled={busy || paymentBlocked || !selected.length || !context.access.mpEnabled} onClick={checkout}><FontAwesomeIcon icon={faCreditCard} /> Pagar con Mercado Pago</button></div>
+        {paymentBlocked && payment?.status !== "REVIEW_REQUIRED" && <p className="mp-empty" role="status">Estamos verificando tu operación. No realices otro pago hasta conocer su resultado.</p>}
         {context.access.mpEnabled && <p className="mp-empty">También puedes pagar mediante efectivo, depósito o transferencia.</p>}
         {!context.access.mpEnabled && <p className="mp-empty">El pago en línea aún no está habilitado. Los pagos bancarios se registran con administración.</p>}
       </> : <p className="mp-empty">Las cuotas del grupo familiar las paga el titular. Puedes consultar tus cuotas e historial, pero no iniciar un pago.</p>}
@@ -208,7 +207,7 @@ function MembershipPaymentsPortal() {
       {historyLoading ? <div className="mp-loading"><LoadingSpinner size={48} /></div> : history.items.length ? <>{historyPayments.map(item => <article className={`mp-receipt ${["CANCELLED", "REJECTED"].includes(item.status) ? "mp-receipt--attempt" : ""}`} key={item.id}>
         <div className="mp-receipt-summary"><div><h2>{item.allocations.length ? [...new Set(item.allocations.map(allocation => billingPeriodLabel(allocation.period)))].join(" · ") : paymentMethodLabel(item.method)}</h2><small>{item.paidAt ? new Date(item.paidAt).toLocaleDateString('es-CL') : 'Sin confirmar'} · {paymentMethodLabel(item.method)}</small></div><div><strong>{billingMoney(item.amount)}</strong>{["CANCELLED", "REJECTED"].includes(item.status) && <small>Intento sin pago confirmado</small>}<span className={`mp-status mp-status--${item.status}`}>{paymentStatusLabel(item.status)}</span></div></div>
         {(item.allocations.length > 1 || context.members.length > 1 || item.pricingMode === "TEST") && <details><summary>Detalle del pago</summary>{item.pricingMode === 'TEST' && <small className="mp-test">Tarifa de prueba</small>}<ul>{item.allocations.map((allocation, index) => <li key={`${allocation.beneficiaryId}-${allocation.period}-${index}`}><span>{context.members.find(person => person.id === allocation.beneficiaryId)?.name || 'Beneficiario'} · {billingPeriodLabel(allocation.period)}</span><strong>{billingMoney(allocation.amount)}</strong></li>)}</ul></details>}
-      </article>)}{!historyPayments.length && <p className="mp-empty">No hay pagos confirmados u operaciones activas en esta página.</p>}{historyAttempts.length > 0 && <details className="mp-history-attempts"><summary>Intentos de pago ({historyAttempts.length} en esta página)</summary>{historyAttempts.map(item => <article className="mp-receipt mp-receipt--attempt" key={item.id}><div className="mp-receipt-summary"><div><h2>{paymentMethodLabel(item.method)}</h2><small>{item.allocations.map(allocation => billingPeriodLabel(allocation.period)).filter((period, index, periods) => periods.indexOf(period) === index).join(" · ")}</small><small>{paymentStatusLabel(item.status)} · Sin pago confirmado</small>{item.pricingMode === "TEST" && <small className="mp-test">Tarifa de prueba</small>}</div><div><strong>{billingMoney(item.amount)}</strong></div></div></article>)}</details>}</> : <p className="mp-empty">No hay pagos registrados.</p>}
+      </article>)}{!historyPayments.length && <p className="mp-empty">No hay pagos confirmados en esta página.</p>}{historyAttempts.length > 0 && <details className="mp-history-attempts"><summary>Intentos de pago ({historyAttempts.length} en esta página)</summary>{historyAttempts.map(item => <article className="mp-receipt mp-receipt--attempt" key={item.id}><div className="mp-receipt-summary"><div><h2>{paymentMethodLabel(item.method)}</h2><small>{item.allocations.map(allocation => billingPeriodLabel(allocation.period)).filter((period, index, periods) => periods.indexOf(period) === index).join(" · ")}</small><small>{paymentStatusLabel(item.status)} · Sin pago confirmado</small>{item.pricingMode === "TEST" && <small className="mp-test">Tarifa de prueba</small>}</div><div><strong>{billingMoney(item.amount)}</strong></div></div></article>)}</details>}</> : <p className="mp-empty">No hay pagos registrados.</p>}
       <div className="mp-pagination"><span>{history.total} registros</span><button className="mp-icon" aria-label="Página anterior" title="Página anterior" disabled={page === 1 || historyLoading} onClick={() => setPage(value => value - 1)}><FontAwesomeIcon icon={faArrowLeft} /></button><span>{page}</span><button className="mp-icon" aria-label="Página siguiente" title="Página siguiente" disabled={page * history.pageSize >= history.total || historyLoading} onClick={() => setPage(value => value + 1)}><FontAwesomeIcon icon={faArrowRight} /></button></div>
     </section>}
   </main>;
