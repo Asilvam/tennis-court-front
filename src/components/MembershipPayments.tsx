@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faArrowRight, faCreditCard, faRotateRight } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faArrowRight, faCreditCard, faRotateRight, faCheckCircle } from '@fortawesome/free-solid-svg-icons';
 import { useAuth } from './useAuth';
 import { LoadingSpinner } from './LoadingSpinner';
 import { MembershipBillingSelect } from './MembershipBillingSelect';
@@ -74,6 +74,16 @@ function MembershipPaymentsPortal() {
     loadHistory().catch(error => { if (active) void showError(error); }).finally(() => { if (active) setHistoryLoading(false); });
     return () => { active = false; };
   }, [loadHistory, tab]);
+
+  useEffect(() => {
+    const refreshOnFocus = () => {
+      if (document.visibilityState !== 'visible' || busy || loading) return;
+      void loadHome().catch(() => { /* Keep the last known data on background refresh failure. */ });
+      if (tab === 'history') void loadHistory().catch(() => {});
+    };
+    window.addEventListener('focus', refreshOnFocus);
+    return () => window.removeEventListener('focus', refreshOnFocus);
+  }, [busy, loading, loadHome, loadHistory, tab]);
 
   useEffect(() => {
     if (!reference || !context?.access.mpEnabled) return;
@@ -159,24 +169,24 @@ function MembershipPaymentsPortal() {
   const closedAttempt = (status: string) => ["CANCELLED", "REJECTED"].includes(status);
   const historyAttempts = history.items.filter(item => closedAttempt(item.status));
   const historyPayments = history.items.filter(item => !closedAttempt(item.status));
+  const allMembersReady = !!context?.members.length && context.members.every(person => person.active && person.enrolled);
+  const noPendingDues = allMembersReady && !visibleDues.length && !context?.access.householdHasOverdueDues && !context?.access.financiallyRestricted;
   const resumeUrl = safeMembershipCheckoutUrl(payment?.initPoint);
   return <main className="member-payments" aria-busy={busy || loading}>
     <header className="mp-header">
-      {<Link to="/" className="mp-icon" aria-label="Volver al inicio" title="Volver al inicio"><FontAwesomeIcon icon={faArrowLeft} /></Link>}
       <div><h1>Mis mensualidades</h1><p>{user?.name}</p></div>
-      <button className="mp-icon mp-refresh" title="Actualizar cuotas" aria-label="Actualizar cuotas" disabled={loading || busy} aria-busy={loading} onClick={async () => { setLoading(true); try { await loadHome(); } catch (error) { await showError(error); } finally { setLoading(false); } }}>{loading ? <LoadingSpinner size={24} label="Actualizando cuotas" /> : <FontAwesomeIcon icon={faRotateRight} />}</button>
     </header>
-    {context && !loading && <section className="mp-overview" aria-label="Resumen de mensualidades"><div>{!visibleDues.length && !context.access.financiallyRestricted && !context.access.householdHasOverdueDues && context.members.length > 0 && context.members.every(person => person.active && person.enrolled) && <span className="mp-reserve-ok mp-current-label">✓ Estás al día</span>}<small>Total pendiente hasta el mes en curso</small><strong>{billingMoney(visibleDues.reduce((sum, due) => sum + due.amount, 0))}</strong><span>{visibleDues.length ? "Mensualidades pendientes" : "Sin cuotas pendientes registradas"}</span></div><div><small>Reservas</small><strong className={context.access.financiallyRestricted || context.access.canReserve === false ? "mp-reserve-blocked" : "mp-reserve-ok"}>{context.access.financiallyRestricted || context.access.canReserve === false ? "Restringidas" : context.access.canReserve === true ? "Habilitadas" : "Sin restricción financiera"}</strong></div></section>}
+    {context && !loading && <section className="mp-overview" aria-label="Resumen de mensualidades"><div>{!visibleDues.length && !context.access.financiallyRestricted && !context.access.householdHasOverdueDues && context.members.length > 0 && context.members.every(person => person.active && person.enrolled) && <span className="mp-reserve-ok mp-current-label">✓ Estás al día</span>}<small>Total pendiente hasta el mes en curso</small><strong>{billingMoney(visibleDues.reduce((sum, due) => sum + due.amount, 0))}</strong></div><div><small>Reservas</small><strong className={context.access.financiallyRestricted || context.access.canReserve === false ? "mp-reserve-blocked" : "mp-reserve-ok"}>{context.access.financiallyRestricted || context.access.canReserve === false ? "Restringidas" : context.access.canReserve === true ? "Habilitadas" : "Sin restricción financiera"}</strong></div></section>}
     {context?.access.financiallyRestricted && <p className="mp-access">{context.access.householdHasOverdueDues ? 'El grupo familiar tiene mensualidades vencidas. El titular debe regularizarlas para volver a reservar.' : context.access.reason === 'OVERDUE_DUES' ? 'Tienes mensualidades vencidas. No puedes crear reservas hasta regularizarlas.' : 'Las nuevas reservas están bloqueadas. Comunícate con administración para revisar tu habilitación.'}</p>}
     {reference && (!payment || !["CONFIRMED", "CANCELLED", "REJECTED"].includes(payment.status)) && <section className="mp-attempt" aria-live="polite">
       <div><h2>{payment ? paymentStatusLabel(payment.status) : 'Consultando intento de pago'}</h2><p>{payment?.status === 'CONFIRMED' ? 'Mensualidades registradas.' : payment?.status === 'REVIEW_REQUIRED' ? 'La operación necesita revisión de administración. No vuelvas a pagar estas cuotas.' : payment?.status === 'CANCELLED' ? 'El intento fue cerrado sin pago confirmado.' : 'La confirmación depende de Mercado Pago. No repitas el pago si ya se realizó un cobro.'}</p></div>
       {context?.access.mpEnabled && payment?.status !== "REVIEW_REQUIRED" && <div className="mp-attempt-actions"><button disabled={busy} aria-busy={busy} onClick={reconcile}>{busy ? <LoadingSpinner size={24} label="Consultando pago" /> : <FontAwesomeIcon icon={faRotateRight} />} Actualizar estado</button>{resumeUrl && <a className="mp-button" href={resumeUrl}>Continuar pago <FontAwesomeIcon icon={faArrowRight} /></a>}</div>}
     </section>}
     <div className="mp-tabs" role="tablist" aria-label="Mensualidades"><button role="tab" id="mp-dues-tab" aria-controls="mp-dues-panel" aria-selected={tab === 'dues'} onClick={() => setTab('dues')}>Cuotas</button><button role="tab" id="mp-history-tab" aria-controls="mp-history-panel" aria-selected={tab === 'history'} onClick={() => setTab('history')}>Historial de pagos</button></div>
-    {loading ? <div className="mp-loading"><LoadingSpinner size={56} /></div> : !context ? <p>No se pudieron cargar tus mensualidades. Vuelve a intentarlo con el botón actualizar.</p> : tab === 'dues' ? <section id="mp-dues-panel" role="tabpanel" aria-labelledby="mp-dues-tab">
-      <div className="mp-filters"><span>Cuotas pendientes hasta el mes en curso</span></div>
+    {loading ? <div className="mp-loading"><LoadingSpinner size={56} /></div> : !context ? <div className="mp-empty"><p>No se pudieron cargar tus mensualidades.</p><button onClick={async () => { setLoading(true); try { await loadHome(); } catch (error) { await showError(error); } finally { setLoading(false); } }}>Reintentar</button></div> : tab === 'dues' ? <section id="mp-dues-panel" role="tabpanel" aria-labelledby="mp-dues-tab">
+      {noPendingDues ? <div className="mp-clear-state"><FontAwesomeIcon icon={faCheckCircle} aria-hidden="true" /><h2>No tienes cuotas pendientes</h2><p>Tus mensualidades están al día.</p></div> : <>
       {context.members.map(person => <section className="mp-beneficiary" key={person.id}>
-        <h2>{person.name} <small>{person.memberType}</small></h2>
+        <h2>{context.members.length > 1 ? person.name : "Mis cuotas"} <small>{person.memberType}</small></h2>
         {!person.active || !person.enrolled ? <p>Requiere revisión administrativa antes de generar cuotas.</p> : <>
           <div className="mp-dues">{visibleDues.filter(due => due.beneficiaryId === person.id).map(due => (
               <div className="mp-due mp-due--readonly" key={due.id}>
@@ -187,11 +197,12 @@ function MembershipPaymentsPortal() {
           {!visibleDues.some(due => due.beneficiaryId === person.id) && <p className="mp-empty">Sin cuotas por pagar en este período.</p>}
         </>}
       </section>)}
-      {actorCanPay ? <>
+      {actorCanPay ? selected.length > 0 && <>
         <div className="mp-checkout"><div><span>{selected.length} cuotas incluidas en el pago</span><strong>{billingMoney(total)}</strong></div><button className="mp-primary" disabled={busy || !selected.length || !context.access.mpEnabled} onClick={checkout}>{busy ? <LoadingSpinner size={22} /> : <FontAwesomeIcon icon={faCreditCard} />} Pagar con Mercado Pago</button></div>
         {context.access.mpEnabled && <p className="mp-empty">También puedes pagar mediante efectivo, depósito o transferencia.</p>}
         {!context.access.mpEnabled && <p className="mp-empty">El pago en línea aún no está habilitado. Los pagos bancarios se registran con administración.</p>}
       </> : <p className="mp-empty">Las cuotas del grupo familiar las paga el titular. Puedes consultar tus cuotas e historial, pero no iniciar un pago.</p>}
+      </>}
     </section> : <section id="mp-history-panel" role="tabpanel" aria-labelledby="mp-history-tab">
       {context.members.length > 1 && <div className="mp-filters"><MembershipBillingSelect label="Socio" value={beneficiary || "all"} options={[{ value: "all", label: "Todo el grupo familiar" }, ...context.members.map(person => ({ value: person.id, label: person.name }))]} onChange={id => { setBeneficiary(id === "all" ? "" : id); setPage(1); }} /></div>}
       {historyLoading ? <div className="mp-loading"><LoadingSpinner size={48} /></div> : history.items.length ? <>{historyPayments.map(item => <article className={`mp-receipt ${["CANCELLED", "REJECTED"].includes(item.status) ? "mp-receipt--attempt" : ""}`} key={item.id}>
