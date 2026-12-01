@@ -71,17 +71,16 @@ export default function MembershipPaymentReturn() {
   const icon = view.tone === 'success' ? faCheckCircle : view.tone === 'danger' ? faTimesCircle : view.tone === 'warning' ? faExclamationCircle : faClock;
 
   return <main className="membership-return" aria-busy={loading}>
-    <header><h1>Resultado de mensualidad</h1></header>
+    <header><h1>Estado de tu pago</h1></header>
     <section className={`mpr-result mpr-result--${view.tone}`} aria-live="polite" aria-atomic="true">
       <div className="mpr-symbol" aria-hidden={!loading}>{loading ? <LoadingSpinner size={72} label="Verificando mensualidad" /> : <FontAwesomeIcon icon={icon} />}</div>
       <h2>{view.title}</h2>
       <p>{view.description}</p>
       {!loading && !failed && payment && <strong className="mpr-amount">{billingMoney(payment.amount)}</strong>}
-      {valid && <small className="mpr-reference">{reference}</small>}
     </section>
     <div className="mpr-actions">
       <Link to="/monthlypayments" className="mpr-primary"><FontAwesomeIcon icon={faArrowLeft} />Volver a mis mensualidades</Link>
-      {valid && payment?.status !== 'CONFIRMED' && <button type="button" disabled={loading} aria-busy={loading} onClick={() => setRefresh(value => value + 1)}>{loading ? <LoadingSpinner size={24} label="Consultando estado" /> : <FontAwesomeIcon icon={faRotateRight} />}Consultar estado</button>}
+      {valid && payment?.status !== 'CONFIRMED' && <button type="button" disabled={loading} aria-busy={loading} onClick={() => setRefresh(value => value + 1)}>{loading ? <LoadingSpinner size={24} label="Consultando estado" /> : <FontAwesomeIcon icon={faRotateRight} />}Actualizar estado</button>}
     </div>
   </main>;
 }
