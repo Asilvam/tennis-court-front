@@ -803,3 +803,34 @@
     white-space: nowrap;
   }
 }
+
+/* Grouped advance-month preview on the administrator's member detail. */
+.ap-advance-dues {
+  margin: 20px 0;
+  padding: 18px;
+  background: rgba(125, 211, 252, 0.045);
+  border: 1px solid var(--ctq-border-soft);
+  border-radius: 12px;
+}
+.ap-advance-dues-intro h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: var(--ctq-text);
+}
+.ap-advance-dues-intro p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ctq-text-muted);
+  line-height: 1.55;
+}
+.ap-advance-dues .ap-enrollment { padding: 14px 0 0; }
+.ap-generation-family { display: grid; gap: 16px; margin-top: 14px; }
+.ap-generation-family-member { border: 1px solid var(--ctq-border-soft); padding: 12px 14px; border-radius: 8px; }
+.ap-generation-family-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.ap-generation-family-heading strong { color: var(--ctq-text); }
+.ap-generation-family-heading span { font-size: 13px; color: var(--ctq-text-muted); }
+.ap-generation-family-member .ap-muted { margin-bottom: 0; }
+@media (max-width: 640px) {
+  .ap-advance-dues { padding: 14px; }
+  .ap-generation-family-heading { flex-direction: column; align-items: flex-start; }
+}
