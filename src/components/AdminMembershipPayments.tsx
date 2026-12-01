@@ -439,6 +439,13 @@ export default function AdminMembershipPayments() {
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible' && !context && !memberId && !loading && !reversing && !enrollmentBusy && !opening.current && !Swal.isVisible()) void load();
+    };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [context, memberId, loading, reversing, enrollmentBusy, load]);
   const open = async (id: string) => {
     if (enrollmentBusy || loading || opening.current) return;
     opening.current = true;
@@ -528,7 +535,7 @@ export default function AdminMembershipPayments() {
   return (
     <main className="admin-membership-payments">
       <header className="ap-header">
-        <button
+        {memberId && !context && <button
           type="button"
           className="ap-icon"
           aria-label="Volver a usuarios"
@@ -537,21 +544,8 @@ export default function AdminMembershipPayments() {
           onClick={() => navigate(returnTarget.returnTo, { state: returnTarget.state })}
         >
           <FontAwesomeIcon icon={faArrowLeft} />
-        </button>
+        </button>}
         <h1>{memberId ? 'Mensualidades del socio' : 'Mensualidades CTQ'}</h1>
-        {!context && (
-          <button
-            type="button"
-            className="ap-icon ap-reload"
-            aria-label="Actualizar mensualidades"
-            title="Actualizar mensualidades"
-            disabled={loading || reversing || enrollmentBusy}
-            aria-busy={loading}
-            onClick={() => void load()}
-          >
-            {loading ? <LoadingSpinner size={24} label="Actualizando mensualidades" /> : <FontAwesomeIcon icon={faRotateRight} />}
-          </button>
-        )}
       </header>
       {!memberId && !context && <MembershipAutomationSettings />}
       {person && !context && (
