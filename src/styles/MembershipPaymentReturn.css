@@ -24,3 +24,8 @@
   .mpr-result { padding-top: 28px; }
   .mpr-actions { flex-direction: column; }
 }
+
+.mpr-result { margin:24px 0; padding:32px 20px; border:1px solid var(--ctq-border-soft); border-radius:16px; background:rgba(255,255,255,.035); }
+.mpr-result--success .mpr-amount { color:#86efac; }
+.mpr-actions { border-top:0; padding-top:0; }
+@media(max-width:600px) { .mpr-result { padding:24px 16px; } }
