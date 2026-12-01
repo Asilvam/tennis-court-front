@@ -73,3 +73,20 @@
   .mp-checkout strong { font-size: 24px; }
   .mp-receipt-summary { gap: 10px; }
 }
+
+/* Member portal cards, scoped to the existing CTQ theme. */
+.mp-overview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; padding:20px; margin:20px 0; border:1px solid var(--ctq-border-soft); border-radius:14px; background:rgba(255,255,255,.035); }
+.mp-overview > div { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.mp-overview strong { font-size:clamp(18px,3vw,28px); overflow-wrap:anywhere; }
+.mp-overview span { font-size:14px; color:var(--ctq-text-muted); }
+.mp-reserve-ok { color:#86efac; }
+.mp-reserve-blocked { color:#fca5a5; }
+.mp-beneficiary,.mp-receipt,.mp-attempt { border:1px solid var(--ctq-border-soft); border-radius:12px; padding:16px; margin:0 0 12px; background:rgba(255,255,255,.025); }
+.mp-due-amount { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0; }
+.mp-due-amount small { color:#fcd34d; }
+.mp-receipt--attempt { background:transparent; }
+.mp-receipt--attempt .mp-receipt-summary strong { color:var(--ctq-text-muted); font-weight:400; }
+.mp-receipt--attempt .mp-status { color:var(--ctq-text-muted); background:transparent; }
+.mp-receipt-summary > div:last-child small { text-align:right; }
+.mp-checkout { margin-top:16px; }
+@media(max-width:480px) { .mp-overview { grid-template-columns:1fr; gap:14px; padding:16px; } .mp-receipt-summary { grid-template-columns:minmax(0,1fr); } .mp-receipt-summary > div:last-child { align-items:flex-start; } .mp-receipt-summary > div:last-child small { text-align:left; } }
