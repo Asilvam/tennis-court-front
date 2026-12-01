@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faCheckCircle, faClock, faExclamationCircle, faRotateRight, faTimesCircle } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faCheckCircle, faClock, faExclamationCircle, faTimesCircle } from '@fortawesome/free-solid-svg-icons';
 import { useAuth } from './useAuth';
 import { LoadingSpinner } from './LoadingSpinner';
 import { MemberPaymentState, membershipReference } from '../utils/memberPayments';
@@ -18,11 +18,9 @@ export default function MembershipPaymentReturn() {
   const email = user?.email;
   const [params] = useSearchParams();
   const reference = params.get('reference');
-  const valid = membershipReference(reference);
   const [payment, setPayment] = useState<MemberPaymentState | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -61,7 +59,7 @@ export default function MembershipPaymentReturn() {
     };
     void check(true);
     return () => { active = false; clearTimeout(timer); };
-  }, [reference, token, email, refresh]);
+  }, [reference, token, email]);
 
   const view = loading
     ? { tone: 'neutral', title: 'Verificando tu pago', description: 'Estamos consultando el estado de tu mensualidad.' }
@@ -80,7 +78,6 @@ export default function MembershipPaymentReturn() {
     </section>
     <div className="mpr-actions">
       <Link to="/monthlypayments" className="mpr-primary"><FontAwesomeIcon icon={faArrowLeft} />Volver a mis mensualidades</Link>
-      {valid && payment?.status !== 'CONFIRMED' && <button type="button" disabled={loading} aria-busy={loading} onClick={() => setRefresh(value => value + 1)}>{loading ? <LoadingSpinner size={24} label="Consultando estado" /> : <FontAwesomeIcon icon={faRotateRight} />}Actualizar estado</button>}
     </div>
   </main>;
 }
