@@ -90,3 +90,11 @@
 .mp-receipt-summary > div:last-child small { text-align:right; }
 .mp-checkout { margin-top:16px; }
 @media(max-width:480px) { .mp-overview { grid-template-columns:1fr; gap:14px; padding:16px; } .mp-receipt-summary { grid-template-columns:minmax(0,1fr); } .mp-receipt-summary > div:last-child { align-items:flex-start; } .mp-receipt-summary > div:last-child small { text-align:left; } }
+
+.mp-overview .mp-current-label { color:#86efac; font-size:16px; font-weight:600; }
+.mp-history-attempts { margin:12px 0; border:1px solid var(--ctq-border-soft); border-radius:12px; padding:0 14px; }
+.mp-history-attempts > summary { cursor:pointer; padding:14px 0; color:var(--ctq-text-muted); font-size:14px; }
+.mp-history-attempts .mp-receipt { padding:12px; }
+.mp-receipt { padding:14px 16px; }
+.mp-receipt details { margin-top:6px; }
+.mp-receipt ul { margin-bottom:0; }
