@@ -8,6 +8,7 @@ import {
   faChevronLeft,
   faChevronRight,
   faEye,
+  faGear,
   faMoneyBillTransfer,
   faRotateLeft,
   faRotateRight,
@@ -353,6 +354,7 @@ export default function AdminMembershipPayments() {
   const [detail, setDetail] = useState<string | null>(null);
   const [reversing, setReversing] = useState(false);
   const [enrollmentBusy, setEnrollmentBusy] = useState(false);
+  const [toolsExpanded, setToolsExpanded] = useState(false);
   const reversalRequest = useRef<{ id: string; reason: string; key: string }>();
   const requestVersion = useRef(0);
   const opening = useRef(false);
@@ -680,7 +682,6 @@ export default function AdminMembershipPayments() {
               </>
             )}
           </div>
-          {view === 'dues' && !memberId && !loading && !unavailable && <MembershipBatchEnrollment onSaved={() => load()} onBusyChange={setEnrollmentBusy} onReview={id => navigate(`/adminpayments?memberId=${id}`)} />}
           {loading ? (
             <div className="ap-loading" role="status">
               <LoadingSpinner size={64} />
@@ -867,6 +868,30 @@ export default function AdminMembershipPayments() {
                     </article>
                   ))}
                 </div>
+              )}
+              {view === 'dues' && !memberId && (
+                <section className="ap-admin-tools" aria-label="Herramientas administrativas">
+                  <button
+                    type="button"
+                    className="ap-admin-tools-toggle"
+                    aria-expanded={toolsExpanded}
+                    aria-controls="ap-admin-tools-content"
+                    disabled={enrollmentBusy}
+                    onClick={() => setToolsExpanded(value => !value)}
+                  >
+                    <FontAwesomeIcon icon={faGear} aria-hidden="true" />
+                    <span>Herramientas administrativas</span>
+                    <FontAwesomeIcon icon={faChevronRight} className={toolsExpanded ? 'ap-admin-tools-chevron ap-admin-tools-chevron--open' : 'ap-admin-tools-chevron'} aria-hidden="true" />
+                  </button>
+                  {toolsExpanded && <div id="ap-admin-tools-content" className="ap-admin-tools-content">
+                    <p className="ap-muted">Incorpora socios nuevos al sistema de mensualidades. Para generar cuotas anticipadas, utiliza la ficha del socio.</p>
+                    <MembershipBatchEnrollment
+                      onSaved={() => load()}
+                      onBusyChange={setEnrollmentBusy}
+                      onReview={id => navigate(`/adminpayments?memberId=${id}`)}
+                    />
+                  </div>}
+                </section>
               )}
               {total === 0 && !(memberId && view === 'dues') && (
                 <p className="ap-empty">
