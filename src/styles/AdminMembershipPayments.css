@@ -834,3 +834,35 @@
   .ap-advance-dues { padding: 14px; }
   .ap-generation-family-heading { flex-direction: column; align-items: flex-start; }
 }
+
+/* Secondary admin actions, below the member list. */
+.ap-admin-tools {
+  border-top: 1px solid var(--ctq-border-soft);
+  margin-top: 24px;
+  padding-top: 12px;
+}
+.admin-membership-payments .ap-admin-tools-toggle {
+  width: 100%;
+  justify-content: flex-start;
+  border: 0;
+  padding: 12px 4px;
+  color: var(--ctq-text-muted);
+  font-weight: 500;
+  text-align: left;
+}
+.admin-membership-payments .ap-admin-tools-toggle:hover:not(:disabled) {
+  color: var(--ctq-text);
+}
+.ap-admin-tools-chevron {
+  margin-left: auto;
+  transition: transform 150ms ease;
+}
+.ap-admin-tools-chevron--open {
+  transform: rotate(90deg);
+}
+.ap-admin-tools-content {
+  padding: 8px 8px 12px;
+}
+.ap-admin-tools-content > .ap-muted {
+  margin: 0 0 12px;
+}
