@@ -29,6 +29,15 @@ interface Preview {
   newRows?: { period: string; amount: number; pricingMode: string }[];
   existingRows?: { period: string; amount: number; status: string }[];
   excludedPeriods?: string[];
+  members?: {
+    memberId: string;
+    name: string;
+    memberType: string;
+    newCount: number;
+    existingCount: number;
+    total: number;
+    newRows: { period: string; amount: number; pricingMode: string }[];
+  }[];
 }
 interface RequestIdentity {
   key: string;
@@ -236,7 +245,27 @@ export function MembershipEnrollment({
           {preview && (
             <div className="ap-enrollment-preview" aria-live="polite">
               <h3>Cuotas nuevas</h3>
-              {rows.length ? (
+              {generate && !!preview.members?.length && <p className="ap-muted">Previsualización del titular y las cargas habilitadas. Las cuotas ya existentes no se vuelven a crear.</p>}
+              {generate && !!preview.members?.length ? (
+                <div className="ap-generation-family">
+                  {preview.members.map((member) => (
+                    <div className="ap-generation-family-member" key={member.memberId}>
+                      <div className="ap-generation-family-heading">
+                        <strong>{member.name} <small>{member.memberType === "Familiar" ? "Carga" : member.memberType}</small></strong>
+                        <span>{member.newCount} nueva(s) · {billingMoney(member.total)}</span>
+                      </div>
+                      {member.newRows.length ? (
+                        <ul>{member.newRows.map((row) => (
+                          <li key={row.period}>
+                            <span>{billingPeriodLabel(row.period)}{row.pricingMode === "TEST" && <small className="ap-test">Prueba</small>}</span>
+                            <strong>{billingMoney(row.amount)}</strong>
+                          </li>
+                        ))}</ul>
+                      ) : <p className="ap-muted">Sin cuotas nuevas para este integrante.</p>}
+                    </div>
+                  ))}
+                </div>
+              ) : rows.length ? (
                 <ul>
                   {rows.map((row) => (
                     <li key={row.period}>
