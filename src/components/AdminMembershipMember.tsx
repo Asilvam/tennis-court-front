@@ -47,12 +47,27 @@ export function AdminMembershipMember({
         </button>}
       </div>
       {(person.enrolled || context.members.length === 1 || person.canReenroll) && (
-        <MembershipEnrollment
-          key={person.id}
-          context={context}
-          onSaved={onChanged || (() => {})}
-          onBusyChange={onBusyChange}
-        />
+        person.active && person.enrolled && !person.canReenroll && person.memberType === 'Titular' ? (
+          <div className="ap-advance-dues">
+            <div className="ap-advance-dues-intro">
+              <h3>Cuotas anticipadas</h3>
+              <p>Genera mensualidades hasta tres meses futuros para el titular y sus cargas habilitadas. Revisa los montos antes de confirmar. Generar cuotas no registra un pago.</p>
+            </div>
+            <MembershipEnrollment
+              key={person.id}
+              context={context}
+              onSaved={onChanged || (() => {})}
+              onBusyChange={onBusyChange}
+            />
+          </div>
+        ) : (
+          <MembershipEnrollment
+            key={person.id}
+            context={context}
+            onSaved={onChanged || (() => {})}
+            onBusyChange={onBusyChange}
+          />
+        )
       )}
       {context.members.length > 1 &&
         !person.canReenroll &&
