@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import Swal from 'sweetalert2';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { LoadingSpinner } from './LoadingSpinner';
-import { faRotateRight } from '@fortawesome/free-solid-svg-icons';
 import { getTokenFromLocalStorage } from '../utils/tokenUtils';
 
 type Settings = {
@@ -49,6 +46,14 @@ export function MembershipAutomationSettings() {
     void load(controller.signal);
     return () => { mounted.current = false; controller.abort(); };
   }, [load]);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible' && !loading && !locked.current && !Swal.isVisible()) void load();
+    };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [load, loading]);
 
   const change = async (setting: Setting, enabled: boolean) => {
     if (!settings || loading || locked.current) return;
@@ -103,12 +108,8 @@ export function MembershipAutomationSettings() {
     <section className="ap-automation" aria-labelledby="ap-automation-title" aria-busy={loading || busy}>
       <div className="ap-automation-heading">
         <h2 id="ap-automation-title">Automatización global</h2>
-        <button type="button" className="ap-icon" title="Actualizar automatización" aria-label="Actualizar automatización"
-          disabled={loading || busy} aria-busy={loading || busy} onClick={() => void load()}>
-          {loading || busy ? <LoadingSpinner size={24} label="Actualizando automatización" /> : <FontAwesomeIcon icon={faRotateRight} />}
-        </button>
       </div>
-      {unavailable && <p role="status" className="ap-muted">No se pudo consultar la configuración.</p>}
+      {unavailable && <div role="status" className="ap-muted">No se pudo consultar la configuración. <button type="button" disabled={loading || busy} onClick={() => void load()}>Reintentar</button></div>}
       {settings && !settings.migrationReviewed && <p className="ap-muted">Revisión de migración pendiente. Puedes solicitar la activación; el servidor validará los requisitos antes de aplicarla.</p>}
       <p className="ap-muted">Estos controles son independientes. La generación manual de cuotas y el registro manual de pagos siguen disponibles con la automatización activada o desactivada.</p>
       <div className="ap-automation-controls">
