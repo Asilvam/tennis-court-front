@@ -104,3 +104,8 @@
 .mp-clear-state p { margin:0; color:var(--ctq-text-muted); }
 .mp-header { padding-bottom:16px; }
 @media(max-width:650px) { .mp-clear-state { padding:30px 12px; } }
+
+.mp-checkout-overlay { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(7,21,42,.85); }
+.mp-checkout-overlay > div { width:min(100%,360px); display:flex; flex-direction:column; align-items:center; gap:14px; padding:32px 20px; text-align:center; background:#10243b; border:1px solid #30465e; border-radius:16px; color:#f8fafc; }
+.mp-checkout-overlay h2,.mp-checkout-overlay p { margin:0; }
+.mp-checkout-overlay p { color:#a6b9ce; }
