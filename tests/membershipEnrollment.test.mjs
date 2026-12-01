@@ -170,3 +170,30 @@ test('slow generation keeps its button busy through the HTTP response, then rele
   assert.equal(button('Reintentar generación').props.disabled, false);
   assert.equal(button('Reintentar generación').props['aria-busy'], false);
 });
+
+test('advance generation previews the titular and enrolled cargas separately', async () => {
+  h.context.members[0].enrolled = true;
+  h.context.members[0].memberType = 'Titular';
+  h.context.members.push({id:'carga',name:'Carga de prueba',memberType:'Carga',active:true,enrolled:true});
+  h.preview = {
+    memberId:'member',name:'Usuario test 1',startPeriod:'2026-10',throughPeriod:'2026-11',
+    approvalHash:'a'.repeat(64),total:460,newCount:4,
+    newRows:[
+      {period:'2026-10',amount:180,pricingMode:'TEST',beneficiaryId:'member'},
+      {period:'2026-11',amount:180,pricingMode:'TEST',beneficiaryId:'member'},
+      {period:'2026-10',amount:50,pricingMode:'TEST',beneficiaryId:'carga'},
+      {period:'2026-11',amount:50,pricingMode:'TEST',beneficiaryId:'carga'},
+    ],
+    members:[
+      {memberId:'member',name:'Usuario test 1',memberType:'Titular',newCount:2,existingCount:0,total:360,newRows:[{period:'2026-10',amount:180,pricingMode:'TEST'},{period:'2026-11',amount:180,pricingMode:'TEST'}]},
+      {memberId:'carga',name:'Carga de prueba',memberType:'Carga',newCount:2,existingCount:0,total:100,newRows:[{period:'2026-10',amount:50,pricingMode:'TEST'},{period:'2026-11',amount:50,pricingMode:'TEST'}]},
+    ],
+  };
+  await review();
+  assert.ok(text(h.tree).includes('Usuario test 1'));
+  assert.ok(text(h.tree).includes('Carga de prueba'));
+  assert.ok(text(h.tree).includes('$460'));
+  await click('Confirmar generación');
+  assert.equal(h.requests[1].payload.approvalHash, 'a'.repeat(64));
+  assert.equal(h.saved,1);
+});
