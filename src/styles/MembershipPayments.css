@@ -98,3 +98,9 @@
 .mp-receipt { padding:14px 16px; }
 .mp-receipt details { margin-top:6px; }
 .mp-receipt ul { margin-bottom:0; }
+
+.mp-clear-state { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:40px 16px; text-align:center; }
+.mp-clear-state > svg { font-size:42px; color:#86efac; }
+.mp-clear-state p { margin:0; color:var(--ctq-text-muted); }
+.mp-header { padding-bottom:16px; }
+@media(max-width:650px) { .mp-clear-state { padding:30px 12px; } }
