@@ -41,15 +41,17 @@ const result = await build({
       'react-router-dom': `export const useNavigate = () => () => {}; export const useLocation = () => ({ state: null }); export const useSearchParams = () => [globalThis.__monthlySearch.params];`,
       axios: `export default {
         get: (url, options) => new Promise((resolve, reject) => globalThis.__monthlySearch.requests.push({ url, options, resolve, reject })),
+        post: (url, body, options) => new Promise((resolve, reject) => globalThis.__monthlySearch.posts.push({ url, body, options, resolve, reject })),
         isCancel: error => error?.code === 'ERR_CANCELED', isAxiosError: error => !!error?.response
       };`,
-      sweetalert2: `export default { fire: options => { globalThis.__monthlySearch.dialogs.push(options); return Promise.resolve({ isConfirmed: false }); } };`,
+      sweetalert2: `export default { isVisible: () => false, fire: options => { globalThis.__monthlySearch.dialogs.push(options); return Promise.resolve({ isConfirmed: false }); } };`,
       '@fortawesome/react-fontawesome': `export const FontAwesomeIcon = 'Icon';`,
-      '@fortawesome/free-solid-svg-icons': `export const faArrowLeft=0, faChevronLeft=0, faChevronRight=0, faEye=0, faMoneyBillTransfer=0, faRotateLeft=0, faRotateRight=0, faSearch=0, faSave=0, faUserCheck=0;`,
+      '@fortawesome/free-solid-svg-icons': `export const faArrowLeft=0, faChevronLeft=0, faChevronRight=0, faEye=0, faGear=0, faMoneyBillTransfer=0, faRotateLeft=0, faRotateRight=0, faSearch=0, faSave=0, faUserCheck=0;`,
       './LoadingSpinner': `export const LoadingSpinner = 'LoadingSpinner';`,
       './MembershipBillingSelect': `export const MembershipBillingSelect = 'BillingSelect';`,
       './AdminMembershipMember': `export const AdminMembershipMember = 'MemberDetail';`,
       './MembershipBatchEnrollment': `export const MembershipBatchEnrollment = 'BatchEnrollment';`,
+      './MembershipAutomationSettings': `export const MembershipAutomationSettings = 'AutomationSettings';`,
       '../utils/tokenUtils': `export const getTokenFromLocalStorage = () => 'fixture';`,
       '../hooks/useUnsavedCategoryChanges': `export const useUnsavedEditorChanges = () => {};`,
       '../utils/categoryConfirmation': `export const confirmDiscardCategoryChanges = async () => false;`,
@@ -81,9 +83,9 @@ const finish = async (request, items = [], total = items.length) => { request.re
 const cleanup = () => { h.effects.forEach(effect => effect?.cleanup?.()); h.effects = []; };
 beforeEach(async context => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
-  h = { states: [], refs: [], effects: [], memos: [], pending: [], requests: [], dialogs: [], params: new URLSearchParams() };
+  h = { states: [], refs: [], effects: [], memos: [], pending: [], requests: [], posts: [], dialogs: [], params: new URLSearchParams() };
   globalThis.__monthlySearch = h;
-  globalThis.window = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => clearTimeout(id), scrollTo() {} };
+  globalThis.window = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => clearTimeout(id), scrollTo() {}, addEventListener() {}, removeEventListener() {} };
   render();
   await finish(h.requests[0], [], 41);
 });
@@ -167,7 +169,7 @@ test('unmounting before the delay cancels the pending search', context => {
 });
 test('opening payment only reads existing dues; it never prepares months',async()=>{
   const id='111111111111111111111111';
-  find(node=>node.props?.['aria-label']==='Actualizar mensualidades').props.onClick();render();
+  find(node=>node.type==='BillingSelect'&&node.props.label==='Mes').props.onChange('2026-10');render();
   await finish(h.requests.at(-1),[{id,name:'Fixture',active:true,enrolled:true,email:'fixture@example.invalid',memberType:'Titular',amount:180,status:'OPEN'}]);
   find(node=>node.props?.['aria-label']==='Registrar pago de Fixture').props.onClick();render();
   const request=h.requests.at(-1);
@@ -182,9 +184,57 @@ test('a carga cannot start a manual payment', async () => {
   const id = '111111111111111111111111';
   const titularId = '222222222222222222222222';
   const carga = { id, titularId, name: 'Carga fixture', active: true, enrolled: true, memberType: 'Carga' };
-  find(node => node.props?.['aria-label'] === 'Actualizar mensualidades').props.onClick();
+  find(node => node.type === 'BillingSelect' && node.props.label === 'Mes').props.onChange('2026-10');
   render();
   await finish(h.requests.at(-1), [carga]);
   assert.equal(find(node => node.props?.['aria-label'] === 'Registrar pago de Carga fixture'), undefined);
   assert.ok(find(node => node.props?.['aria-label'] === 'Ver cuotas de Carga fixture'));
+});
+
+const pending = {
+  id: 'attempt', publicReference: 'membership-00000000-0000-4000-8000-000000000001',
+  method: 'MERCADO_PAGO', status: 'PENDING', payer: { name: 'Titular de prueba' },
+  amount: 230, allocations: [], createdAt: '2026-12-01T12:00:00Z',
+};
+const verifyButtons = () => nodes(h.tree).filter(node => node.props?.title === 'Verificar con Mercado Pago');
+const showHistory = async (items = [pending]) => {
+  find(node => node.props?.role === 'tab' && node.props.children === 'Historial de pagos').props.onClick();
+  render();
+  await finish(h.requests.at(-1), items);
+};
+
+test('only pending Mercado Pago attempts can be verified', async () => {
+  await showHistory([pending, { ...pending, id: 'settled', status: 'CONFIRMED' },
+    { ...pending, id: 'bank', method: 'BANK_TRANSFER' }]);
+  assert.deepEqual(verifyButtons().map(node => node.props['aria-label']),
+    [`Verificar con Mercado Pago: ${pending.publicReference}`]);
+});
+
+test('verifying locks double clicks and refreshes the same filtered history', async () => {
+  await showHistory();
+  find(node => node.type === 'BillingSelect' && node.props.label === 'Medio').props.onChange('MERCADO_PAGO');
+  render();
+  await finish(h.requests.at(-1), [pending]);
+  const click = verifyButtons()[0].props.onClick;
+  click(); click(); render();
+  assert.equal(h.posts.length, 1);
+  assert.equal(h.posts[0].url, `https://backend.example.invalid/membership-billing/admin/payments/${pending.publicReference}/reconcile`);
+  assert.deepEqual(h.posts[0].body, {});
+  assert.equal(verifyButtons()[0].props['aria-busy'], true);
+  h.posts[0].resolve({ data: { status: 'CANCELLED' } });
+  await flush();
+  assert.equal(h.requests.at(-1).options.params.method, 'MERCADO_PAGO');
+  await finish(h.requests.at(-1), [{ ...pending, status: 'CANCELLED' }]);
+  assert.equal(verifyButtons().length, 0);
+  assert.equal(h.dialogs.at(-1).title, 'Cancelado');
+});
+
+test('a failed verification leaves the attempt pending and the button available', async () => {
+  await showHistory();
+  verifyButtons()[0].props.onClick(); render();
+  h.posts[0].reject({ response: { status: 503, data: { message: 'No se pudo verificar el intento con Mercado Pago.' } } });
+  await flush();
+  assert.equal(h.dialogs.at(-1).title, 'No se pudo verificar el pago');
+  assert.equal(verifyButtons()[0].props.disabled, false);
+  assert.equal(h.requests.length, 2);
 });

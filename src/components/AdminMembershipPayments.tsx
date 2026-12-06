@@ -353,9 +353,11 @@ export default function AdminMembershipPayments() {
   const [unavailable, setUnavailable] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [reversing, setReversing] = useState(false);
+  const [verifyingPaymentId, setVerifyingPaymentId] = useState<string | null>(null);
   const [enrollmentBusy, setEnrollmentBusy] = useState(false);
   const [toolsExpanded, setToolsExpanded] = useState(false);
   const reversalRequest = useRef<{ id: string; reason: string; key: string }>();
+  const verifyingPayment = useRef(false);
   const requestVersion = useRef(0);
   const opening = useRef(false);
   useEffect(() => {
@@ -482,6 +484,30 @@ export default function AdminMembershipPayments() {
     } finally {
       opening.current = false;
       if (version === requestVersion.current) setLoading(false);
+    }
+  };
+  const verifyPayment = async (payment: BillingPayment) => {
+    if (verifyingPayment.current) return;
+    verifyingPayment.current = true;
+    setVerifyingPaymentId(payment.id);
+    const version = requestVersion.current;
+    try {
+      const { data } = await axios.post<{ status: string }>(
+        `${endpoint}/payments/${encodeURIComponent(payment.publicReference)}/reconcile`,
+        {},
+        { headers: auth(), timeout: 25000 },
+      );
+      if (version === requestVersion.current) await load();
+      await Swal.fire({
+        icon: data.status === 'CONFIRMED' ? 'success' : 'info',
+        title: data.status === 'PENDING' ? 'El intento sigue pendiente' : paymentStatusLabel(data.status),
+        confirmButtonText: 'Aceptar',
+      });
+    } catch (error) {
+      await notice('No se pudo verificar el pago', error);
+    } finally {
+      verifyingPayment.current = false;
+      setVerifyingPaymentId(null);
     }
   };
   const reverse = async (payment: BillingPayment) => {
@@ -795,6 +821,21 @@ export default function AdminMembershipPayments() {
                           >
                             <FontAwesomeIcon icon={faEye} />
                           </button>
+                          {payment.status === 'PENDING' && payment.method === 'MERCADO_PAGO' && (
+                            <button
+                              type="button"
+                              className="ap-icon"
+                              title="Verificar con Mercado Pago"
+                              aria-label={`Verificar con Mercado Pago: ${payment.publicReference}`}
+                              disabled={verifyingPaymentId !== null}
+                              aria-busy={verifyingPaymentId === payment.id}
+                              onClick={() => void verifyPayment(payment)}
+                            >
+                              {verifyingPaymentId === payment.id
+                                ? <LoadingSpinner size={24} label="Verificando con Mercado Pago" />
+                                : <FontAwesomeIcon icon={faRotateRight} />}
+                            </button>
+                          )}
                           {payment.status === 'CONFIRMED' && payment.method !== 'MERCADO_PAGO' && (
                             <button
                               type="button"
