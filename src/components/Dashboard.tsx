@@ -242,12 +242,25 @@ const Dashboard: React.FC = () => {
         isPayed: boolean;
     } | null>) => {
         if (!reservationAllowed(sessionUser)) {
+            if (sessionUser?.reservationBlockReason === 'OVERDUE_DUES') {
+                void Swal.fire({
+                    icon: 'warning',
+                    title: 'No puedes reservar por ahora',
+                    text: 'Tienes mensualidades pendientes. Revisa tus pagos en «Mis mensualidades» para volver a reservar.',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ver mis mensualidades',
+                    cancelButtonText: 'Cerrar',
+                }).then(({ isConfirmed }) => {
+                    if (isConfirmed) navigate('/monthlypayments');
+                });
+                return;
+            }
             void Swal.fire({ icon: 'warning', title: 'Reservas bloqueadas', text: 'Regulariza tu habilitación de pago para crear una nueva reserva.', confirmButtonText: 'Aceptar' });
             return;
         }
         setSelectedTimeSlot(timeSlot);
         setModalOpen(true);
-    }, [sessionUser]);
+    }, [navigate, sessionUser]);
 
     const handleCloseModal = () => {
         setModalOpen(false);

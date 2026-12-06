@@ -24,7 +24,7 @@ try {
       const context = await browser.newContext({ viewport: { width, height: 1000 }, locale: 'es-CL', timezoneId: 'America/Santiago' });
       await context.addInitScript(({ token, email, name }) => {
         localStorage.setItem('token', token);
-        localStorage.setItem('userInfo', JSON.stringify({ email, name, role: 'profesor', financiallyRestricted: true, canReserve: false }));
+        localStorage.setItem('userInfo', JSON.stringify({ email, name, role: 'profesor', financiallyRestricted: true, canReserve: false, reservationBlockReason: 'OVERDUE_DUES' }));
       }, { token, email, name });
       const page = await context.newPage(), errors = [], writes = [], unexpected = [];
       let blocked = true;
@@ -37,6 +37,7 @@ try {
           if (req.method() === 'OPTIONS') return route.fulfill({ headers, status: 204 });
           const p = decodeURIComponent(url.pathname);
           if (p.endsWith('/me/access')) return respond({ name, role: 'profesor', financiallyRestricted: blocked, canReserve: !blocked, reason: blocked ? 'OVERDUE_DUES' : null, mpEnabled: false });
+          if (p === '/membership-billing/me/dues') return respond({ members: [], dues: [], access: { financiallyRestricted: true, reason: 'OVERDUE_DUES', mpEnabled: false } });
           if (p === '/mp/rates') return respond({ currency: 'CLP', nightAmount: 3500, visitAmount: 5000, nightVisitAmount: 8500 });
           if (p === '/auth/checkBlocked') return respond({ blocked: false });
           if (req.method() !== 'GET') { writes.push(p); return route.fulfill({ headers, status: 403, json: { code: 'RESERVATION_BLOCKED' } }); }
@@ -66,11 +67,17 @@ try {
       await page.goto(origin + '/dashboard'); await page.locator('.court-card.available').first().waitFor();
       await page.locator('input[type=date]').fill(DateTime.now().setZone('America/Santiago').plus({ days: 1 }).toISODate());
       await page.locator('.court-card.available').first().click();
-      await page.locator('.swal2-title').filter({ hasText: 'Reservas bloqueadas' }).waitFor();
+      await page.getByRole('heading', { name: 'No puedes reservar por ahora' }).waitFor();
+      await page.getByText(/Tienes mensualidades pendientes/).waitFor();
       check(writes.length === 0 && await page.locator('.modal-overlay').count() === 0, `${label}: booking click shows SweetAlert without creating hold or payment`);
       check(await page.locator('a[href="/profile"]').count() > 0 && await page.locator('a[href="/dashboard"]').count() > 0, `${label}: full role menu remains present`);
       await page.screenshot({ path: resolve(output, `blocked-${engine}-${width}.png`), animations: 'disabled' });
-      await page.locator('.swal2-confirm').click();
+      await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
+      check(new URL(page.url()).pathname === '/dashboard', `${label}: closing keeps the reservation screen`);
+      await page.locator('.court-card.available').first().click();
+      await page.getByRole('button', { name: 'Ver mis mensualidades' }).click();
+      await page.getByRole('heading', { name: 'Mis mensualidades', exact: true }).waitFor();
+      check(new URL(page.url()).pathname === '/monthlypayments' && writes.length === 0, `${label}: the link opens monthly dues without starting a payment`);
       await page.goto(origin + '/multibooking'); await page.locator('.mbf-container').waitFor();
       await page.getByRole('button', { name: 'Reservar', exact: true }).click();
       await page.locator('.swal2-title').filter({ hasText: 'Reservas bloqueadas' }).waitFor();
