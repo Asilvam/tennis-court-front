@@ -119,9 +119,12 @@ test('a terminated member uses reenrollment, with only the current month and no 
   assert.ok(h.dialogs.find(dialog=>dialog.icon==='question').text.includes('histórico no exigible, sin bloquear reservas'));
   assert.equal(h.saved,1);
 });
-test('four selected months are reviewed and confirmed as four without hidden reasons',async()=>{
+test('offers twelve future months while confirming only the selected four',async()=>{
   await click('Generar cuotas');
-  assert.deepEqual(month('Hasta el mes').props.options.map(row=>row.value),['2026-10','2026-11','2026-12','2027-01']);
+  const available=month('Hasta el mes').props.options.map(row=>row.value);
+  assert.equal(available.length,13);
+  assert.deepEqual(available.slice(0,4),['2026-10','2026-11','2026-12','2027-01']);
+  assert.equal(available.at(-1),'2027-10');
   month('Hasta el mes').props.onChange('2027-01');render();
   h.preview={...h.preview,throughPeriod:'2027-01',total:720,rows:['2026-10','2026-11','2026-12','2027-01'].map(period=>({period,amount:180,pricingMode:'TEST'}))};
   await click('Revisar cuotas');await click('Confirmar generación');

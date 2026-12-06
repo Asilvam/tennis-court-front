@@ -110,14 +110,31 @@ test('cash requires explicit receipt of the complete amount and cannot bypass fu
   assert.throws(() => bankPaymentPayload(context, ['t-oct', 'c-oct'], { ...draft, method: 'CASH', amount: '229' }, now), /exactamente/);
   assert.throws(() => bankPaymentPayload(context, ['t-nov'], { ...draft, method: 'CASH', amount: '180' }, now), /todas las cuotas/);
 });
-test('cash accepts an empty bank-reference field while bank transfers still require it', () => {
-  assert.equal(bankPaymentPayload(context, ['t-oct', 'c-oct'], { ...draft, method: 'CASH', reference: '' }, now).method, 'CASH');
-  assert.throws(() => bankPaymentPayload(context, ['t-oct', 'c-oct'], { ...draft, method: 'BANK_TRANSFER', reference: '' }, now), /referencia/);
+test('bank reference is optional for transfer and deposit and omitted when blank', () => {
+  for (const method of ['BANK_TRANSFER', 'BANK_DEPOSIT'] as const) {
+    for (const reference of ['', '   ']) {
+      const payload = bankPaymentPayload(
+        context,
+        ['t-oct', 'c-oct'],
+        { ...draft, method, reference },
+        now,
+      );
+      assert.equal(Object.hasOwn(payload, 'reference'), false);
+    }
+  }
+  const supplied = bankPaymentPayload(context, ['t-oct', 'c-oct'], draft, now);
+  assert.equal(supplied.reference, 'BANK-123');
+  assert.throws(
+    () => bankPaymentPayload(context, ['t-oct', 'c-oct'], { ...draft, reference: 'x'.repeat(121) }, now),
+    /120 caracteres/,
+  );
 });
 
-test('uses Chile calendar and current plus three months across the new year', () => {
+test('uses Chile calendar and current plus twelve months across the new year', () => {
   assert.equal(billingToday(new Date('2026-11-01T02:00:00Z')), '2026-10-31');
-  assert.deepEqual(advancePeriods(now), ['2026-10', '2026-11', '2026-12', '2027-01']);
+  assert.equal(advancePeriods(now).length, 13);
+  assert.equal(advancePeriods(now)[0], '2026-10');
+  assert.equal(advancePeriods(now).at(-1), '2027-10');
 });
 test('selecting a later due includes earlier unpaid months for that beneficiary only', () => {
   assert.deepEqual(toggleDueSelection(context.dues, [], 't-nov'), ['t-oct', 't-nov']);
@@ -213,14 +230,10 @@ for (const amount of ['229', '231', '0', '-230', '230.5', '230e0', '', 'invalid'
       /monto recibido/,
     );
   });
-test('rejects unverified income, missing bank reference and invalid payer', () => {
+test('rejects unverified income and invalid payer', () => {
   assert.throws(
     () => bankPaymentPayload(context, ['t-oct', 'c-oct'], { ...draft, verified: false }, now),
     /Verifica|verificaste/,
-  );
-  assert.throws(
-    () => bankPaymentPayload(context, ['t-oct', 'c-oct'], { ...draft, reference: ' ' }, now),
-    /referencia bancaria/,
   );
   assert.throws(
     () => bankPaymentPayload(context, ['t-oct', 'c-oct'], { ...draft, payerId: 'missing' }, now),
@@ -242,19 +255,32 @@ test('rejects future and nonexistent dates', () => {
       /fecha/,
     );
 });
-test('does not skip unpaid months or exceed current plus three months', () => {
+test('does not skip unpaid months or exceed current plus twelve months', () => {
   assert.throws(
     () => bankPaymentPayload(context, ['t-nov'], { ...draft, amount: '180' }, now),
     /todas las cuotas/,
   );
   const future = {
     ...context,
-    dues: [...context.dues, { ...context.dues[0], id: 't-feb', period: '2027-02' }],
+    dues: [...context.dues, { ...context.dues[0], id: 't-nov-2027', period: '2027-11' }],
   };
   assert.throws(
-    () => bankPaymentPayload(future, ['t-oct', 'c-oct', 't-nov', 't-feb'], { ...draft, amount: '590' }, now),
+    () => bankPaymentPayload(future, ['t-oct', 'c-oct', 't-nov', 't-nov-2027'], { ...draft, amount: '590' }, now),
     /meses consecutivos/,
   );
+});
+test('accepts complete manual payment through the twelfth future month', () => {
+  const future = {
+    ...context,
+    dues: [...context.dues, { ...context.dues[0], id: 't-oct-2027', period: '2027-10' }],
+  };
+  const payload = bankPaymentPayload(
+    future,
+    ['t-oct', 'c-oct', 't-nov', 't-oct-2027'],
+    { ...draft, amount: '590' },
+    now,
+  );
+  assert.equal(payload.amount, 590);
 });
 test('rejects duplicate, missing, settled and mixed-pricing quotas', () => {
   assert.throws(() => bankPaymentPayload(context, ['t-oct', 't-oct'], draft, now), /duplicados/);

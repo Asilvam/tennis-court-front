@@ -221,7 +221,7 @@ export function MembershipEnrollment({
               <MembershipBillingSelect
                 label="Hasta el mes"
                 value={throughPeriod}
-                options={options(current, shiftBillingPeriod(current, 3))}
+                options={options(current, shiftBillingPeriod(current, 12))}
                 disabled={busy || locked}
                 onChange={(value) => {
                   setThroughPeriod(value);

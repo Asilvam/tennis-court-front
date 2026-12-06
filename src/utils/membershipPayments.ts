@@ -81,7 +81,7 @@ export interface BillingPayment {
   createdAt: string;
   confirmedAt?: string;
   payer: { name: string; memberId?: string };
-  bank?: { reference: string; receivedAt: string };
+  bank?: { reference?: string; receivedAt: string };
   cash?: { receiptNumber: string; receivedAt: string };
   notes?: string;
   registeredBy: string;
@@ -133,7 +133,7 @@ export function billingToday(now = new Date()): string {
 }
 export function advancePeriods(now = new Date()): string[] {
   const [year, month] = billingToday(now).slice(0, 7).split('-').map(Number);
-  return Array.from({ length: 4 }, (_, index) =>
+  return Array.from({ length: 13 }, (_, index) =>
     new Date(Date.UTC(year, month - 1 + index, 1)).toISOString().slice(0, 7),
   );
 }
@@ -206,7 +206,7 @@ export function bankPaymentPayload(
       )
     )
       throw new Error(
-        'Selecciona meses consecutivos, desde el más antiguo y hasta tres meses futuros.',
+        'Selecciona meses consecutivos, desde el más antiguo y hasta 12 meses futuros.',
       );
   }
   if (new Set(rows.map((row) => row.pricingMode)).size !== 1)
@@ -235,8 +235,9 @@ export function bankPaymentPayload(
   if (!payer?.active || payer.memberType !== 'Titular' || draft.payerId !== payer.id ||
       (draft.payerName.trim() && draft.payerName.trim() !== payer.name))
     throw new Error('El pago debe registrarse a nombre del titular.');
-  if (draft.method !== 'CASH' && (!draft.reference?.trim() || draft.reference.trim().length > 120))
-    throw new Error('Indica una referencia bancaria de hasta 120 caracteres.');
+  const reference = draft.reference?.trim() || '';
+  if (draft.method !== 'CASH' && reference.length > 120)
+    throw new Error('La referencia bancaria no puede superar 120 caracteres.');
   if (draft.notes.length > 1000)
     throw new Error('La observación no puede superar 1000 caracteres.');
   return {
@@ -245,7 +246,7 @@ export function bankPaymentPayload(
     payerName: payer.name,
     payerMemberId: payer.id,
     receivedDate: draft.receivedDate,
-    ...(draft.method === 'CASH' ? {} : { reference: draft.reference.trim() }),
+    ...(draft.method !== 'CASH' && reference ? { reference } : {}),
     amount,
     notes: draft.notes.trim(),
     verified: true,

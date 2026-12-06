@@ -51,7 +51,7 @@ export function AdminMembershipMember({
           <div className="ap-advance-dues">
             <div className="ap-advance-dues-intro">
               <h3>Cuotas anticipadas</h3>
-              <p>Genera mensualidades hasta tres meses futuros para el titular y sus cargas habilitadas. Revisa los montos antes de confirmar. Generar cuotas no registra un pago.</p>
+              <p>Genera mensualidades hasta 12 meses futuros para el titular y sus cargas habilitadas. Revisa los montos antes de confirmar. Generar cuotas no registra un pago.</p>
             </div>
             <MembershipEnrollment
               key={person.id}

@@ -290,7 +290,7 @@ function BankPaymentForm({
               />
             </label>
             {draft.method !== 'CASH' && <label className="ap-wide">
-              Referencia bancaria
+              Referencia bancaria (opcional)
               <input
                 value={draft.reference}
                 maxLength={120}
@@ -816,7 +816,10 @@ export default function AdminMembershipPayments() {
                             <dt>Referencia CTQ</dt>
                             <dd>{payment.publicReference}</dd>
                             <dt>{payment.method === 'MERCADO_PAGO' ? 'Operación Mercado Pago' : payment.method === 'CASH' ? 'Folio de efectivo' : 'Referencia bancaria'}</dt>
-                            <dd>{payment.provider?.paymentId || payment.cash?.receiptNumber || payment.bank?.reference || '—'}</dd>
+                            <dd>
+                              {payment.provider?.paymentId || payment.cash?.receiptNumber ||
+                                (payment.bank ? payment.bank.reference || 'Sin referencia' : '—')}
+                            </dd>
                             {payment.provider && <><dt>Estado del proveedor</dt><dd>{payment.provider.status}</dd><dt>Monto recibido</dt><dd>{billingMoney(payment.provider.receivedAmount)} {payment.provider.currency}</dd></>}
                             {!!payment.reviewReasons?.length && <><dt>Revisión necesaria</dt><dd>{payment.reviewReasons.join(', ')}</dd></>}
                             <dt>Registrado por</dt>
