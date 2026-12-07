@@ -114,6 +114,7 @@ export const paymentStatusLabel = (status: string) =>
     ARCHIVED: 'Histórico no exigible',
     NOT_GENERATED: 'Sin generar',
     NOT_ENROLLED: 'Sin inicio aprobado',
+    INACTIVE: 'Cuenta inactiva',
   })[status] || status;
 export const billingMoney = (amount: number) =>
   new Intl.NumberFormat('es-CL', {

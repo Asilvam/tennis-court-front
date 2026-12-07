@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -43,7 +43,6 @@ import type {
 import '../styles/AdminMembershipPayments.css';
 import { MembershipBillingSelect } from './MembershipBillingSelect';
 import { AdminMembershipMember } from './AdminMembershipMember';
-import { membershipUsersReturn } from '../utils/membershipNavigation';
 
 const endpoint = `${import.meta.env.VITE_API_URL}/membership-billing/admin`;
 const auth = () => ({ Authorization: `Bearer ${getTokenFromLocalStorage()}` });
@@ -118,6 +117,13 @@ function BankPaymentForm({
       const baseHash = JSON.stringify(payload);
       if (reviewedReference.current === baseHash)
         payload = { ...payload, matchingReferenceVerified: true };
+      const showPaymentLoading = () => void Swal.fire({
+        title: 'Registrando pago…',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => Swal.showLoading(),
+      });
+      showPaymentLoading();
       const quote = await axios.post<{ amount: number }>(
         `${endpoint}/quote`,
         { dueIds: payload.dueIds },
@@ -125,17 +131,6 @@ function BankPaymentForm({
       );
       if (quote.data.amount !== payload.amount)
         throw new Error('Las cuotas cambiaron. Vuelve a consultar al socio antes de registrar.');
-      const confirmation = await Swal.fire({
-        icon: 'question',
-        title: `Registrar ${billingMoney(payload.amount)}`,
-        text: `${paymentMethodLabel(payload.method)} de ${payload.payerName}. Se marcarán ${selected.length} cuotas completas como pagadas.`,
-        showCancelButton: true,
-        confirmButtonText: 'Confirmar registro',
-        cancelButtonText: 'Revisar',
-        focusCancel: true,
-        allowOutsideClick: false,
-      });
-      if (!confirmation.isConfirmed) return;
       const record = () => {
         request.current = bankRequestIdentity(payload, request.current);
         return axios.post<{ status: string; duplicate: boolean }>(`${endpoint}/payments`, payload, {
@@ -162,6 +157,7 @@ function BankPaymentForm({
         if (!review.isConfirmed) return;
         reviewedReference.current = baseHash;
         payload = { ...payload, matchingReferenceVerified: true };
+        showPaymentLoading();
         result = await record();
       }
       await Swal.fire({
@@ -204,57 +200,65 @@ function BankPaymentForm({
       <form onSubmit={(event) => void submit(event)} noValidate>
         <fieldset disabled={saving}>
           <legend>Cuotas</legend>
-          {context.members.map((person) => (
-            <section className="ap-beneficiary" key={person.id}>
-              <h3>
-                {person.name}{' '}
-                <span>{person.memberType === 'Familiar' ? 'Carga' : person.memberType}</span>
-              </h3>
-              {!person.enrolled || !person.active ? (
-                <p className="ap-muted">
-                  {!person.active
-                    ? 'Cuenta inactiva; requiere revisión administrativa.'
-                    : 'Inicio de facturación pendiente de aprobación.'}
-                </p>
-              ) : null}
-              <div className="ap-due-list">
-                {context.dues
-                  .filter((row) => row.beneficiaryId === person.id)
-                  .map((row) => (
-                    <label className="ap-due" key={row.id}>
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(row.id)}
-                        disabled={row.status !== 'OPEN' || !person.active || !person.enrolled ||
-                          person.id !== context.memberId || row.period <= currentPeriod}
-                        onChange={() => {
-                          setSelectedThrough(selected.includes(row.id)
-                            ? (shiftBillingPeriod(row.period, -1) < currentPeriod
-                                ? currentPeriod : shiftBillingPeriod(row.period, -1))
-                            : row.period);
-                          change('verified', false);
-                        }}
-                      />
-                      <span>
-                        {billingPeriodLabel(row.period)}
-                        <small>
-                          {row.status !== 'OPEN'
-                            ? paymentStatusLabel(row.status)
-                            : `Hasta ${dateLabel(new Date(new Date(row.dueAt).getTime() - 1).toISOString())}${required.has(row.id) ? ' · Incluida' : ''}`}
-                        </small>
-                      </span>
-                      <strong>
-                        {billingMoney(row.amount)}
-                        {row.pricingMode === 'TEST' && <small className="ap-test">Prueba</small>}
-                      </strong>
+          <div className="ap-due-list ap-month-list">
+            {[...new Set(context.dues.map(row => row.period))].sort().map(period => {
+              const rows = context.dues.filter(row => row.period === period);
+              const titular = context.members.find(person => person.id === context.memberId);
+              const control = rows.find(row => row.beneficiaryId === titular?.id && row.status === 'OPEN');
+              const canSelect = !!control && !!titular?.active && !!titular.enrolled && period > currentPeriod;
+              const paid = rows.every(row => row.status === 'PAID');
+              const included = rows.some(row => required.has(row.id));
+              const monthDueIds = new Set(mandatoryFamilyDueIds(context, period));
+              const openRows = rows.filter(row => monthDueIds.has(row.id));
+              const monthTotal = (openRows.length ? openRows : rows).reduce((sum, row) => sum + row.amount, 0);
+              const holderCount = rows.filter(row => row.beneficiaryId === titular?.id).length;
+              const chargeCount = rows.length - holderCount;
+              const familyLabel = [
+                holderCount && '1 titular',
+                chargeCount && `${chargeCount} ${chargeCount === 1 ? 'carga' : 'cargas'}`,
+              ].filter(Boolean).join(' · ');
+              const selectedMonths = new Set(context.dues.filter(row => required.has(row.id)).map(row => row.period));
+              const summary = <>
+                <span className="ap-month-summary">
+                  <span className="ap-month-period">{billingPeriodLabel(period)}</span>
+                  <small>{familyLabel}</small>
+                </span>
+                {(!canSelect || included) && (
+                  <span className={`ap-month-state${paid ? ' ap-month-paid' : ''}`}>
+                    {paid ? 'Pagado' : included ? 'Incluida' : 'No seleccionable'}
+                  </span>
+                )}
+                {(selectedMonths.size > 1 || (canSelect && !included)) && <strong>{billingMoney(monthTotal)}</strong>}
+              </>;
+              return (
+                <div key={period} className="ap-month-group">
+                  {canSelect ? (
+                    <label className={`ap-due ap-month-choice${included ? ' ap-month-selected' : ''}`}>
+                      <input type="checkbox" checked={included} onChange={() => {
+                        const previous = shiftBillingPeriod(period, -1);
+                        setSelectedThrough(included ? (previous < currentPeriod ? currentPeriod : previous) : period);
+                        change('verified', false);
+                      }} />
+                      {summary}
                     </label>
-                  ))}
-              </div>
-            </section>
-          ))}
-          <div className="ap-total">
-            <span>{selected.length} cuotas seleccionadas</span>
-            <strong>{billingMoney(total)}</strong>
+                  ) : <div className="ap-due ap-month-static">{summary}</div>}
+                  <details className="ap-month-details">
+                    <summary>Ver desglose</summary>
+                    <div className="ap-month-breakdown">
+                      {rows.map(row => {
+                        const person = context.members.find(member => member.id === row.beneficiaryId);
+                        return (
+                          <div className="ap-month-beneficiary" key={row.id}>
+                            <span>{person?.name || 'Socio'}{row.status !== 'OPEN' && ` · ${paymentStatusLabel(row.status)}`}</span>
+                            <span>{billingMoney(row.amount)}{row.pricingMode === 'TEST' && ' · Prueba'}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </details>
+                </div>
+              );
+            })}
           </div>
           <div className="ap-form-grid">
             <MembershipBillingSelect
@@ -317,13 +321,19 @@ function BankPaymentForm({
             <span>{draft.method === 'CASH' ? 'Recibí este monto completo en efectivo.' : 'Verifiqué el ingreso de este monto en la cuenta bancaria.'}</span>
           </label>
         </fieldset>
+        <div className="ap-total">
+          <span className="ap-record-total-label">
+            <b>Total a registrar</b>
+            <small>{selected.length} {selected.length === 1 ? 'cuota incluida' : 'cuotas incluidas'}</small>
+          </span>
+          <strong>{billingMoney(total)}</strong>
+        </div>
         <div className="ap-form-actions">
           <button type="button" onClick={() => void back()} disabled={saving}>
             Cancelar
           </button>
           <button type="submit" className="ap-primary" disabled={saving || !selected.length} aria-busy={saving}>
-            {saving ? <LoadingSpinner size={24} label="Registrando pago" /> : <FontAwesomeIcon icon={faSave} />}
-            {saving ? 'Registrando…' : 'Registrar pago'}
+            <FontAwesomeIcon icon={faSave} /> Registrar pago
           </button>
         </div>
       </form>
@@ -333,10 +343,8 @@ function BankPaymentForm({
 
 export default function AdminMembershipPayments() {
   const navigate = useNavigate();
-  const location = useLocation();
   const [params] = useSearchParams();
   const memberId = params.get('memberId') || '';
-  const returnTarget = membershipUsersReturn(location.state);
   const [view, setView] = useState<'dues' | 'history'>('dues');
   const [context, setContext] = useState<BillingContext | null>(null);
   const [memberDetails, setMemberDetails] = useState<BillingContext | null>(null);
@@ -345,6 +353,7 @@ export default function AdminMembershipPayments() {
   const [period, setPeriod] = useState(memberId ? '' : billingToday().slice(0, 7));
   const [method, setMethod] = useState('');
   const [status, setStatus] = useState('');
+  const [dueStatus, setDueStatus] = useState('');
   const [page, setPage] = useState(1);
   const [members, setMembers] = useState<BillingMemberRow[]>([]);
   const [payments, setPayments] = useState<BillingPayment[]>([]);
@@ -392,7 +401,7 @@ export default function AdminMembershipPayments() {
         if (view === 'dues' && !memberId) {
           const response = await axios.get<{ items: BillingMemberRow[]; total: number }>(
             `${endpoint}/members`,
-            { headers: auth(), params: { search, period, page }, signal },
+            { headers: auth(), params: { search, period, page, ...(dueStatus ? { dueStatus } : {}) }, signal },
           );
           if (version === requestVersion.current && !signal?.aborted) {
             setMembers(response.data.items);
@@ -427,7 +436,7 @@ export default function AdminMembershipPayments() {
         if (version === requestVersion.current && !signal?.aborted) setLoading(false);
       }
     },
-    [view, search, period, page, method, status, memberId],
+    [view, search, period, page, method, status, dueStatus, memberId],
   );
   useEffect(() => {
     if (memberId) window.scrollTo({ top: 0, behavior: 'instant' });
@@ -566,10 +575,10 @@ export default function AdminMembershipPayments() {
         {memberId && !context && <button
           type="button"
           className="ap-icon"
-          aria-label="Volver a usuarios"
-          title="Volver a usuarios"
+          aria-label="Volver a mensualidades"
+          title="Volver a mensualidades"
           disabled={enrollmentBusy}
-          onClick={() => navigate(returnTarget.returnTo, { state: returnTarget.state })}
+          onClick={() => navigate('/adminpayments')}
         >
           <FontAwesomeIcon icon={faArrowLeft} />
         </button>}
@@ -671,6 +680,20 @@ export default function AdminMembershipPayments() {
                   }}
                 />
             )}
+            {view === 'dues' && !memberId && (
+              <MembershipBillingSelect
+                label="Estado"
+                value={dueStatus}
+                options={[
+                  { value: '', label: 'Todos' },
+                  ...['OPEN', 'PAID', 'NOT_GENERATED', 'NOT_ENROLLED', 'INACTIVE', 'VOID', 'ARCHIVED'].map(
+                    value => ({ value, label: paymentStatusLabel(value) }),
+                  ),
+                ]}
+                onChange={value => { setDueStatus(value); setPage(1); }}
+                disabled={enrollmentBusy}
+              />
+            )}
             {view === 'history' && (
               <>
                 <MembershipBillingSelect
@@ -765,7 +788,8 @@ export default function AdminMembershipPayments() {
                               {paymentStatusLabel(member.status)}
                             </span>
                           </td>
-                          <td className="ap-row-actions">
+                          <td className="ap-actions-cell">
+                            <div className="ap-row-actions">
                             <button type="button" className="ap-icon" title="Ver cuotas del socio" aria-label={`Ver cuotas de ${member.name}`} disabled={enrollmentBusy || loading} onClick={() => navigate(`/adminpayments?memberId=${member.id}`)}><FontAwesomeIcon icon={faEye} /></button>
                             {member.canReenroll ? <button type="button" className="ap-icon" title="Reinscribir socio" aria-label={`Reinscribir a ${member.name}`} onClick={() => navigate(`/adminpayments?memberId=${member.id}`)}><FontAwesomeIcon icon={faUserCheck} /></button> : member.active && !member.enrolled ? <button type="button" className="ap-icon" title="Habilitar mensualidades" aria-label={`Habilitar mensualidades de ${member.name}`} onClick={() => navigate(`/adminpayments?memberId=${member.id}`)}><FontAwesomeIcon icon={faUserCheck} /></button> :
                             member.memberType === 'Titular' ? <button
@@ -778,6 +802,7 @@ export default function AdminMembershipPayments() {
                             >
                               <FontAwesomeIcon icon={faMoneyBillTransfer} />
                             </button> : null}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -794,11 +819,6 @@ export default function AdminMembershipPayments() {
                           <small>
                             {dateLabel(payment.paidAt || payment.createdAt)} ·{' '}
                             {paymentMethodLabel(payment.method)}
-                          </small>
-                          <small>
-                            {payment.allocations
-                              .map((row) => `${row.name}: ${billingPeriodLabel(row.period)}`)
-                              .join(' · ')}
                           </small>
                         </div>
                         <div className="ap-payment-amount">

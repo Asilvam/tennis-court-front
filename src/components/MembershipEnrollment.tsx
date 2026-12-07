@@ -13,7 +13,6 @@ import {
 import { billingPeriodRange, shiftBillingPeriod } from "../utils/membershipPeriods";
 import type { BillingContext } from "../utils/membershipPayments";
 import { useUnsavedEditorChanges } from "../hooks/useUnsavedCategoryChanges";
-import { LoadingSpinner } from "./LoadingSpinner";
 import { MembershipBillingSelect } from "./MembershipBillingSelect";
 
 interface Preview {
@@ -77,6 +76,16 @@ export function MembershipEnrollment({
   const headers = () => ({ Authorization: `Bearer ${getTokenFromLocalStorage()}` });
   const options = (first: string, last: string) =>
     billingPeriodRange(first, last).map((value) => ({ value, label: billingPeriodLabel(value) }));
+  const family = context.members.filter(member => member.active && member.enrolled);
+  const issued = new Set(context.dues.map(due => `${due.beneficiaryId}:${due.period}`));
+  const monthOptions = options(current, shiftBillingPeriod(current, 12)).filter(({ value }) =>
+    !generate || family.some(member =>
+      (!member.billingStartPeriod || member.billingStartPeriod <= value) &&
+      !issued.has(`${member.id}:${value}`),
+    ),
+  );
+  const selectedMonth = !generate || locked || monthOptions.some(option => option.value === throughPeriod)
+    ? throughPeriod : (monthOptions[0]?.value || "");
   const failure = (error: unknown) => {
     if (axios.isAxiosError(error) && error.response?.status === 401) return;
     const message = axios.isAxiosError(error) ? error.response?.data?.message : null;
@@ -91,20 +100,33 @@ export function MembershipEnrollment({
       confirmButtonText: "Aceptar",
     });
   };
+  const withLoading = async <T,>(title: string, request: () => Promise<T>) => {
+    void Swal.fire({
+      title,
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      didOpen: () => Swal.showLoading(),
+    });
+    try {
+      return await request();
+    } finally {
+      Swal.close();
+    }
+  };
   const review = async () => {
-    if (submitting.current || locked || (!person.active && !reenroll)) return;
+    if (submitting.current || locked || (!person.active && !reenroll) || (generate && !selectedMonth)) return;
     submitting.current = true;
     setBusy(true);
     try {
-      const { data } = await axios.post<Preview>(
+      const { data } = await withLoading("Revisando cuotas…", () => axios.post<Preview>(
         `${base}/preview`,
         reenroll
           ? { startPeriod: current }
           : generate
-            ? { throughPeriod }
+            ? { throughPeriod: selectedMonth }
             : { startPeriod, throughPeriod },
         { headers: headers(), timeout: 15000 },
-      );
+      ));
       setPreview(data);
       identity.current = undefined;
     } catch (error) {
@@ -129,7 +151,7 @@ export function MembershipEnrollment({
     submitting.current = true;
     setBusy(true);
     try {
-      if (!locked) {
+      if (!locked && !generate) {
         const rows = preview.newRows || preview.rows || [];
         const result = await Swal.fire({
           icon: "question",
@@ -142,6 +164,8 @@ export function MembershipEnrollment({
           allowOutsideClick: false,
         });
         if (!result.isConfirmed) return;
+      }
+      if (!locked) {
         identity.current = {
           key: crypto.randomUUID(),
           payload: {
@@ -154,17 +178,18 @@ export function MembershipEnrollment({
       }
       if (!identity.current) return;
       setLocked(true);
-      await axios.post(base, identity.current.payload, {
-        headers: { ...headers(), "Idempotency-Key": identity.current.key },
+      const request = identity.current;
+      await withLoading(reenroll ? "Procesando reinscripción…" : "Generando cuotas…", () => axios.post(base, request.payload, {
+        headers: { ...headers(), "Idempotency-Key": request.key },
         timeout: 30000,
-      });
+      }));
       setLocked(false);
       setExpanded(false);
       setPreview(null);
       identity.current = undefined;
       await Swal.fire({
         icon: "success",
-        title: reenroll ? "Reinscripción aprobada" : "Cuotas revisadas",
+        title: reenroll ? "Reinscripción aprobada" : (preview.newRows || preview.rows || []).length ? "Cuotas generadas" : "Sin cuotas nuevas",
         text: reenroll
           ? "Nueva vigencia registrada. Las cuotas anteriores quedan como histórico no exigible. No se ha registrado ningún pago."
           : (preview.newRows || preview.rows || []).length
@@ -189,7 +214,9 @@ export function MembershipEnrollment({
   const rows = preview?.newRows || preview?.rows || [];
   return (
     <section className="ap-enrollment" aria-label={title} aria-busy={busy}>
-      {!expanded ? (
+      {generate && !monthOptions.length && !locked ? (
+        <p className="ap-muted">No hay meses pendientes de generar en el rango disponible.</p>
+      ) : !expanded ? (
         <button
           type="button"
           className="ap-primary"
@@ -197,7 +224,7 @@ export function MembershipEnrollment({
           aria-busy={busy}
           onClick={() => setExpanded(true)}
         >
-          {busy ? <LoadingSpinner size={24} label="Actualizando cuotas" /> : <FontAwesomeIcon icon={faCheck} />} {title}
+          <FontAwesomeIcon icon={faCheck} /> {title}
         </button>
       ) : (
         <>
@@ -220,8 +247,8 @@ export function MembershipEnrollment({
             {!reenroll && (
               <MembershipBillingSelect
                 label="Hasta el mes"
-                value={throughPeriod}
-                options={options(current, shiftBillingPeriod(current, 12))}
+                value={selectedMonth}
+                options={monthOptions}
                 disabled={busy || locked}
                 onChange={(value) => {
                   setThroughPeriod(value);
@@ -336,7 +363,7 @@ export function MembershipEnrollment({
                 aria-busy={busy}
                 onClick={() => void enroll()}
               >
-                {busy ? <LoadingSpinner size={20} /> : <FontAwesomeIcon icon={faCheck} />}{" "}
+                <FontAwesomeIcon icon={faCheck} />{" "}
                 {locked
                   ? "Reintentar generación"
                   : reenroll
@@ -345,7 +372,7 @@ export function MembershipEnrollment({
               </button>
             ) : (
               <button type="button" disabled={busy} aria-busy={busy} onClick={() => void review()}>
-                {busy ? <LoadingSpinner size={20} /> : <FontAwesomeIcon icon={faClipboardCheck} />}{" "}
+                <FontAwesomeIcon icon={faClipboardCheck} />{" "}
                 Revisar cuotas
               </button>
             )}

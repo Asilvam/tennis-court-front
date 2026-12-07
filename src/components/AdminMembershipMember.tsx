@@ -1,5 +1,6 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faMoneyBillTransfer } from "@fortawesome/free-solid-svg-icons";
+import { Link } from "react-router-dom";
 import { billingMoney, billingPeriodLabel, billingPeriodShortLabel, paymentStatusLabel } from "../utils/membershipPayments";
 import type { BillingContext } from "../utils/membershipPayments";
 import { MembershipEnrollment } from "./MembershipEnrollment";
@@ -22,10 +23,16 @@ export function AdminMembershipMember({
   const person = context.members.find((row) => row.id === context.memberId);
   if (!person) return null;
   const dues = context.dues.filter((row) => row.beneficiaryId === person.id);
+  const isTitular = person.memberType === 'Titular';
+  const isDependent = person.memberType === 'Carga' || person.memberType === 'Familiar';
+  const dependents = isTitular && person.active
+    ? context.members.filter(member => member.active && member.titularId === person.id &&
+        (member.memberType === 'Carga' || member.memberType === 'Familiar'))
+    : [];
   return (
     <section className="ap-member-dues" aria-label="Cuotas del socio">
       <div className="ap-section-heading">
-        <h2>Cuotas del socio</h2>
+        <h2>{isDependent ? 'Cuotas de la carga' : 'Cuotas del socio'}</h2>
         {person.memberType === 'Titular' && <button
           type="button"
           className="ap-primary"
@@ -46,7 +53,7 @@ export function AdminMembershipMember({
           <FontAwesomeIcon icon={faMoneyBillTransfer} /> Registrar pago
         </button>}
       </div>
-      {(person.enrolled || context.members.length === 1 || person.canReenroll) && (
+      {isTitular && (person.enrolled || context.members.length === 1 || person.canReenroll) && (
         person.active && person.enrolled && !person.canReenroll && person.memberType === 'Titular' ? (
           <div className="ap-advance-dues">
             <div className="ap-advance-dues-intro">
@@ -69,7 +76,7 @@ export function AdminMembershipMember({
           />
         )
       )}
-      {context.members.length > 1 &&
+      {isTitular && context.members.length > 1 &&
         !person.canReenroll &&
         context.members.some((row) => row.active && !row.enrolled) && (
           <MembershipBatchEnrollment
@@ -80,7 +87,7 @@ export function AdminMembershipMember({
             onBusyChange={onBusyChange}
           />
         )}
-      {person.historyReviewAvailable && (
+      {isTitular && !person.enrolled && person.historyReviewAvailable && (
         <MembershipHistoryReview
           memberId={person.id}
           onSaved={onChanged || (() => {})}
@@ -149,6 +156,20 @@ export function AdminMembershipMember({
       ) : person.enrolled ? (
         <p className="ap-empty">No hay cuotas generadas para este socio.</p>
       ) : null}
+      {isDependent && person.titularId && context.members.length === 1 && (
+        <Link to={`/adminpayments?memberId=${encodeURIComponent(person.titularId)}`}>Ver mensualidades del titular</Link>
+      )}
+      {dependents.length > 0 && (
+        <section aria-label="Cargas del titular">
+          <h3>Cargas del titular</h3>
+          {dependents.map(member => (
+            <details className="ap-membership-periods" key={member.id}>
+              <summary>{member.name}</summary>
+              <AdminMembershipMember context={{ ...context, memberId: member.id }} onRegister={onRegister} />
+            </details>
+          ))}
+        </section>
+      )}
     </section>
   );
 }

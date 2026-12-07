@@ -422,6 +422,51 @@
   flex: 0 0 auto;
   text-align: right;
 }
+.ap-due-list.ap-month-list { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.ap-month-list .ap-due { padding: 10px; border: 1px solid transparent; border-bottom-color: var(--ctq-border-soft); border-radius: 6px; }
+.ap-month-list .ap-month-static { cursor: default; }
+.ap-month-list .ap-month-choice:hover { background: rgba(106, 199, 241, .06); }
+.ap-month-list .ap-month-selected { background: rgba(106, 199, 241, .1); border-color: #6ac7f1; }
+.admin-membership-payments .ap-month-choice input[type='checkbox']:not([role='switch']) {
+  appearance: none;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 2px solid #6ac7f1;
+  border-radius: 5px;
+  background: transparent;
+  display: grid;
+  place-content: center;
+}
+.admin-membership-payments .ap-month-choice input[type='checkbox']:not([role='switch']):checked {
+  background: #6ac7f1;
+}
+.admin-membership-payments .ap-month-choice input[type='checkbox']:not([role='switch']):checked::before {
+  content: "";
+  width: 6px;
+  height: 11px;
+  border: solid #10243b;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.admin-membership-payments .ap-month-choice input[type='checkbox']:focus-visible {
+  outline: 2px solid #e5f5ff;
+  outline-offset: 3px;
+}
+.ap-month-list .ap-month-state { flex: 0 1 auto; max-width: 95px; font-size: 12px; }
+.ap-month-paid { color: #81dcac; }
+.ap-month-list .ap-month-summary { display: grid; gap: 6px; }
+.ap-month-period { font-weight: 600; }
+.ap-month-breakdown { display: grid; gap: 3px; width: min(100%, 330px); color: var(--ctq-text-muted); font-size: 13px; }
+.ap-month-beneficiary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
+.ap-month-beneficiary > :last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ap-record-total-label { display: grid; gap: 4px; }
+.ap-month-group { border-bottom: 1px solid var(--ctq-border-soft); }
+.ap-month-list .ap-month-group .ap-due:not(.ap-month-selected) { border-bottom-color: transparent; }
+.ap-month-details { padding: 0 10px 9px; font-size: 13px; }
+.ap-month-details > summary { cursor: pointer; color: #6ac7f1; }
+.ap-month-details[open] > summary { margin-bottom: 8px; }
 .ap-total {
   display: flex;
   align-items: baseline;
@@ -711,11 +756,12 @@
   .ap-table td:nth-child(4) {
     grid-column: 1 / 3;
   }
-  .ap-table td.ap-row-actions {
+  .ap-table td.ap-actions-cell {
     grid-column: 3;
     grid-row: 1 / 4;
     align-self: center;
-    display: flex;
+  }
+  .ap-actions-cell .ap-row-actions {
     flex-direction: column;
   }
   .ap-table td[data-label]:not(:first-child)::before,

@@ -12,7 +12,7 @@ const compiled = await build({
       react: `export const useState = initial => { const h=globalThis.__enrollment, i=h.cursor++; if(!(i in h.states)) h.states[i]=typeof initial==='function'?initial():initial; return [h.states[i], value=>{h.states[i]=typeof value==='function'?value(h.states[i]):value;}]; }; export const useRef=initial=>{const h=globalThis.__enrollment,i=h.refCursor++;return h.refs[i] ||= {current:initial};};`,
       'react/jsx-runtime': `export const Fragment='Fragment'; export const jsx=(type,props)=>({type,props}); export const jsxs=jsx;`,
       axios: `export default { isAxiosError:error=>!!error?.response, post:async(url,payload,options)=>{const h=globalThis.__enrollment;h.requests.push({url,payload,options});if(h.wait)await h.wait;if(url.endsWith('/preview'))return {data:h.preview};if(h.recordError)throw h.recordError;return {data:{duplicate:false}};} };`,
-      sweetalert2: `export default {fire:async options=>{const h=globalThis.__enrollment;h.dialogs.push(options);return {isConfirmed:options.icon==='question'?h.confirmed:true};}};`,
+      sweetalert2: `export default {close:()=>{},showLoading:()=>{},fire:async options=>{const h=globalThis.__enrollment;h.dialogs.push(options);return {isConfirmed:options.icon==='question'?h.confirmed:true};}};`,
       '@fortawesome/react-fontawesome': `export const FontAwesomeIcon='Icon';`,
       '@fortawesome/free-solid-svg-icons': `export const faCheck=0,faClipboardCheck=0;`,
       '../utils/tokenUtils': `export const getTokenFromLocalStorage=()=> 'isolated-token';`,
@@ -167,7 +167,9 @@ test('slow generation keeps its button busy through the HTTP response, then rele
   const pending = button('Reintentar generación');
   assert.equal(pending.props.disabled, true);
   assert.equal(pending.props['aria-busy'], true);
-  assert.ok(nodes(pending).some(node => node.type === 'Spinner'));
+  assert.ok(!nodes(pending).some(node => node.type === 'Spinner'));
+  assert.ok(!nodes(h.tree).some(node => node.type === 'Spinner'));
+  assert.equal(h.dialogs.at(-1).title, 'Generando cuotas…');
   action(); await flush(); assert.equal(h.requests.length, 2);
   h.recordError = new Error('timeout'); release(); await flush();
   assert.equal(button('Reintentar generación').props.disabled, false);
