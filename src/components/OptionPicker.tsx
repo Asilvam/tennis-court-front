@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { createFilter } from 'react-select';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faCheck, faMagnifyingGlass, faTimes } from '@fortawesome/free-solid-svg-icons';
@@ -27,14 +27,19 @@ export function OptionPicker({ id, title, placeholder, options, value, initialQu
     const listId = `${id}-results`;
 
     useLayoutEffect(() => { search.current?.focus({ preventScroll: true }); }, []);
-    useEffect(() => {
-        const row = document.getElementById(`${id}-option-${activeIndex}`);
+    const revealOption = (index: number) => {
+        const row = document.getElementById(`${id}-option-${index}`);
         if (!row || !list.current) return;
         const rowBounds = row.getBoundingClientRect();
         const listBounds = list.current.getBoundingClientRect();
         if (rowBounds.bottom > listBounds.bottom) list.current.scrollTop += rowBounds.bottom - listBounds.bottom;
         if (rowBounds.top < listBounds.top) list.current.scrollTop -= listBounds.top - rowBounds.top;
-    }, [activeIndex, id, results]);
+    };
+    const updateQuery = (next: string) => {
+        setQuery(next);
+        setActiveIndex(0);
+        if (list.current) list.current.scrollTop = 0;
+    };
 
     const choose = (option: SelectOption) => {
         search.current?.blur();
@@ -82,17 +87,19 @@ export function OptionPicker({ id, title, placeholder, options, value, initialQu
                     autoCorrect="off"
                     autoCapitalize="none"
                     spellCheck={false}
-                    onChange={event => { setQuery(event.target.value); setActiveIndex(0); }}
+                    onChange={event => updateQuery(event.target.value)}
                     onKeyDown={event => {
                         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                             event.preventDefault();
-                            setActiveIndex(index => Math.max(0, Math.min(results.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1))));
+                            const next = Math.max(0, Math.min(results.length - 1, activeIndex + (event.key === 'ArrowDown' ? 1 : -1)));
+                            setActiveIndex(next);
+                            revealOption(next);
                         }
                         if (event.key === 'Enter' && results[activeIndex]) { event.preventDefault(); choose(results[activeIndex]); }
                     }}
                 />
                 {query && (
-                    <button type="button" className="option-picker-icon-button" aria-label="Limpiar busqueda" title="Limpiar busqueda" onClick={() => { setQuery(''); setActiveIndex(0); search.current?.focus({ preventScroll: true }); }}>
+                    <button type="button" className="option-picker-icon-button" aria-label="Limpiar busqueda" title="Limpiar busqueda" onClick={() => { updateQuery(''); search.current?.focus({ preventScroll: true }); }}>
                         <FontAwesomeIcon icon={faTimes} />
                     </button>
                 )}

@@ -1,4 +1,4 @@
-import React, { ChangeEvent, useEffect, useRef, useState } from 'react';
+import React, { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import Swal from 'sweetalert2';
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
@@ -154,12 +154,14 @@ const Modal: React.FC<ModalProps> = ({
         };
     }, [isOpen]);
 
-    const nameCounts = new Map<string, number>();
-    for (const { name } of bookingPlayers) nameCounts.set(name, (nameCounts.get(name) || 0) + 1);
-    const formattedPlayers = bookingPlayers.map(({ id, name }) => ({
-        value: id,
-        label: (nameCounts.get(name) || 0) > 1 ? `${name} · ${id.slice(-6)}` : name,
-    }));
+    const formattedPlayers = useMemo(() => {
+        const nameCounts = new Map<string, number>();
+        for (const { name } of bookingPlayers) nameCounts.set(name, (nameCounts.get(name) || 0) + 1);
+        return bookingPlayers.map(({ id, name }) => ({
+            value: id,
+            label: (nameCounts.get(name) || 0) > 1 ? `${name} · ${id.slice(-6)}` : name,
+        }));
+    }, [bookingPlayers]);
     const bookingPayload = () => ({
         ...formData,
         player2Id: formData.player2Id || undefined,

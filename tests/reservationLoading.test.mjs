@@ -9,7 +9,7 @@ const result = await build({
   define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'https://fixture.example.invalid' }) },
   plugins: [{ name: 'reservation-loading-fixture', setup(builder) {
     const modules = {
-      react: `export default {};export const useState=initial=>{const h=globalThis.__reserveLoading,i=h.cursor++;if(!(i in h.states))h.states[i]=initial;return[h.states[i],v=>h.states[i]=typeof v==='function'?v(h.states[i]):v];};export const useRef=initial=>{const h=globalThis.__reserveLoading,i=h.refCursor++;return h.refs[i]||={current:initial};};export const useEffect=()=>{};`,
+      react: `export default {};export const useState=initial=>{const h=globalThis.__reserveLoading,i=h.cursor++;if(!(i in h.states))h.states[i]=initial;return[h.states[i],v=>h.states[i]=typeof v==='function'?v(h.states[i]):v];};export const useRef=initial=>{const h=globalThis.__reserveLoading,i=h.refCursor++;return h.refs[i]||={current:initial};};export const useEffect=()=>{};export const useMemo=(fn,[players])=>{const h=globalThis.__reserveLoading;if(h.memo?.players!==players||!h.memo)h.memo={players,value:fn()};return h.memo.value;};`,
       'react/jsx-runtime': `export const Fragment='Fragment';export const jsx=(type,props)=>({type,props});export const jsxs=jsx;`,
       'react-router-dom': `export const useNavigate=()=>()=>{};`,
       axios: `export default {isAxiosError:()=>false,post:async (url,data)=>{globalThis.__reserveLoading.requests.push({url,data});return {status:202};}};`,
@@ -64,7 +64,7 @@ test('failed hold release clears loading and leaves the reservation open for an 
   assert.equal(h.releases, 2); assert.equal(h.closed, 1);
 });
 
-test('distinguishes players with the same name and submits only the selected ID', async () => {
+test('keeps player options stable on rerender and submits only the explicitly selected ID', async () => {
   const selected = '100000000000000000000002';
   h.players = [
     { id: '100000000000000000000001', name: 'Socio Fixture' },
@@ -74,6 +74,10 @@ test('distinguishes players with the same name and submits only the selected ID'
   const select = nodes(h.tree).find((node) => node.type === 'Select' && node.props.inputId === 'reservation-player-2');
   assert.equal(select.props.options.length, 2);
   assert.notEqual(select.props.options[0].label, select.props.options[1].label);
+  render();
+  const refreshed = nodes(h.tree).find((node) => node.type === 'Select' && node.props.inputId === 'reservation-player-2');
+  assert.strictEqual(refreshed.props.options, select.props.options);
+  assert.equal(h.requests.length, 0);
   select.props.onChange(select.props.options[1]);
   render();
   const submit = nodes(h.tree).find((node) => node.type === 'button' && node.props.className?.includes('btn-confirm'));
