@@ -1,7 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import { Link } from 'react-router-dom';
 import { FaWhatsapp } from 'react-icons/fa';
-import { MdEventAvailable, MdLeaderboard, MdLogin, MdPersonAdd, MdReceiptLong } from 'react-icons/md';
+import { MdEventAvailable, MdLeaderboard, MdLogin, MdOutlineEmail, MdOutlinePlace, MdPersonAdd, MdReceiptLong } from 'react-icons/md';
 import { existTokenInLocalStorage } from '../utils/tokenUtils.ts';
 import { getUserInfoFromLocalStorage } from '../utils/userUtils.ts';
 import '../styles/Home.css';
@@ -118,6 +118,22 @@ const Home: React.FC = () => {
                                 <span className="home-contact__value">+56 9 8191 4285</span>
                             </a>
                         </div>
+                        <address className="home-contact__location">
+                            <a href="https://maps.app.goo.gl/5VRJktHntej1RBRVA" target="_blank" rel="noopener noreferrer">
+                                <span className="home-contact__location-icon"><MdOutlinePlace aria-hidden="true" /></span>
+                                <span className="home-contact__location-copy">
+                                    <small>Estamos ubicados en</small>
+                                    <span>Av. Normandie, Quintero</span>
+                                </span>
+                            </a>
+                            <a href="mailto:clubquinterotenis@gmail.com">
+                                <span className="home-contact__location-icon"><MdOutlineEmail aria-hidden="true" /></span>
+                                <span className="home-contact__location-copy">
+                                    <small>Escríbenos a</small>
+                                    <span>clubquinterotenis@gmail.com</span>
+                                </span>
+                            </a>
+                        </address>
                     </div>
                 </div>
             </section>
