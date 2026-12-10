@@ -5,7 +5,6 @@ import Swal from 'sweetalert2';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faArrowLeft,
-  faChevronLeft,
   faChevronRight,
   faEye,
   faGear,
@@ -43,6 +42,7 @@ import type {
 import '../styles/AdminMembershipPayments.css';
 import { MembershipBillingSelect } from './MembershipBillingSelect';
 import { AdminMembershipMember } from './AdminMembershipMember';
+import { AdminDirectoryPagination } from './AdminDirectoryControls';
 
 const endpoint = `${import.meta.env.VITE_API_URL}/membership-billing/admin`;
 const auth = () => ({ Authorization: `Bearer ${getTokenFromLocalStorage()}` });
@@ -355,6 +355,7 @@ export default function AdminMembershipPayments() {
   const [status, setStatus] = useState('');
   const [dueStatus, setDueStatus] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [members, setMembers] = useState<BillingMemberRow[]>([]);
   const [payments, setPayments] = useState<BillingPayment[]>([]);
   const [total, setTotal] = useState(0);
@@ -401,7 +402,7 @@ export default function AdminMembershipPayments() {
         if (view === 'dues' && !memberId) {
           const response = await axios.get<{ items: BillingMemberRow[]; total: number }>(
             `${endpoint}/members`,
-            { headers: auth(), params: { search, period, page, ...(dueStatus ? { dueStatus } : {}) }, signal },
+            { headers: auth(), params: { search, period, page, pageSize, ...(dueStatus ? { dueStatus } : {}) }, signal },
           );
           if (version === requestVersion.current && !signal?.aborted) {
             setMembers(response.data.items);
@@ -418,6 +419,7 @@ export default function AdminMembershipPayments() {
                 ...(status ? { status } : {}),
                 ...(memberId ? { beneficiaryId: memberId } : {}),
                 page,
+                pageSize,
               },
               signal,
             },
@@ -436,7 +438,7 @@ export default function AdminMembershipPayments() {
         if (version === requestVersion.current && !signal?.aborted) setLoading(false);
       }
     },
-    [view, search, period, page, method, status, dueStatus, memberId],
+    [view, search, period, page, method, status, dueStatus, pageSize, memberId],
   );
   useEffect(() => {
     if (memberId) window.scrollTo({ top: 0, behavior: 'instant' });
@@ -964,35 +966,22 @@ export default function AdminMembershipPayments() {
                     : 'No hay pagos para estos filtros.'}
                 </p>
               )}
-              {!(memberId && view === 'dues') && (
-                <footer className="ap-pagination">
-                  <span>
-                    {total} {view === 'dues' ? 'socios' : 'pagos'}
-                  </span>
-                  <button
-                    type="button"
-                    className="ap-icon"
-                    aria-label="Página anterior"
-                    title="Página anterior"
-                    disabled={page === 1 || reversing || enrollmentBusy}
-                    onClick={() => setPage(page - 1)}
-                  >
-                    <FontAwesomeIcon icon={faChevronLeft} />
-                  </button>
-                  <span>
-                    {page} / {Math.max(1, Math.ceil(total / 20))}
-                  </span>
-                  <button
-                    type="button"
-                    className="ap-icon"
-                    aria-label="Página siguiente"
-                    title="Página siguiente"
-                    disabled={page * 20 >= total || reversing || enrollmentBusy}
-                    onClick={() => setPage(page + 1)}
-                  >
-                    <FontAwesomeIcon icon={faChevronRight} />
-                  </button>
-                </footer>
+              {(view === 'history' || !memberId) && (
+                <AdminDirectoryPagination list={{
+                  page,
+                  pages: Math.max(1, Math.ceil(total / pageSize)),
+                  pageSize,
+                  total,
+                  fetching: loading || reversing || enrollmentBusy,
+                  setParam: (key, value) => {
+                    if (key === 'pageSize') {
+                      setPageSize(Number(value));
+                      setPage(1);
+                    } else if (key === 'page') {
+                      setPage(Number(value));
+                    }
+                  },
+                }} />
               )}
             </>
           )}

@@ -46,7 +46,7 @@ const result = await build({
       };`,
       sweetalert2: `export default { isVisible: () => false, fire: options => { globalThis.__monthlySearch.dialogs.push(options); return Promise.resolve({ isConfirmed: false }); } };`,
       '@fortawesome/react-fontawesome': `export const FontAwesomeIcon = 'Icon';`,
-      '@fortawesome/free-solid-svg-icons': `export const faArrowLeft=0, faChevronLeft=0, faChevronRight=0, faEye=0, faGear=0, faMoneyBillTransfer=0, faRotateLeft=0, faRotateRight=0, faSearch=0, faSave=0, faUserCheck=0;`,
+      '@fortawesome/free-solid-svg-icons': `export const faArrowLeft=0, faChevronLeft=0, faChevronRight=0, faEye=0, faGear=0, faMoneyBillTransfer=0, faRotateLeft=0, faRotateRight=0, faSearch=0, faSave=0, faUserCheck=0, faFilter=0, faXmark=0;`,
       './LoadingSpinner': `export const LoadingSpinner = 'LoadingSpinner';`,
       './MembershipBillingSelect': `export const MembershipBillingSelect = 'BillingSelect';`,
       './AdminMembershipMember': `export const AdminMembershipMember = 'MemberDetail';`,
@@ -73,7 +73,9 @@ const render = () => {
     pending.forEach(run => run());
   } while (h.dirty);
 };
-const nodes = node => Array.isArray(node) ? node.flatMap(nodes) : node && typeof node === 'object' ? [node, ...nodes(node.props?.children)] : [];
+const nodes = node => Array.isArray(node) ? node.flatMap(nodes) : node && typeof node === 'object'
+  ? [node, ...nodes(node.type?.name === 'AdminDirectoryPagination' ? node.type(node.props) : node.props?.children)]
+  : [];
 const find = predicate => nodes(h.tree).find(predicate);
 const input = () => find(node => node.type === 'input' && node.props.type === 'search');
 const type = value => { input().props.onChange({ target: { value } }); render(); };
@@ -123,7 +125,16 @@ test('a new search returns to page one and preserves the selected month', async 
   find(node => node.type === 'BillingSelect' && node.props.label === 'Mes').props.onChange('2026-10'); render();
   await finish(h.requests.at(-1), [], 41);
   type('test'); tick(context, 250);
-  assert.deepEqual(h.requests.at(-1).options.params, { search: 'test', period: '2026-10', page: 1 });
+  assert.deepEqual(h.requests.at(-1).options.params, { search: 'test', period: '2026-10', page: 1, pageSize: 25 });
+});
+test('changing dues page size returns to the first page', async () => {
+  find(node => node.props?.['aria-label'] === 'Página siguiente').props.onClick();
+  render();
+  await finish(h.requests.at(-1), [], 41);
+  find(node => node.type === 'BillingSelect' && node.props.label === 'Por página').props.onChange('50');
+  render();
+  assert.equal(h.requests.at(-1).options.params.page, 1);
+  assert.equal(h.requests.at(-1).options.params.pageSize, 50);
 });
 test('Enter or the search button submits immediately without a duplicate delayed request', context => {
   type('test');
