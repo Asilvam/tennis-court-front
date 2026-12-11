@@ -91,12 +91,22 @@ test('an authenticated session queries backend permissions without any membershi
   assert.equal(harness.states[0].user.role, 'user');
   assert.equal(harness.states[0].user.financiallyRestricted, true);
 });
-test('the backend can restore ordinary access on the next refresh', async () => {
+test('an explicit reservation check restores access without another login', async () => {
   harness.access.financiallyRestricted = true; mount(); await flush();
+  assert.equal(harness.states[0].user.canReserve, false);
   harness.access = { ...harness.access, financiallyRestricted: false };
-  window.dispatchEvent(new Event('focus')); await flush();
+  const access = await harness.view.props.value.refreshReservationAccess();
+  assert.equal(access.canReserve, true);
   assert.equal(harness.states[0].user.financiallyRestricted, false);
   assert.equal(harness.requests.length, 2);
+});
+test('an idle session never polls permissions or refreshes them on browser focus', async () => {
+  mount(); await flush();
+  assert.equal(harness.intervals.length, 0);
+  window.dispatchEvent(new Event('focus'));
+  document.dispatchEvent(new Event('visibilitychange'));
+  await flush();
+  assert.equal(harness.requests.length, 1);
 });
 test('backend reservation denial updates capability without revoking login identity', async () => {
   mount(); await flush();
@@ -110,16 +120,20 @@ test('a network outage does not erase the session or claim new permissions', asy
   harness.error = new Error('unavailable'); mount(); await flush();
   assert.equal(harness.states[0].token, token);
   assert.equal(harness.states[0].user.name, 'Cached member');
+  assert.equal(await harness.view.props.value.refreshReservationAccess(), null);
 });
 test('anonymous visitors do not query private membership permissions', async () => {
   storage.delete('token'); mount(); await flush();
   assert.equal(harness.requests.length, 0);
   assert.equal(harness.intervals.length, 0);
 });
-test('unmount removes permission refresh timers and the response interceptor', async () => {
+test('unmount removes the expiry listeners and the response interceptor', async () => {
   mount(); await flush(); harness.cleanups.forEach(cleanup => cleanup()); harness.cleanups = [];
-  assert.deepEqual(harness.cleared, [1]); assert.deepEqual(harness.ejected, [42]);
-  window.dispatchEvent(new Event('focus')); await flush(); assert.equal(harness.requests.length, 1);
+  assert.deepEqual(harness.ejected, [42]);
+  const timerCount = harness.timers.length;
+  window.dispatchEvent(new Event('focus'));
+  document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(harness.timers.length, timerCount);
 });
 
 test('an expired cached token never authenticates or sends private requests', async () => {

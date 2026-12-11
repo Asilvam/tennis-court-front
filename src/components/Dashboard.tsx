@@ -233,16 +233,24 @@ const Dashboard: React.FC = () => {
         }
     };
 
-    const { user: sessionUser } = useAuth();
-    const handleOpenModal = useCallback((timeSlot: React.SetStateAction<{
+    const { refreshReservationAccess } = useAuth();
+    const checkingReservationAccess = useRef(false);
+    const handleOpenModal = useCallback(async (timeSlot: React.SetStateAction<{
         courtId: string;
         time: string;
         date: string;
         player1: string | undefined;
         isPayed: boolean;
     } | null>) => {
-        if (!reservationAllowed(sessionUser)) {
-            if (sessionUser?.reservationBlockReason === 'OVERDUE_DUES') {
+        if (checkingReservationAccess.current) return;
+        checkingReservationAccess.current = true;
+        const access = await refreshReservationAccess().finally(() => { checkingReservationAccess.current = false; });
+        if (!access) {
+            void Swal.fire({ icon: 'error', title: 'No pudimos verificar tu acceso', text: 'Intenta seleccionar el turno nuevamente.', confirmButtonText: 'Aceptar' });
+            return;
+        }
+        if (!reservationAllowed(access)) {
+            if (access.reservationBlockReason === 'OVERDUE_DUES') {
                 void Swal.fire({
                     icon: 'warning',
                     title: 'No puedes reservar por ahora',
@@ -260,7 +268,7 @@ const Dashboard: React.FC = () => {
         }
         setSelectedTimeSlot(timeSlot);
         setModalOpen(true);
-    }, [navigate, sessionUser]);
+    }, [navigate, refreshReservationAccess]);
 
     const handleCloseModal = () => {
         setModalOpen(false);

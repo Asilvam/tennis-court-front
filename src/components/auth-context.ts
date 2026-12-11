@@ -18,6 +18,7 @@ export interface AuthContextType {
     logout: (reason?: SessionEndReason) => void;
     sessionEndReason: SessionEndReason | null;
     acknowledgeSessionEnd: () => void;
+    refreshReservationAccess: () => Promise<Pick<User, 'canReserve' | 'financiallyRestricted' | 'reservationBlockReason'> | null>;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);

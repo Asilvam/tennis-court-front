@@ -30,6 +30,27 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setSession({ token: null, user: null, reason: reason || null });
     }, []);
 
+    const refreshReservationAccess = useCallback(async () => {
+        if (!token || currentToken.current !== token) return null;
+        try {
+            const { data } = await axios.get<MembershipAccess>(`${import.meta.env.VITE_API_URL}/membership-billing/me/access`, {
+                headers: { Authorization: `Bearer ${token}` }, timeout: 15000,
+            });
+            if (currentToken.current !== token) return null;
+            const access = {
+                financiallyRestricted: data.financiallyRestricted,
+                canReserve: data.canReserve ?? !data.financiallyRestricted,
+                reservationBlockReason: data.reason,
+            };
+            setSession(previous => previous.token === token && previous.user ? {
+                ...previous, user: { ...previous.user, name: data.name, role: data.role, ...access },
+            } : previous);
+            return access;
+        } catch {
+            return null;
+        }
+    }, [token]);
+
     useEffect(() => {
         if (token) {
             localStorage.setItem('token', token);
@@ -59,32 +80,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 setSession(previous => ({ ...previous, user: previous.user ? { ...previous.user, financiallyRestricted: true, canReserve: false, reservationBlockReason: error.response?.data?.reason } : null }));
             return Promise.reject(error);
         });
-        const refresh = async () => {
-            if (!isCurrent() || !checkExpiry()) return;
-            try {
-                const { data } = await axios.get<MembershipAccess>(`${import.meta.env.VITE_API_URL}/membership-billing/me/access`, {
-                    headers: { Authorization: `Bearer ${token}` }, timeout: 15000,
-                });
-                if (isCurrent()) setSession(previous => ({ ...previous, user: previous.user ? {
-                    ...previous.user, name: data.name, role: data.role, financiallyRestricted: data.financiallyRestricted,
-                    canReserve: data.canReserve ?? !data.financiallyRestricted, reservationBlockReason: data.reason,
-                } : null }));
-            } catch { /* Network and service failures do not revoke authentication. */ }
-        };
-        const onVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
-        void refresh();
-        const interval = window.setInterval(refresh, 60000);
-        window.addEventListener('focus', refresh);
+        const onVisible = () => { if (document.visibilityState === 'visible') checkExpiry(); };
+        if (checkExpiry()) void refreshReservationAccess();
+        window.addEventListener('focus', checkExpiry);
         document.addEventListener('visibilitychange', onVisible);
         return () => {
             active = false;
             window.clearTimeout(expiryTimer);
-            window.clearInterval(interval);
-            window.removeEventListener('focus', refresh);
+            window.removeEventListener('focus', checkExpiry);
             document.removeEventListener('visibilitychange', onVisible);
             axios.interceptors.response.eject(intercept);
         };
-    }, [token, logout]);
+    }, [token, logout, refreshReservationAccess]);
 
     const login = (userData: User, token: string) => {
         currentToken.current = token;
@@ -95,7 +102,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }, []);
 
     return (
-        <AuthContext.Provider value={{ isAuthenticated: !!token, user, token, login, logout, sessionEndReason: reason, acknowledgeSessionEnd }}>
+        <AuthContext.Provider value={{ isAuthenticated: !!token, user, token, login, logout, sessionEndReason: reason, acknowledgeSessionEnd, refreshReservationAccess }}>
             {children}
         </AuthContext.Provider>
     );
