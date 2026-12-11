@@ -364,7 +364,7 @@ const Dashboard: React.FC = () => {
     useEffect(() => {
         const timer = window.setInterval(() => {
             if (document.visibilityState === 'visible') void fetchData();
-        }, 5000);
+        }, 30_000);
         return () => window.clearInterval(timer);
     }, [fetchData]);
 

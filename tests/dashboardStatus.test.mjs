@@ -6,6 +6,42 @@ import { build } from 'esbuild';
 
 const source = await readFile(new URL('../src/components/Dashboard.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('Dashboard.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+
+test('availability refreshes every 30 seconds only while the tab is visible', () => {
+  let effect;
+  function visit(node) {
+    if (ts.isCallExpression(node) && node.expression.getText(ast) === 'useEffect') {
+      const callback = node.arguments[0];
+      if (callback?.getText(ast).includes('window.setInterval') &&
+          callback.getText(ast).includes('fetchData()')) effect = callback;
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(ast);
+  assert.ok(effect);
+  let tick;
+  let calls = 0;
+  let cleared;
+  const window = {
+    setInterval(callback, delay) {
+      assert.equal(delay, 30_000);
+      tick = callback;
+      return 42;
+    },
+    clearInterval(id) { cleared = id; },
+  };
+  const document = { visibilityState: 'hidden' };
+  const mount = new Function('window', 'document', 'fetchData', `return (${effect.getText(ast)})();`);
+  const cleanup = mount(window, document, () => { calls++; });
+  tick();
+  assert.equal(calls, 0);
+  document.visibilityState = 'visible';
+  tick();
+  assert.equal(calls, 1);
+  cleanup();
+  assert.equal(cleared, 42);
+});
+
 const helpers = ['getStatusCategory', 'getStatusEmoji', 'getCourtNotice', 'renderCourtName', 'renderCourtStatus'];
 const declarations = ast.statements.filter(statement => ts.isVariableStatement(statement) &&
   statement.declarationList.declarations.some(declaration => helpers.includes(declaration.name.getText(ast))));
