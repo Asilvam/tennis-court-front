@@ -67,6 +67,7 @@ test('manual payment restriction preserves the form but blocks creation before a
   h.auth.user.canReserve=false;render();
   await button('Reservar').props.onClick();await flush();
   assert.equal(h.dialogs.at(-1).title,'Reservas bloqueadas');
+  assert.equal(h.dialogs.at(-1).text, 'Regulariza tu situación de pago para reservar una cancha.');
   assert.equal(h.writes.length,0);
   assert.ok(find(n=>n.type==='fieldset'));
 });

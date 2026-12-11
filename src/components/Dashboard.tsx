@@ -263,7 +263,7 @@ const Dashboard: React.FC = () => {
                 });
                 return;
             }
-            void Swal.fire({ icon: 'warning', title: 'Reservas bloqueadas', text: 'Regulariza tu habilitación de pago para crear una nueva reserva.', confirmButtonText: 'Aceptar' });
+            void Swal.fire({ icon: 'warning', title: 'Reservas bloqueadas', text: 'Regulariza tu situación de pago para reservar una cancha.', confirmButtonText: 'Aceptar' });
             return;
         }
         setSelectedTimeSlot(timeSlot);

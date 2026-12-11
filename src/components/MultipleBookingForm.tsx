@@ -174,7 +174,7 @@ const MultipleBookingForm: React.FC = () => {
     const handleReserve = async () => {
         if (submitting.current) return;
         if (!reservationAllowed(user)) {
-            await Swal.fire({ icon: 'warning', title: 'Reservas bloqueadas', text: 'Regulariza tu habilitación de pago para crear nuevas reservas.', confirmButtonText: 'Aceptar' });
+            await Swal.fire({ icon: 'warning', title: 'Reservas bloqueadas', text: 'Regulariza tu situación de pago para reservar una cancha.', confirmButtonText: 'Aceptar' });
             return;
         }
         submitting.current = true;

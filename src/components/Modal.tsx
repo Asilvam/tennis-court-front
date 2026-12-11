@@ -405,7 +405,7 @@ const Modal: React.FC<ModalProps> = ({
     const { user: sessionUser } = useAuth();
     const handleReserve = async () => {
         if (!reservationAllowed(sessionUser)) {
-            await Swal.fire({ icon: 'warning', title: 'Reservas bloqueadas', text: 'Regulariza tu habilitación de pago para crear una nueva reserva.', confirmButtonText: 'Aceptar' });
+            await Swal.fire({ icon: 'warning', title: 'Reservas bloqueadas', text: 'Regulariza tu situación de pago para reservar una cancha.', confirmButtonText: 'Aceptar' });
             return;
         }
         if (submissionInProgress.current || !validateForm()) {
