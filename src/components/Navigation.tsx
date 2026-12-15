@@ -79,6 +79,7 @@ const Navigation: React.FC = () => {
         { to: '/adminregister', label: 'Admin usuarios', show: tokenExists && isUserRoleAdmin },
         { to: '/adminreserves', label: 'Admin reservas', show: tokenExists && isUserRoleAdmin },
         { to: '/adminpayments', label: 'Mensualidades', show: tokenExists && isUserRoleAdmin },
+        { to: '/adminchampionships', label: 'Campeonatos', show: tokenExists && isUserRoleAdmin },
         { to: '/multibooking', label: 'Multi-Booking', show: tokenExists && (isUserRoleAdmin || isUserRoleProfesor) },
         { to:'/resetpassword', label: 'Reset Pass', show: tokenExists && isUserRoleAdmin},
     ];

@@ -20,6 +20,7 @@ const Unauthorized = lazy(() => import("./components/Unauthorized.tsx"));
 const NotFound = lazy(() => import("./components/NotFound.tsx"));
 const MyHistoryReserve = lazy(() => import("./components/MyHistoryReserve.tsx"));
 const AdminReserves = lazy(() => import("./components/AdminReserves.tsx"));
+const AdminTournaments = lazy(() => import("./components/AdminTournaments.tsx"));
 const MatchResultUpdate = lazy(() => import("./components/MatchResultUpdate.tsx"));
 const MultipleBookingForm = lazy(() => import("./components/MultipleBookingForm.tsx"));
 const ResetPassword = lazy(() => import("./components/ResetPassword.tsx"));
@@ -73,6 +74,7 @@ const App: React.FC = () => {
                                                         <Route path="/adminregister"
                                                                element={<ProtectedRoute adminOnly={true}><AdminRegister /></ProtectedRoute>} />
                                                         <Route path="/adminpayments" element={<ProtectedRoute adminOnly={true}><AdminMembershipPayments /></ProtectedRoute>} />
+                                                        <Route path="/adminchampionships" element={<ProtectedRoute adminOnly={true}><AdminTournaments /></ProtectedRoute>} />
                                                         <Route path="/adminreserves"
                                                                element={<ProtectedRoute adminOnly={true}><AdminReserves /></ProtectedRoute>} />
                                                         <Route path="/multibooking"
