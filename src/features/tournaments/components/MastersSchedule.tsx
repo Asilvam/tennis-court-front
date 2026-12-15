@@ -1,3 +1,4 @@
+import { programmingProgress } from '../domain/programmingProgress';
 import ScheduleDate from './ScheduleDate';
 import MoveDialog from './MoveDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -122,8 +123,7 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
   const matches = matchesForProgramming(draws, plan?.drawIds ?? []);
   const turns = selectedTurns(available ?? [], plan?.courts ?? [], plan?.times);
   const capacity = plan && !plan.confirmed && matches.length ? scheduleCapacity(plan, matches, turns, occupied) : null;
-  const selected = matches.filter(match => match.score || plan?.assignments[match.id]).length;
-  const playedWithoutTurn = matches.filter(m => m.score && !plan?.assignments[m.id]).length;
+  const progress = programmingProgress(matches, plan);
   const editFilters = async (patch: Parameters<typeof reviseFilters>[2]) => {
     if (!plan || plan.confirmed) return;
     try {
@@ -287,22 +287,22 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
     </div>}
     </>}
     <div className="ctq-tournaments-actions">
-      <span role="status">{selected - playedWithoutTurn} de {matches.length} programados{playedWithoutTurn > 0 && ' · ' + playedWithoutTurn + ' jugados sin turno'} · {plan.confirmed ? 'Confirmada' : 'Borrador'}</span>
+      <span role="status">{progress.assigned} de {progress.total} programados · {progress.pending} pendientes{progress.playedWithoutTurn > 0 && ' · ' + progress.playedWithoutTurn + ' jugados sin turno'} · {plan.confirmed ? 'Confirmada' : 'Borrador'}</span>
       <div className="ctq-masters-match-actions">
-        {!plan.confirmed && <button className={selected < matches.length ? 'ap-primary' : undefined} type="button"
+        {!plan.confirmed && <button className={!progress.complete ? 'ap-primary' : undefined} type="button"
           title="Asignar fechas y turnos a los partidos pendientes"
           disabled={busy || !turns.length || matches.every(m => m.score || plan.assignments[m.id])}
-          onClick={() => void propose(false)}>Proponer fechas</button>}
+          onClick={() => void propose(false)}>Asignar partidos pendientes</button>}
         {!plan.confirmed && canRegenerate && <button type="button" disabled={busy || !turns.length}
           onClick={() => void propose(true)}><FontAwesomeIcon icon={faRotateRight} /> Regenerar propuesta</button>}
-        {!plan.confirmed && <button className={selected === matches.length ? 'ap-primary' : undefined} type="button"
+        {!plan.confirmed && <button className={progress.complete ? 'ap-primary' : undefined} type="button"
           disabled={busy || !canConfirmSchedule(plan,matches,available,occupied)}
           onClick={async () => {
-            const result = await Swal.fire({ icon:'question', title:'¿Confirmar borrador?',
+            const result = await Swal.fire({ icon:'question', title:'¿Confirmar programación?',
               text:'Se bloquearán las fechas, canchas y turnos. Podrás volver a editar la programación. No se publicarán reservas.',
-              showCancelButton:true, cancelButtonText:'Cancelar', confirmButtonText:'Confirmar borrador' });
+              showCancelButton:true, cancelButtonText:'Cancelar', confirmButtonText:'Confirmar programación' });
             if (result.isConfirmed && change({ confirmed:true })) setPreview('');
-          }}>Confirmar borrador</button>}
+          }}>Confirmar programación</button>}
         <button type="button" className={plan.confirmed ? 'ap-primary' : undefined}
           disabled={!plan.confirmed} onClick={() => void Swal.fire({
             icon: 'info', title: 'Publicar fixture y agendar',

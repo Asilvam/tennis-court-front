@@ -1,3 +1,4 @@
+import { programmingProgress } from './programmingProgress';
 import type { Draft } from '../types';
 import { championshipFinish } from './roundRobin';
 import { scheduleMatches } from './tournamentSchedule';
@@ -11,5 +12,5 @@ export function tournamentStatus(draft: Draft, plans: Programming[]): Tournament
   if (Object.keys(draft.results ?? {}).length || Object.keys(draft.suspended ?? {}).length || scheduleMatches(draft).some(match => match.score)) return 'En curso';
   const plan = plans.find(item => item.drawIds.includes(draft.id ?? 'local') && item.confirmed);
   const matches = scheduleMatches(draft);
-  return plan && matches.length && matches.every(match => match.score || plan.assignments[match.id]) ? 'Programado' : 'Sorteado';
+  return plan && programmingProgress(matches, plan).complete ? 'Programado' : 'Sorteado';
 }
