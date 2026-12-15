@@ -3,7 +3,7 @@ import test from 'node:test';
 import { build } from 'esbuild';
 
 const { outputFiles } = await build({
-  entryPoints: [new URL('../src/utils/tournamentDraw.ts', import.meta.url).pathname],
+  entryPoints: [new URL('../src/features/tournaments/domain/tournamentDraw.ts', import.meta.url).pathname],
   bundle: true, write: false, format: 'esm',
 });
 const { assignSeed, availableSeeds, championshipList, entriesInRegistrationOrder, fixture, draw, drawDoubles, drawSingles, initialPairs, initialPlayers, initialTeams, matchRoundLabel, renamePlayer, replacePlayer, resolveMatches, saveMatchResult, seedInSlotOrder, seedLegacyTeams, seriesGames, seriesResult, tournamentDefaults, validateTeams } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);

@@ -1,4 +1,4 @@
-import { seedLegacyTeams, restoreDoublesNames } from '../../../utils/tournamentDraw';
+import { seedLegacyTeams, restoreDoublesNames } from '../domain/tournamentDraw';
 import type { Draft } from '../types';
 
 const storageKey = 'ctq-championship-draft-v1';

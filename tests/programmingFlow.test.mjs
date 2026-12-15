@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
 
-const bundle = await build({entryPoints:['src/utils/mastersSchedule.ts'],bundle:true,write:false,format:'esm'});
+const bundle = await build({entryPoints:['src/features/tournaments/domain/mastersSchedule.ts'],bundle:true,write:false,format:'esm'});
 const api = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const game = (id,round = 1,final = false,draw = 'm') => ({
   id, label:id, players:[id], after:[], jornada:{draw,round,final},
@@ -45,7 +45,7 @@ test('an incomplete first day is skipped for a full round and the finals stay to
 });
 
 test('local storage discards empty drafts and restores protected turns without changing other plans',async()=>{
-  const bundle = await build({entryPoints:['src/utils/programmingStorage.ts'],bundle:true,write:false,format:'cjs'});
+  const bundle = await build({entryPoints:['src/features/tournaments/services/programmingStorage.ts'],bundle:true,write:false,format:'cjs'});
   const cache = new Map();
   const mod = {exports:{}};
   new Function('module','localStorage',bundle.outputFiles[0].text)(mod,{
@@ -83,7 +83,7 @@ test('available capacity excludes local turns and overlapping reservations',()=>
 });
 
 test('RR, doubles and teams share dates and a single final day',async()=>{
-  const code = await build({entryPoints:['src/utils/tournamentSchedule.ts'],bundle:true,write:false,format:'esm'});
+  const code = await build({entryPoints:['src/features/tournaments/domain/tournamentSchedule.ts'],bundle:true,write:false,format:'esm'});
   const {scheduleMatches} = await import('data:text/javascript;base64,'+Buffer.from(code.outputFiles[0].text).toString('base64'));
   const slots = Array.from({length:12},(_,i)=>({name:'Player '+i}));
   const rr = scheduleMatches({drawn:true,id:'rr',title:'RR',slots,groups:3,format:'rr',qualifiers:2,bestNext:true});

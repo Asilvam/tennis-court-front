@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-const bundle = await build({ entryPoints:['src/utils/roundRobin.ts'],bundle:true,write:false,format:'esm' });
+const bundle = await build({ entryPoints:['src/features/tournaments/domain/roundRobin.ts'],bundle:true,write:false,format:'esm' });
 const { decideTie, invalidateTies, championshipFinish, standings, championshipMatches, validateQualifiers, finalsStarted, finalPreview, bestNextPlaces, maxDirect } =
   await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const draw = (size,groups,qualifiers) => ({
@@ -44,8 +44,8 @@ test('three groups of four: two direct qualifiers plus two best thirds', () => {
 });
 
 const scheduleBundle = await build({stdin:{contents: `
-  export { scheduleMatches } from './src/utils/tournamentSchedule';
-  export { proposeSchedule, scheduleIssue } from './src/utils/mastersSchedule';
+  export { scheduleMatches } from './src/features/tournaments/domain/tournamentSchedule';
+  export { proposeSchedule, scheduleIssue } from './src/features/tournaments/domain/mastersSchedule';
 `,resolveDir:process.cwd()},bundle:true,write:false,format:'esm'});
 const {scheduleMatches, proposeSchedule, scheduleIssue} = await import('data:text/javascript;base64,' + Buffer.from(scheduleBundle.outputFiles[0].text).toString('base64'));
 const days = Array.from({length:6},(_,i)=>'2027-01-1'+i);

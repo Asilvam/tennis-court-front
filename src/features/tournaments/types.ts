@@ -1,6 +1,6 @@
-import type { Format, Player, Replacement, Results, TeamFormat, TeamGame } from '../../utils/tournamentDraw';
-import type { TieDecision } from '../../utils/roundRobin';
-import type { ScoreSheet } from '../../utils/tennisScore';
+import type { Format, Player, Replacement, Results, TeamFormat, TeamGame } from './domain/tournamentDraw';
+import type { TieDecision } from './domain/roundRobin';
+import type { ScoreSheet } from './domain/tennisScore';
 
 export type Change = { slot: number; outgoing: string; incoming: string; kind: Replacement; reason: string };
 export type Draft = {

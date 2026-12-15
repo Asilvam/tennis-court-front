@@ -3,7 +3,7 @@ import test from 'node:test';
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 
-const compiled = await build({ entryPoints: [fileURLToPath(new URL('../src/utils/mastersSchedule.ts', import.meta.url))],
+const compiled = await build({ entryPoints: [fileURLToPath(new URL('../src/features/tournaments/domain/mastersSchedule.ts', import.meta.url))],
   bundle: true, write: false, format: 'esm' });
 const { matchesForProgramming, newProgramming, programmingLabel, proposeSchedule, scheduleIssue, selectProgrammingDraws, storeProgramming, unassignMatch } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
 test('deleting a championship removes exclusive schedules and clears selection', async () => {
@@ -245,7 +245,7 @@ test('agenda groups by date, time and numeric court, keeps scores and puts pendi
 });
 
 test('championship, roster and alternate names share title case and initials', async () => {
-  const source = await build({ entryPoints: ['src/utils/tournamentDraw.ts'], bundle: true, write: false, format: 'esm' });
+  const source = await build({ entryPoints: ['src/features/tournaments/domain/tournamentDraw.ts'], bundle: true, write: false, format: 'esm' });
   const { formatDisplayName } = await import('data:text/javascript;base64,' + Buffer.from(source.outputFiles[0].text).toString('base64'));
   assert.equal(formatDisplayName('  master  1 '), 'Master 1');
   assert.equal(formatDisplayName('ctq rr'), 'CTQ RR');

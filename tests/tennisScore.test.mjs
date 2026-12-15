@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-const bundle = await build({ entryPoints: ['src/utils/tennisScore.ts'], bundle: true, write: false, format: 'esm' });
+const bundle = await build({ entryPoints: ['src/features/tournaments/domain/tennisScore.ts'], bundle: true, write: false, format: 'esm' });
 const { evaluateScore, blankScore } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 test('a valid score needs no venue or court', () => {
   assert.equal(evaluateScore(sheet([6,2],[6,3])).result.side, 0);
