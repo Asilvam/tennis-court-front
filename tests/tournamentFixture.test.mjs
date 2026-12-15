@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 
-const bundle = await build({ entryPoints: ['src/components/TournamentFixture.tsx'], bundle: true,
+const bundle = await build({ entryPoints: ['src/features/tournaments/components/TournamentFixture.tsx'], bundle: true,
   write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic', loader: { '.css': 'empty' } });
 const mod = { exports: {} };
 new Function('require', 'module', 'exports', bundle.outputFiles[0].text)(createRequire(import.meta.url), mod, mod.exports);

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faListOl, faShuffle } from '@fortawesome/free-solid-svg-icons';
-import { decideTie, type Tie, type TieDecision } from '../utils/roundRobin';
-import type { Player } from '../utils/tournamentDraw';
+import { decideTie, type Tie, type TieDecision } from '../../../utils/roundRobin';
+import type { Player } from '../../../utils/tournamentDraw';
 
 type Props = {
   tie: Tie; slots: Player[]; team: boolean; doubles: boolean; groups: number;

@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 
-const bundle = await build({entryPoints:['src/components/TurnDialog.tsx'],bundle:true,write:false,
+const bundle = await build({entryPoints:['src/features/tournaments/components/TurnDialog.tsx'],bundle:true,write:false,
   platform:'node',format:'cjs',packages:'external',jsx:'automatic'});
 const mod = {exports:{}};
 new Function('require','module','exports',bundle.outputFiles[0].text)(createRequire(import.meta.url),mod,mod.exports);

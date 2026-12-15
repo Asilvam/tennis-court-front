@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { DateTime } from 'luxon';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCalendarAlt } from '@fortawesome/free-solid-svg-icons';
-import { turnKey, type ScheduleMatch, type Turn } from '../utils/mastersSchedule';
+import { turnKey, type ScheduleMatch, type Turn } from '../../../utils/mastersSchedule';
 
 const dayLabel = (date: string) => DateTime.fromISO(date).setLocale('es-CL').toFormat('ccc d MMM');
 const hour = (turn: Turn) => turn.time.split('-')[0];
