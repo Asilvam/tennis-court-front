@@ -96,7 +96,7 @@ export default function ResultDialog({ item: draft, id, game: gameIndex, close, 
       <p role="status">{outcome ? 'Ganador: ' + names[outcome.side] + ' · ' + outcome.score : issue}</p>
       {error && <p role="alert">{error}</p>}
       {!existing && !(match.group !== undefined && finalsStarted(draft)) && sheet.ending === 'normal' && !outcome && <button type="button" disabled={!partialScore(sheet)}
-        onClick={() => commit({ ...draft, suspended: { ...suspended, [key]: sheet } })}>Suspender y guardar parcial</button>}
+        onClick={() => { try { commit({ ...draft, suspended: { ...suspended, [key]: sheet } }); } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo guardar.'); } }}>Suspender y guardar parcial</button>}
       <footer><button type="button" onClick={close}>Cancelar</button><button disabled={!outcome} className="ap-primary">Guardar resultado</button></footer>
     </form>
   </dialog>;

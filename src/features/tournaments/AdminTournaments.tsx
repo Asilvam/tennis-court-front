@@ -1,3 +1,4 @@
+import { protectedParticipants, validateResultTarget } from './domain/championshipAdministration';
 import { drawChampionship, hasFreePasses, validateDrawRequest } from './domain/championshipDraw';
 import { tournamentStatus } from './domain/tournamentStatus';
 import TournamentDetailHeader from './components/TournamentDetailHeader';
@@ -68,7 +69,7 @@ export default function AdminTournaments() {
   const matches = draft ? championshipMatches(draft) : [];
   const results = draft?.results ?? {};
   const resolved = draft ? resolveMatches(matches, draft.slots, results) : [];
-  const played = new Set(resolved.filter(match => results[match.id] || Object.keys(draft?.suspended ?? {}).some(k => k.startsWith(match.id + ':'))).flatMap(match => match.participants));
+  const played = draft ? protectedParticipants(draft) : new Set<number | null | undefined>();
   const [editor, edit] = useState<{ item: Draft; id: number; game: number } | null>(null);
   const championships = championshipList(draws, draft);
   const [finishedTab, setFinishedTab] = useState(false);
@@ -79,12 +80,16 @@ export default function AdminTournaments() {
   }));
   const plans = restorePrograms(scheduleDraws).plans;
   const statusCatalog = catalog.map(row => ({ ...row, status: tournamentStatus(row.item, plans) }));
-  const recordDecision = (item: Draft, decision: TieDecision) => {
-    const next = { ...item, decisions:[...(item.decisions ?? []),decision] };
-    if (draft && draft.id === item.id) save(next);
+  const persistChampionship = (next: Draft) => {
+    if (draft && (draft.id ?? 'local') === (next.id ?? 'local')) save(next);
     else keep(next);
   };
+  const recordDecision = (item: Draft, decision: TieDecision) => {
+    const next = { ...item, decisions:[...(item.decisions ?? []),decision] };
+    action(() => persistChampionship(next));
+  };
   const openResult = async (item: Draft, id: number, game: number) => {
+    try { validateResultTarget(item, id, game); } catch (error) { action(() => { throw error; }); return; }
     const drawId = item.id ?? 'local';
     if (!savedTurns(drawId)[`${drawId}:${id}:${game}`]) {
       const { isConfirmed } = await Swal.fire({
@@ -105,7 +110,7 @@ export default function AdminTournaments() {
       <button type="button" aria-pressed={showSchedule} onClick={() => { setOrigin(undefined); setShowSchedule(true); }}>Programación</button>
     </div>
     {editor && <ResultDialog {...editor} close={() => edit(null)} commit={next => {
-      if (draft && draft.id === next.id) save(next); else keep(next);
+      persistChampionship(next);
       edit(null);
     }} />}
     {showSchedule ? <MastersSchedule origin={origin} onResult={match => {
@@ -118,7 +123,7 @@ export default function AdminTournaments() {
     {screen === 'list' ? <TournamentList catalog={statusCatalog} finishedTab={finishedTab} setFinishedTab={setFinishedTab} onNew={() => resetForm(true)} onOpen={item => action(() => {
       if (draft && (draft.id ?? 'local') !== (item.id ?? 'local')) keep(draft);
       save(item); setReplacement(null); setView(item.drawn ? 'matches' : 'players'); setScreen('detail');
-    })} /> : screen === 'new' ? <TournamentCreateForm onCreate={next => { if (draft) keep(draft); save(next); setScreen('detail'); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
+    })} /> : screen === 'new' ? <TournamentCreateForm onCreate={next => { if (draft) keep(draft); save(next); setView('players'); setScreen('detail'); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
       <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} onBack={() => { setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => setRenameTitle(true)} onSchedule={() => { setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
           const { isConfirmed } = await Swal.fire({ icon: 'warning', title: `¿Eliminar ${draft.title}?`, text: 'Se eliminarán sus inscritos, cuadro, resultados y programación. Si comparte programación, se conservarán los partidos y turnos de los demás campeonatos.', showCancelButton: true, confirmButtonText: 'Eliminar campeonato', cancelButtonText: 'Cancelar', focusCancel: true });
           if (isConfirmed) action(() => {
