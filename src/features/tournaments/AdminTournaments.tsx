@@ -1,15 +1,14 @@
+import TournamentReplacementDialog, { type Replacement } from './components/TournamentReplacementDialog';
 import TournamentList from './components/TournamentList';
 import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import PickerField from './components/PickerField';
 import ResultDialog from './components/ResultDialog';
-import { formatDisplayName } from './domain/tournamentDraw';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faCheck, faPen, faShuffle, faTrash, faUserPen, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faPen, faShuffle, faTrash } from '@fortawesome/free-solid-svg-icons';
 import Swal from 'sweetalert2';
-import { customStyles } from '../../utils/customStyles';
-import { championshipList, draw, drawDoubles, drawSingles, matchRoundLabel, renamePlayer, replacePlayer, resolveMatches, tournamentCategories, validateTeams } from './domain/tournamentDraw';
+import { championshipList, draw, drawDoubles, drawSingles, matchRoundLabel, resolveMatches, tournamentCategories, validateTeams } from './domain/tournamentDraw';
 import type { Player } from './domain/tournamentDraw';
 import { scheduleMatches } from './domain/tournamentSchedule';
 import MastersSchedule from './components/MastersSchedule';
@@ -33,20 +32,8 @@ export default function AdminTournaments() {
   const [origin, setOrigin] = useState<string>();
   const [screen, setScreen] = useState<'list' | 'new' | 'detail'>(() => restore() || storedDraws().length ? 'list' : 'new');
   const [view, setView] = useState<'players' | 'matches'>('players');
-  const [replacement, setReplacement] = useState<{ mode: 'rename' | 'alternate'; index: number; player: Player; reason: string } | null>(null);
-  const [replacementError, setReplacementError] = useState('');
+  const [replacement, setReplacement] = useState<Replacement | null>(null);
   const [renameTitle, setRenameTitle] = useState(false);
-  const replacementDialog = useRef<HTMLDialogElement>(null);
-  const replacementName = useRef<HTMLInputElement>(null);
-  const isReplacing = replacement !== null;
-  const isRenaming = replacement?.mode === 'rename';
-  useEffect(() => {
-    const dialog = replacementDialog.current;
-    if (isReplacing && dialog && !dialog.open) {
-      dialog.showModal();
-      if (isRenaming) replacementName.current?.select();
-    }
-  }, [isReplacing, isRenaming]);
   const resetForm = (open: boolean) => {
     setReplacement(null); setView('players'); setScreen(open ? 'new' : 'list');
   };
@@ -169,7 +156,7 @@ export default function AdminTournaments() {
         <button type="button" aria-pressed={view === 'players'} onClick={() => setView('players')}>{draft.teamFormat ? 'Equipos' : draft.doubles ? 'Parejas' : 'Jugadores'}</button>
         <button type="button" aria-pressed={view === 'matches'} onClick={() => setView('matches')}>{draft.drawn ? 'Cuadro' : draft.teamFormat ? 'Series' : 'Partidos'}</button>
       </div>
-        {view === 'players' && <TournamentParticipants draft={draft} save={save} action={action} played={played} replacing={!!replacement} onRename={(index, player) => { setReplacementError(''); setReplacement({ mode: 'rename', index, player, reason: '' }); }} onReplace={index => { setReplacementError(''); setReplacement({ mode: 'alternate', index, player: blank(), reason: '' }); }} />}
+        {view === 'players' && <TournamentParticipants draft={draft} save={save} action={action} played={played} replacing={!!replacement} onRename={(index, player) => { setReplacement({ mode: 'rename', index, player, reason: '' }); }} onReplace={index => { setReplacement({ mode: 'alternate', index, player: blank(), reason: '' }); }} />}
         {view === 'matches' && draft.drawn && <TournamentFixture {...draft} drawId={draft.id ?? 'local'} assignments={savedTurns(draft.id ?? 'local')}
           onDecision={decision => recordDecision(draft,decision)}
           onResult={(id, game) => void openResult(draft, id, game)} />}
@@ -183,41 +170,7 @@ export default function AdminTournaments() {
         </section>}
       {renameTitle && <TournamentNameDialog title="Editar nombre del campeonato" initial={draft.title} close={() => setRenameTitle(false)}
         save={title => { save({ ...draft, title }); setRenameTitle(false); }} />}
-      {replacement?.mode === 'rename' && <TournamentNameDialog title="Editar nombre del jugador" initial={draft.slots[replacement.index].name}
-        close={() => setReplacement(null)} save={name => {
-          save({ ...draft, slots: renamePlayer(draft.slots, replacement.index, name) }); setReplacement(null);
-        }} />}
-      {replacement && !isRenaming && <dialog ref={replacementDialog} className="modal-container ctq-tournaments-replacement" aria-labelledby="ctq-replacement-title"
-        onClose={() => setReplacement(null)}>
-      <form onSubmit={event => {
-        event.preventDefault();
-        try {
-          const { index, player, reason } = replacement;
-          const kind = 'Alterno';
-          if (!reason.trim()) throw Error('Indica el motivo del reemplazo.');
-          const slots = replacePlayer(draft.slots, index, { ...player, name: formatDisplayName(player.name), category: draft.category ?? draft.slots[index].category }, kind, false, played.has(index));
-          save({ ...draft, slots, changes: [...draft.changes, { slot: index + 1, kind, outgoing: draft.slots[index].name, incoming: slots[index].name, reason: reason.trim() }] });
-          replacementDialog.current?.close();
-        } catch (error) {
-          setReplacementError(error instanceof Error ? error.message : 'No se pudo guardar el reemplazo.');
-        }
-      }}>
-        <header className="modal-header-modern">
-          <div className="header-title"><FontAwesomeIcon icon={faUserPen} />
-            <h3 id="ctq-replacement-title">Reemplazar a {draft.slots[replacement.index].name}</h3>
-          </div>
-          <button type="button" className="close-button" aria-label="Cerrar" onClick={() => replacementDialog.current?.close()}><FontAwesomeIcon icon={faXmark} /></button>
-        </header>
-        <div className="modal-body-modern ctq-tournaments-fields">
-          <label>Nombre<input ref={replacementName} autoFocus required value={replacement.player.name} onChange={event => setReplacement({ ...replacement, player: { ...replacement.player, name: event.target.value } })} /></label>
-          {replacement.mode === 'alternate' && <label>Motivo<input required value={replacement.reason} onChange={event => setReplacement({ ...replacement, reason: event.target.value })} /></label>}
-          {replacementError && <p role="alert">{replacementError}</p>}
-        </div>
-        <div className="modal-footer-modern">
-          <button type="button" onClick={() => replacementDialog.current?.close()}>Cancelar</button>
-          <button type="submit" className="ap-primary"><FontAwesomeIcon icon={faCheck} /> Confirmar reemplazo</button>
-        </div>
-      </form></dialog>}
+      {replacement && <TournamentReplacementDialog draft={draft} initial={replacement} played={played} save={save} close={() => setReplacement(null)} />}
       {!!draft.changes.length && <section><h3>Reemplazos</h3><ul>{draft.changes.map((change, i) => <li key={i}>
         Cupo {change.slot} · {change.outgoing} → {change.incoming} ({change.kind}) · {change.reason}
       </li>)}</ul></section>}
