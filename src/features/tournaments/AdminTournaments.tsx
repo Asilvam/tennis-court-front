@@ -76,7 +76,7 @@ export default function AdminTournaments() {
   };
   const recordDecision = (item: Draft, decision: TieDecision) => {
     const next = { ...item, decisions:[...(item.decisions ?? []),decision] };
-    action(() => persistChampionship(next));
+    persistChampionship(next);
   };
   const openResult = async (item: Draft, id: number, game: number) => {
     try { validateResultTarget(item, id, game); } catch (error) { action(() => { throw error; }); return; }
@@ -95,6 +95,7 @@ export default function AdminTournaments() {
     <div className="ap-tabs ctq-tournaments-tabs" role="group" aria-label="Administración de campeonatos">
       <button type="button" aria-pressed={!showSchedule} onClick={() => {
         setShowSchedule(false);
+        setReplacement(null); setRenameTitle(false);
         setScreen(championships.length ? 'list' : 'new');
       }}>Campeonatos</button>
       <button type="button" aria-pressed={showSchedule} onClick={() => { setOrigin(undefined); setShowSchedule(true); }}>Programación</button>
@@ -103,7 +104,7 @@ export default function AdminTournaments() {
       persistChampionship(next);
       edit(null);
     }} />}
-    {showSchedule ? <MastersSchedule origin={origin} onResult={match => {
+    {showSchedule ? <MastersSchedule key={origin ?? 'catalog'} origin={origin} onResult={match => {
       const item = championships.find(d => (d.id ?? 'local') === match.jornada?.draw);
       if (item && match.matchId) void openResult(item, match.matchId, match.gameIndex ?? 0);
     }} renderFixture={(id, plan) => {

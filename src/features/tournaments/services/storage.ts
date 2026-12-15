@@ -3,19 +3,23 @@ import type { Draft } from '../types';
 
 const storageKey = 'ctq-championship-draft-v1';
 const archiveKey = 'ctq-championship-list-v1';
+function migrateDraft(draft: Draft): Draft {
+  if (draft.teamFormat && !draft.drawn && !draft.teamSeedsInitialized) {
+    return { ...draft, slots: seedLegacyTeams(draft.slots), teamSeedsInitialized: true };
+  }
+  return restoreDoublesNames(draft);
+}
+
 export function restore(): Draft | null {
   try {
     const value = localStorage.getItem(storageKey);
     const draft: Draft | null = value ? JSON.parse(value) : null;
-    if (draft?.teamFormat && !draft.drawn && !draft.teamSeedsInitialized) {
-      return { ...draft, slots: seedLegacyTeams(draft.slots), teamSeedsInitialized: true };
-    }
-    return draft && restoreDoublesNames(draft);
+    return draft && migrateDraft(draft);
   } catch { return null; }
 }
 
 export function storedDraws(): Draft[] {
-  try { return (JSON.parse(localStorage.getItem(archiveKey) ?? '[]') as Draft[]).map(restoreDoublesNames); }
+  try { return (JSON.parse(localStorage.getItem(archiveKey) ?? '[]') as Draft[]).map(migrateDraft); }
   catch { return []; }
 }
 

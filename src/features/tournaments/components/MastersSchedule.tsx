@@ -66,8 +66,10 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
     if (started.current || !origin) return;
     started.current = true;
     const draft = newProgramming(crypto.randomUUID(), 'Nueva programación', DateTime.now().setZone(zone).toISODate()!);
-    const next = startProgramming(draws, state.plans, draft, origin);
-    open(next.id, storeProgramming(state.plans, next));
+    try {
+      const next = startProgramming(draws, state.plans, draft, origin);
+      open(next.id, storeProgramming(state.plans, next));
+    } catch (error) { notify(error instanceof Error ? error.message : 'No se pudo abrir la programación.'); }
   }, [origin, state.plans, draws, open]);
   const change = (patch: Partial<Programming>) => {
     if (plan?.confirmed && patch.confirmed !== false) return false;

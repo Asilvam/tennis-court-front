@@ -48,7 +48,7 @@ export default function ResultDialog({ item: draft, id, game: gameIndex, close, 
           return;
         }
       const games = [...(draft.series?.[match.id] ?? [])];
-      games[gameIndex] = outcome;
+      games[gameIndex] = { ...outcome, sheet };
       const result = seriesResult(draft.teamFormat!, games, match.participants as [number, number]);
       const nextResults = result ? saveMatchResult(matches, draft.slots, results, match.id, result) : results;
       const series = { ...draft.series, [match.id]: games };
