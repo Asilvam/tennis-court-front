@@ -41,7 +41,7 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
         <PickerField label="Modalidad" value={mode}
           options={[{ value: 'individual', label: 'Individual' }, { value: 'doubles', label: 'Dobles' }, { value: 'teams', label: 'Por equipos' }]}
           onChange={value => { setMode(value as typeof mode); setQualifiers(undefined); }} />
-        <PickerField label="Formato" value={format} onChange={value => setFormat(value as Format)}
+        <PickerField label="Formato" value={format} onChange={value => { setFormat(value as Format); setQualifiers(undefined); }}
           options={[{ value: 'rr', label: 'Todos contra todos (RR)' }, { value: 'elimination', label: 'Eliminación simple' }]} />
         <label>{teams ? 'Cantidad de equipos' : mode === 'doubles' ? 'Cantidad de parejas' : 'Cupos'}<input type="number" min="2" max="64" required value={teams ? teamSize : size}
           onChange={event => {
@@ -66,7 +66,7 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
       </div>}
       <div className="ctq-tournaments-actions">
         <button type="button" onClick={onCancel}>Cancelar</button>
-        <button className="ap-primary" type="submit"><FontAwesomeIcon icon={faCheck} /> Generar cuadro vacío</button>
+        <button className="ap-primary" type="submit"><FontAwesomeIcon icon={faCheck} /> Crear campeonato e inscribir</button>
       </div>
     </form>;
 }

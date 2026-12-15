@@ -1,3 +1,4 @@
+import { tournamentStatus } from './domain/tournamentStatus';
 import TournamentDetailHeader from './components/TournamentDetailHeader';
 import TournamentReplacementDialog, { type Replacement } from './components/TournamentReplacementDialog';
 import TournamentList from './components/TournamentList';
@@ -13,7 +14,7 @@ import { scheduleMatches } from './domain/tournamentSchedule';
 import MastersSchedule from './components/MastersSchedule';
 import type { Draft } from './types';
 import { restore, storedDraws, saveDraft, saveDraws } from './services/storage';
-import { deleteDrawSchedule, savedTurns } from './services/programmingStorage';
+import { deleteDrawSchedule, savedTurns, restorePrograms } from './services/programmingStorage';
 import TournamentNameDialog from './components/TournamentNameDialog';
 import { type TieDecision, championshipFinish, championshipMatches } from './domain/roundRobin';
 import TournamentFixture from './components/TournamentFixture';
@@ -75,6 +76,8 @@ export default function AdminTournaments() {
   const scheduleDraws = catalog.filter(({item}) => item.drawn).map(({item,finish}) => ({
     id: item.id ?? 'local', label: item.title, matches: scheduleMatches(item), finished: !!finish,
   }));
+  const plans = restorePrograms(scheduleDraws).plans;
+  const statusCatalog = catalog.map(row => ({ ...row, status: tournamentStatus(row.item, plans) }));
   const recordDecision = (item: Draft, decision: TieDecision) => {
     const next = { ...item, decisions:[...(item.decisions ?? []),decision] };
     if (draft && draft.id === item.id) save(next);
@@ -111,11 +114,11 @@ export default function AdminTournaments() {
       const item = championships.find(draw => draw.drawn && (draw.id ?? 'local') === id);
       return item && <TournamentFixture key={id} onDecision={decision => recordDecision(item,decision)} onResult={(id, game) => void openResult(item, id, game)} {...item} drawId={id} assignments={plan.assignments} />;
     }} draws={scheduleDraws} /> : <>
-    {screen === 'list' ? <TournamentList catalog={catalog} finishedTab={finishedTab} setFinishedTab={setFinishedTab} onNew={() => resetForm(true)} onOpen={item => action(() => {
+    {screen === 'list' ? <TournamentList catalog={statusCatalog} finishedTab={finishedTab} setFinishedTab={setFinishedTab} onNew={() => resetForm(true)} onOpen={item => action(() => {
       if (draft && (draft.id ?? 'local') !== (item.id ?? 'local')) keep(draft);
       save(item); setReplacement(null); setView(item.drawn ? 'matches' : 'players'); setScreen('detail');
     })} /> : screen === 'new' ? <TournamentCreateForm onCreate={next => { if (draft) keep(draft); save(next); setScreen('detail'); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
-      <TournamentDetailHeader draft={draft} matchCount={matches.length} finished={!!finished} replacing={!!replacement} onBack={() => { setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => setRenameTitle(true)} onSchedule={() => { setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
+      <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} onBack={() => { setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => setRenameTitle(true)} onSchedule={() => { setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
           const { isConfirmed } = await Swal.fire({ icon: 'warning', title: `¿Eliminar ${draft.title}?`, text: 'Se eliminarán sus inscritos, cuadro, resultados y programación. Si comparte programación, se conservarán los partidos y turnos de los demás campeonatos.', showCancelButton: true, confirmButtonText: 'Eliminar campeonato', cancelButtonText: 'Cancelar', focusCancel: true });
           if (isConfirmed) action(() => {
             const next = draws.filter(item => (item.id ?? 'local') !== (draft.id ?? 'local'));
