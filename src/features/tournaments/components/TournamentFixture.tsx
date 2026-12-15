@@ -1,22 +1,22 @@
 import { useState } from 'react';
 import TournamentTie from './TournamentTie';
-import type { Tie, TieDecision } from '../../../utils/roundRobin';
+import type { Tie, TieDecision } from '../domain/roundRobin';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPen, faTrophy } from '@fortawesome/free-solid-svg-icons';
-import { resolveMatches, seriesGames } from '../../../utils/tournamentDraw';
-import { bestNextPlaces, championshipFinish, finalPreview, provisionalFinal, standings, championshipMatches } from '../../../utils/roundRobin';
-import type { Format, Player, Results, TeamFormat } from '../../../utils/tournamentDraw';
-import type { Assignments } from '../../../utils/mastersSchedule';
+import { resolveMatches, seriesGames } from '../domain/tournamentDraw';
+import { bestNextPlaces, championshipFinish, finalPreview, provisionalFinal, standings, championshipMatches } from '../domain/roundRobin';
+import type { Format, Player, Results, TeamFormat } from '../domain/tournamentDraw';
+import type { Assignments } from '../domain/mastersSchedule';
 import '../styles/TournamentFixture.css';
 
-import { partialScore, type ScoreSheet } from '../../../utils/tennisScore';
+import { partialScore, type ScoreSheet } from '../domain/tennisScore';
 export default function TournamentFixture(props: {
   qualifiers?: number; doubles?: boolean; tieOrder?: number[]; finalOnly?: boolean;
   bestNext?: boolean;
   decisions?: TieDecision[];
   onDecision?: (decision: TieDecision) => void;
   suspended?: Record<string, ScoreSheet>;
-  title: string; drawId: string; slots: Player[]; format: Format; groups: number; results?: Results; teamFormat?: TeamFormat; assignments: Assignments; onResult?: (id: number, game: number) => void; series?: Record<number, import('../../../utils/tournamentDraw').TeamGame[]>;
+  title: string; drawId: string; slots: Player[]; format: Format; groups: number; results?: Results; teamFormat?: TeamFormat; assignments: Assignments; onResult?: (id: number, game: number) => void; series?: Record<number, import('../domain/tournamentDraw').TeamGame[]>;
 }) {
   const { title, drawId, slots, format, results = {}, teamFormat, assignments, onResult, series, suspended, qualifiers = 0 } = props;
   const tree = format === 'elimination' || props.finalOnly;

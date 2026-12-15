@@ -1,4 +1,4 @@
-import { formatDisplayName } from '../../../utils/tournamentDraw';
+import { formatDisplayName } from '../domain/tournamentDraw';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPenToSquare } from '@fortawesome/free-solid-svg-icons';

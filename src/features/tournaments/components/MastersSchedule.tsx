@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { startProgramming, scheduleCapacity, regenerateSchedule } from '../../../utils/mastersSchedule';
-import { canConfirmSchedule, moveDay, reviseFilters, savedPlans, roundDateIssue } from '../../../utils/mastersSchedule';
+import { startProgramming, scheduleCapacity, regenerateSchedule } from '../domain/mastersSchedule';
+import { canConfirmSchedule, moveDay, reviseFilters, savedPlans, roundDateIssue } from '../domain/mastersSchedule';
 import axios from 'axios';
 import DatePicker from 'react-datepicker';
 import { es } from 'date-fns/locale/es';
@@ -13,10 +13,10 @@ import Swal from 'sweetalert2';
 import TurnDialog from './TurnDialog';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faFolderOpen, faPlus, faDownload, faPen, faRotateRight, faTrash } from '@fortawesome/free-solid-svg-icons';
-import { restorePrograms, savePrograms } from '../../../utils/programmingStorage';
-import { agendaDays, canCreateProgramming, nextDate, otherProgrammingForDraw, removeProgramming, selectedTurns } from '../../../utils/mastersSchedule';
-import { matchesForProgramming, newProgramming, programmingLabel, proposeSchedule, scheduleIssue, selectProgrammingDraws, storeProgramming, unassignMatch } from '../../../utils/mastersSchedule';
-import type { OccupiedTurn, Programming, ScheduleDraw, ScheduleMatch, Turn } from '../../../utils/mastersSchedule';
+import { restorePrograms, savePrograms } from '../services/programmingStorage';
+import { agendaDays, canCreateProgramming, nextDate, otherProgrammingForDraw, removeProgramming, selectedTurns } from '../domain/mastersSchedule';
+import { matchesForProgramming, newProgramming, programmingLabel, proposeSchedule, scheduleIssue, selectProgrammingDraws, storeProgramming, unassignMatch } from '../domain/mastersSchedule';
+import type { OccupiedTurn, Programming, ScheduleDraw, ScheduleMatch, Turn } from '../domain/mastersSchedule';
 
 type Availability = { time: string; slots: { court: string; available: boolean }[] }[];
 type Reservation = { dateToPlay: string; court: string; turn: string; isBlockedByAdmin?: boolean; player1?: string; player2?: string; player3?: string; player4?: string };
