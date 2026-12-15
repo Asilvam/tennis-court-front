@@ -1,3 +1,4 @@
+import { participantLabel } from './domain/participantLabel';
 import { protectedParticipants, validateResultTarget } from './domain/championshipAdministration';
 import { drawChampionship, hasFreePasses, validateDrawRequest } from './domain/championshipDraw';
 import { tournamentStatus } from './domain/tournamentStatus';
@@ -54,18 +55,7 @@ export default function AdminTournaments() {
       void Swal.fire({ icon: 'error', title: 'Campeonatos', text: cause instanceof Error ? cause.message : 'No se pudo guardar el borrador.', confirmButtonText: 'Aceptar' });
     }
   };
-  const slotName = (index: number) => {
-    if (!draft) return '';
-    if (draft.doubles && !draft.drawn) {
-      const names = draft.slots[index].roster?.map(player => player.name.trim()).filter(Boolean);
-      if (names?.length) return names.join(' / ');
-    }
-    if (draft.slots[index].name.trim()) return draft.slots[index].name;
-    if (draft.drawn) return 'Pase libre';
-    if (draft.format === 'elimination') return `Cupo ${index + 1}`;
-    const perGroup = draft.slots.length / draft.groups;
-    return `Grupo ${Math.floor(index / perGroup) + 1} · Cupo ${index % perGroup + 1}`;
-  };
+  const slotName = (index: number) => participantLabel(draft, index);
   const matches = draft ? championshipMatches(draft) : [];
   const results = draft?.results ?? {};
   const resolved = draft ? resolveMatches(matches, draft.slots, results) : [];

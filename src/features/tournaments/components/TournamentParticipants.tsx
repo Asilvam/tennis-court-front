@@ -1,3 +1,4 @@
+import { participantLabel } from '../domain/participantLabel';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPen, faUserPen, faXmark } from '@fortawesome/free-solid-svg-icons';
 import PickerField from './PickerField';
@@ -8,18 +9,7 @@ const categories = tournamentCategories.map(value => ({ value, label: value }));
 
 export default function TournamentParticipants({ draft, save, action, played, replacing, onRename, onReplace }: { draft: Draft; save: (next: Draft) => void; action: (run: () => void) => void; played: Set<number | null | undefined>; replacing: boolean; onRename: (index: number, player: Player) => void; onReplace: (index: number) => void }) {
   const entries = entriesInRegistrationOrder(draft.slots);
-  const slotName = (index: number) => {
-    if (!draft) return '';
-    if (draft.doubles && !draft.drawn) {
-      const names = draft.slots[index].roster?.map(player => player.name.trim()).filter(Boolean);
-      if (names?.length) return names.join(' / ');
-    }
-    if (draft.slots[index].name.trim()) return draft.slots[index].name;
-    if (draft.drawn) return 'Pase libre';
-    if (draft.format === 'elimination') return `Cupo ${index + 1}`;
-    const perGroup = draft.slots.length / draft.groups;
-    return `Grupo ${Math.floor(index / perGroup) + 1} · Cupo ${index % perGroup + 1}`;
-  };
+  const slotName = (index: number) => participantLabel(draft, index);
   const update = (index: number, patch: Partial<Player>) => {
     if (draft) action(() => {
       const slots = patch.name !== undefined && !patch.name.trim() ? assignSeed(draft.slots, index) : draft.slots;
@@ -50,7 +40,7 @@ export default function TournamentParticipants({ draft, save, action, played, re
               {seedPicker(index)}
             </div>}
             {team.roster?.map((member, memberIndex) => <div className="ctq-tournaments-fields ctq-tournaments-team-settings" key={memberIndex}>
-              <label>Jugador {memberIndex + 1}<input readOnly={draft.drawn} value={member.name} onBlur={event => update(index, {
+              <label>Jugador {memberIndex + 1}<input readOnly={draft.drawn} value={member.name} onBlur={event => !draft.drawn && update(index, {
                 roster: team.roster!.map((person, i) => i === memberIndex ? { ...person, name: formatDisplayName(event.target.value) } : person),
               })} onChange={event => update(index, {
                 roster: team.roster!.map((person, i) => i === memberIndex ? { ...person, name: event.target.value } : person),
