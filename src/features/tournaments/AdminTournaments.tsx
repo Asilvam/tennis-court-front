@@ -1,3 +1,4 @@
+import { drawChampionship, hasFreePasses, validateDrawRequest } from './domain/championshipDraw';
 import { tournamentStatus } from './domain/tournamentStatus';
 import TournamentDetailHeader from './components/TournamentDetailHeader';
 import TournamentReplacementDialog, { type Replacement } from './components/TournamentReplacementDialog';
@@ -8,7 +9,7 @@ import PickerField from './components/PickerField';
 import ResultDialog from './components/ResultDialog';
 import { useState } from 'react';
 import Swal from 'sweetalert2';
-import { championshipList, draw, drawDoubles, drawSingles, matchRoundLabel, resolveMatches, tournamentCategories, validateTeams } from './domain/tournamentDraw';
+import { championshipList, matchRoundLabel, resolveMatches, tournamentCategories } from './domain/tournamentDraw';
 import type { Player } from './domain/tournamentDraw';
 import { scheduleMatches } from './domain/tournamentSchedule';
 import MastersSchedule from './components/MastersSchedule';
@@ -127,18 +128,12 @@ export default function AdminTournaments() {
             save(null); resetForm(!next.length);
           });
         }} onDraw={async () => {
-          if (draft.format === 'elimination' && draft.slots.some(p => !p.name.trim())) {
+          try { validateDrawRequest(draft); } catch (error) { action(() => { throw error; }); return; }
+          if (hasFreePasses(draft)) {
             const { isConfirmed } = await Swal.fire({ icon: 'question', title: '¿Sortear con pases libres?', text: 'Los cupos vacíos se convertirán en pases libres.', showCancelButton: true, confirmButtonText: 'Sortear cuadro', cancelButtonText: 'Cancelar' });
             if (!isConfirmed) return;
           }
-          action(() => {
-            if (draft.teamFormat) validateTeams(draft.slots, draft.teamFormat);
-            const registered = draft.slots.map((player, registrationOrder) => ({ ...player, registrationOrder }));
-            const slots = draft.teamFormat ? draw(draft.format, registered, draft.groups)
-              : draft.doubles ? drawDoubles(draft.format, registered, draft.groups, draft.category ?? '')
-                : drawSingles(draft.format, registered, draft.groups, draft.category ?? '');
-            save({ ...draft, slots, drawn: true }); setView('matches');
-          });
+          action(() => { save(drawChampionship(draft)); setView('matches'); });
         }} />
       {!draft.teamFormat && !draft.drawn && <div className="ctq-tournaments-singles-category">
         <PickerField label="Categoría del cuadro" options={categories} value={draft.category ?? ''}
