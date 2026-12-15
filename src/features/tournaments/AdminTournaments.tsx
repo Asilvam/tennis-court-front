@@ -1,3 +1,4 @@
+import TournamentList from './components/TournamentList';
 import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import PickerField from './components/PickerField';
@@ -5,7 +6,7 @@ import ResultDialog from './components/ResultDialog';
 import { formatDisplayName } from './domain/tournamentDraw';
 import { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faCheck, faFolderOpen, faPen, faPlus, faShuffle, faTrash, faUserPen, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faCheck, faPen, faShuffle, faTrash, faUserPen, faXmark } from '@fortawesome/free-solid-svg-icons';
 import Swal from 'sweetalert2';
 import { customStyles } from '../../utils/customStyles';
 import { championshipList, draw, drawDoubles, drawSingles, matchRoundLabel, renamePlayer, replacePlayer, resolveMatches, tournamentCategories, validateTeams } from './domain/tournamentDraw';
@@ -84,8 +85,6 @@ export default function AdminTournaments() {
   const championships = championshipList(draws, draft);
   const [finishedTab, setFinishedTab] = useState(false);
   const catalog = championships.map(item => ({ item, finish: championshipFinish(item) }));
-  const finishedCount = catalog.filter(row => row.finish).length;
-  const visible = catalog.filter(row => Boolean(row.finish) === finishedTab);
   const finished = draft && championshipFinish(draft);
   const scheduleDraws = catalog.filter(({item}) => item.drawn).map(({item,finish}) => ({
     id: item.id ?? 'local', label: item.title, matches: scheduleMatches(item), finished: !!finish,
@@ -126,29 +125,10 @@ export default function AdminTournaments() {
       const item = championships.find(draw => draw.drawn && (draw.id ?? 'local') === id);
       return item && <TournamentFixture key={id} onDecision={decision => recordDecision(item,decision)} onResult={(id, game) => void openResult(item, id, game)} {...item} drawId={id} assignments={plan.assignments} />;
     }} draws={scheduleDraws} /> : <>
-    {screen === 'list' ? <section aria-label="Listado de campeonatos">
-      <div className="ctq-tournaments-bar">
-        <div className="ap-tabs" role="group" aria-label="Estado de campeonatos">
-          <button type="button" aria-pressed={!finishedTab} onClick={() => setFinishedTab(false)}>Vigentes ({catalog.length - finishedCount})</button>
-          <button type="button" aria-pressed={finishedTab} onClick={() => setFinishedTab(true)}>Finalizados ({finishedCount})</button>
-        </div>
-        <button type="button" className="ap-primary" onClick={() => resetForm(true)}><FontAwesomeIcon icon={faPlus} /> Nuevo campeonato</button>
-      </div>
-      {!visible.length && <p>No hay campeonatos {finishedTab ? 'finalizados' : 'vigentes'}.</p>}
-      <ol className="ctq-tournaments-matches">{visible.map(({item, finish}) => <li key={item.id ?? 'local'}>
-        <div className="ctq-tournaments-bar">
-          <div className="ctq-tournaments-summary"><strong>{item.title}</strong>
-            <p>{item.teamFormat ? 'Por equipos' : item.doubles ? 'Dobles' : 'Singles'}{item.category ? ` · Categoría ${item.category}` : ''} · {item.format === 'rr' ? 'RR' : 'Eliminación simple'}
-              <span className="ctq-tournaments-status">{finish ? 'Finalizado' : item.drawn ? 'Sorteado' : 'Borrador'}</span></p>
-            {finish?.map(row => <p key={row.group}>{finish.length > 1 && 'Grupo ' + row.group + ' · '}Campeón: {row.champion} · Subcampeón: {row.runnerUp}{row.score && ' · Final: ' + row.score}</p>)}
-          </div>
-          <button type="button" className="ap-icon" title="Abrir campeonato" aria-label={`Abrir ${item.title}`} onClick={() => action(() => {
-            if (draft && (draft.id ?? 'local') !== (item.id ?? 'local')) keep(draft);
-            save(item); setReplacement(null); setView(item.drawn ? 'matches' : 'players'); setScreen('detail');
-          })}><FontAwesomeIcon icon={faFolderOpen} /></button>
-        </div>
-      </li>)}</ol>
-    </section> : screen === 'new' ? <TournamentCreateForm onCreate={next => { if (draft) keep(draft); save(next); setScreen('detail'); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
+    {screen === 'list' ? <TournamentList catalog={catalog} finishedTab={finishedTab} setFinishedTab={setFinishedTab} onNew={() => resetForm(true)} onOpen={item => action(() => {
+      if (draft && (draft.id ?? 'local') !== (item.id ?? 'local')) keep(draft);
+      save(item); setReplacement(null); setView(item.drawn ? 'matches' : 'players'); setScreen('detail');
+    })} /> : screen === 'new' ? <TournamentCreateForm onCreate={next => { if (draft) keep(draft); save(next); setScreen('detail'); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
       <div className="ctq-tournaments-bar ctq-detail-bar">
         <button type="button" className="ap-icon" title="Volver al listado" aria-label="Volver al listado" onClick={() => { setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }}>
           <FontAwesomeIcon icon={faArrowLeft} />
