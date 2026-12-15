@@ -29,3 +29,12 @@ export function restorePrograms(draws: ScheduleDraw[], strict = false): { plans:
   }
   return { plans: [], selected: '' };
 }
+
+
+export function savedTurns(id: string) {
+  try {
+    const { plans } = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
+    return plans?.find((plan: { drawIds: string[] }) => plan.drawIds.includes(id))?.assignments ?? {};
+  } catch { return {}; }
+}
+

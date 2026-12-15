@@ -6,12 +6,13 @@ import { faArrowLeft, faCheck, faFolderOpen, faListOl, faPen, faPlus, faShuffle,
 import Swal from 'sweetalert2';
 import type { SelectOption } from './AdaptiveSelect';
 import { customStyles } from '../utils/customStyles';
-import { assignSeed, availableSeeds, championshipList, draw, drawDoubles, drawSingles, entriesInRegistrationOrder, fixture, initialPairs, initialPlayers, initialTeams, matchRoundLabel, renamePlayer, replacePlayer, resolveMatches, saveMatchResult, seedLegacyTeams, seriesGames, seriesResult, tournamentCategories, tournamentDefaults, validateTeams } from '../utils/tournamentDraw';
-import type { Format, Player, Replacement, Results, TeamFormat, TeamGame } from '../utils/tournamentDraw';
+import { assignSeed, availableSeeds, championshipList, draw, drawDoubles, drawSingles, entriesInRegistrationOrder, fixture, initialPairs, initialPlayers, initialTeams, matchRoundLabel, renamePlayer, replacePlayer, resolveMatches, saveMatchResult, seriesGames, seriesResult, tournamentCategories, tournamentDefaults, validateTeams } from '../utils/tournamentDraw';
+import type { Format, Player, TeamFormat } from '../utils/tournamentDraw';
 import { scheduleMatches } from '../utils/tournamentSchedule';
 import MastersSchedule from './MastersSchedule';
-import { restoreDoublesNames } from '../utils/tournamentDraw';
-import { deleteDrawSchedule } from '../utils/programmingStorage';
+import type { Draft } from '../features/tournaments/types';
+import { restore, storedDraws, saveDraft, saveDraws } from '../features/tournaments/services/storage';
+import { deleteDrawSchedule, savedTurns } from '../utils/programmingStorage';
 import TournamentNameDialog from './TournamentNameDialog';
 import { invalidateTies, type TieDecision, championshipFinish, championshipMatches, finalPreview, finalsStarted, maxDirect, validateQualifiers } from '../utils/roundRobin';
 import { blankScore, evaluateScore, needsTie, partialScore } from '../utils/tennisScore';
@@ -21,26 +22,6 @@ import '../styles/AdminMembershipPayments.css';
 import '../styles/Modal.css';
 import '../styles/AdminTournaments.css';
 
-type Change = { slot: number; outgoing: string; incoming: string; kind: Replacement; reason: string };
-type Draft = {
-  id?: string;
-  title: string; format: Format; groups: number;
-  qualifiers?: number;
-  bestNext?: boolean;
-  tieOrder?: number[];
-  decisions?: TieDecision[];
-  slots: Player[]; drawn: boolean; changes: Change[];
-  results?: Results;
-  teamFormat?: TeamFormat;
-  doubles?: boolean;
-  pairNamesInitialized?: boolean;
-  teamSeedsInitialized?: boolean;
-  category?: string;
-  series?: Record<number, TeamGame[]>;
-  suspended?: Record<string, ScoreSheet>;
-};
-const storageKey = 'ctq-championship-draft-v1';
-const archiveKey = 'ctq-championship-list-v1';
 const blank = (): Player => ({ name: '', category: '' });
 const categories = tournamentCategories.map(value => ({ value, label: value }));
 
@@ -61,23 +42,6 @@ function PickerField({ label, options, value, defaultValue = '', onChange, name,
     {name && <input type="hidden" name={name} value={selected} />}
   </div>;
 }
-
-function restore(): Draft | null {
-  try {
-    const value = localStorage.getItem(storageKey);
-    const draft: Draft | null = value ? JSON.parse(value) : null;
-    if (draft?.teamFormat && !draft.drawn && !draft.teamSeedsInitialized) {
-      return { ...draft, slots: seedLegacyTeams(draft.slots), teamSeedsInitialized: true };
-    }
-    return draft && restoreDoublesNames(draft);
-  } catch { return null; }
-}
-
-function storedDraws(): Draft[] {
-  try { return (JSON.parse(localStorage.getItem(archiveKey) ?? '[]') as Draft[]).map(restoreDoublesNames); }
-  catch { return []; }
-}
-
 
 export default function AdminTournaments() {
   const [draft, setDraft] = useState(restore);
@@ -116,13 +80,12 @@ export default function AdminTournaments() {
     setReplacement(null); setView('players'); setScreen(open ? 'new' : 'list');
   };
   const save = (next: Draft | null) => {
-    if (next) localStorage.setItem(storageKey, JSON.stringify(next));
-    else localStorage.removeItem(storageKey);
+    saveDraft(next);
     setDraft(next);
   };
   const keep = (current: Draft) => {
     const next = [...draws.filter(item => (item.id ?? 'local') !== (current.id ?? 'local')), current];
-    localStorage.setItem(archiveKey, JSON.stringify(next));
+    saveDraws(next);
     setDraws(next);
   };
   const action = (run: () => void) => {
@@ -302,7 +265,7 @@ export default function AdminTournaments() {
           if (isConfirmed) action(() => {
             const next = draws.filter(item => (item.id ?? 'local') !== (draft.id ?? 'local'));
             deleteDrawSchedule(scheduleDraws, draft.id ?? 'local');
-            localStorage.setItem(archiveKey, JSON.stringify(next)); setDraws(next);
+            saveDraws(next); setDraws(next);
             save(null); resetForm(!next.length);
           });
         }}><FontAwesomeIcon icon={faTrash} /> Eliminar</button>
@@ -450,13 +413,6 @@ export default function AdminTournaments() {
     </>}
     </>}
   </main>;
-}
-
-function savedTurns(id: string) {
-  try {
-    const { plans } = JSON.parse(localStorage.getItem('ctq-programming-v1') ?? '{}');
-    return plans?.find((plan: { drawIds: string[] }) => plan.drawIds.includes(id))?.assignments ?? {};
-  } catch { return {}; }
 }
 
 function ResultDialog({ item: draft, id, game: gameIndex, close, commit }: {
