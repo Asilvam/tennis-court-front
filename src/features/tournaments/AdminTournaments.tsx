@@ -1,3 +1,4 @@
+import TournamentDetailHeader from './components/TournamentDetailHeader';
 import TournamentReplacementDialog, { type Replacement } from './components/TournamentReplacementDialog';
 import TournamentList from './components/TournamentList';
 import TournamentParticipants from './components/TournamentParticipants';
@@ -5,8 +6,6 @@ import TournamentCreateForm from './components/TournamentCreateForm';
 import PickerField from './components/PickerField';
 import ResultDialog from './components/ResultDialog';
 import { useState } from 'react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faPen, faShuffle, faTrash } from '@fortawesome/free-solid-svg-icons';
 import Swal from 'sweetalert2';
 import { championshipList, draw, drawDoubles, drawSingles, matchRoundLabel, resolveMatches, tournamentCategories, validateTeams } from './domain/tournamentDraw';
 import type { Player } from './domain/tournamentDraw';
@@ -116,12 +115,7 @@ export default function AdminTournaments() {
       if (draft && (draft.id ?? 'local') !== (item.id ?? 'local')) keep(draft);
       save(item); setReplacement(null); setView(item.drawn ? 'matches' : 'players'); setScreen('detail');
     })} /> : screen === 'new' ? <TournamentCreateForm onCreate={next => { if (draft) keep(draft); save(next); setScreen('detail'); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
-      <div className="ctq-tournaments-bar ctq-detail-bar">
-        <button type="button" className="ap-icon" title="Volver al listado" aria-label="Volver al listado" onClick={() => { setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }}>
-          <FontAwesomeIcon icon={faArrowLeft} />
-        </button>
-        <div className="ctq-tournaments-summary"><div className="ctq-detail-title"><h2>{draft.title}</h2><button type="button" aria-label="Editar nombre del campeonato" title="Editar nombre" onClick={() => setRenameTitle(true)}><FontAwesomeIcon icon={faPen} /></button></div><p>{draft.format === 'rr' ? 'Todos contra todos' : 'Eliminación simple'} · {matches.length} {draft.teamFormat ? 'series' : 'partidos'}{draft.category ? ` · Categoría ${draft.category}` : ''} <span className="ctq-tournaments-status">{finished ? 'Finalizado' : draft.drawn ? 'Sorteado' : 'Borrador'}</span></p></div>
-        <button type="button" onClick={async () => {
+      <TournamentDetailHeader draft={draft} matchCount={matches.length} finished={!!finished} replacing={!!replacement} onBack={() => { setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => setRenameTitle(true)} onSchedule={() => { setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
           const { isConfirmed } = await Swal.fire({ icon: 'warning', title: `¿Eliminar ${draft.title}?`, text: 'Se eliminarán sus inscritos, cuadro, resultados y programación. Si comparte programación, se conservarán los partidos y turnos de los demás campeonatos.', showCancelButton: true, confirmButtonText: 'Eliminar campeonato', cancelButtonText: 'Cancelar', focusCancel: true });
           if (isConfirmed) action(() => {
             const next = draws.filter(item => (item.id ?? 'local') !== (draft.id ?? 'local'));
@@ -129,11 +123,7 @@ export default function AdminTournaments() {
             saveDraws(next); setDraws(next);
             save(null); resetForm(!next.length);
           });
-        }}><FontAwesomeIcon icon={faTrash} /> Eliminar</button>
-        {draft.drawn && !finished && <button type="button" className="ap-primary" onClick={() => {
-          setOrigin(draft.id ?? 'local'); setShowSchedule(true);
-        }}>Programar campeonato</button>}
-        {!draft.drawn && <button className="ap-primary" disabled={!!replacement} type="button" onClick={async () => {
+        }} onDraw={async () => {
           if (draft.format === 'elimination' && draft.slots.some(p => !p.name.trim())) {
             const { isConfirmed } = await Swal.fire({ icon: 'question', title: '¿Sortear con pases libres?', text: 'Los cupos vacíos se convertirán en pases libres.', showCancelButton: true, confirmButtonText: 'Sortear cuadro', cancelButtonText: 'Cancelar' });
             if (!isConfirmed) return;
@@ -146,8 +136,7 @@ export default function AdminTournaments() {
                 : drawSingles(draft.format, registered, draft.groups, draft.category ?? '');
             save({ ...draft, slots, drawn: true }); setView('matches');
           });
-        }}><FontAwesomeIcon icon={faShuffle} /> Sortear cuadro</button>}
-      </div>
+        }} />
       {!draft.teamFormat && !draft.drawn && <div className="ctq-tournaments-singles-category">
         <PickerField label="Categoría del cuadro" options={categories} value={draft.category ?? ''}
           onChange={category => action(() => save({ ...draft, category }))} />

@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import ScheduleDate from './ScheduleDate';
+import MoveDialog from './MoveDialog';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { startProgramming, scheduleCapacity, regenerateSchedule } from '../domain/mastersSchedule';
-import { canConfirmSchedule, moveDay, reviseFilters, savedPlans, roundDateIssue } from '../domain/mastersSchedule';
+import { canConfirmSchedule, reviseFilters, savedPlans, roundDateIssue } from '../domain/mastersSchedule';
 import axios from 'axios';
-import DatePicker from 'react-datepicker';
-import { es } from 'date-fns/locale/es';
-import { shift } from '@floating-ui/react';
-import { faCalendarAlt } from '@fortawesome/free-solid-svg-icons';
 import 'react-datepicker/dist/react-datepicker.css';
 import '../../../styles/MultipleBookingForm.css';
 import { DateTime } from 'luxon';
@@ -25,28 +23,9 @@ const reservationTurns = (rows: Reservation[] | null): OccupiedTurn[] => (rows ?
   players: r.isBlockedByAdmin ? [] : [r.player1, r.player2, r.player3, r.player4].filter((p): p is string => !!p),
 }));
 const zone = 'America/Santiago';
-function ScheduleDate({ label, value, min, max, disabled, onSelect }: {
-  label: string; value: string; min: string; max?: string; disabled: boolean; onSelect: (iso: string) => void;
-}) {
-  const id = useId();
-  return <div className="ctq-schedule-date">
-    <label htmlFor={id}>{label}</label>
-    <DatePicker id={id} locale={es} dateFormat="dd-MM-yyyy" disabled={disabled}
-      selected={value ? DateTime.fromISO(value).toJSDate() : null}
-      minDate={DateTime.fromISO(min).toJSDate()} maxDate={max ? DateTime.fromISO(max).toJSDate() : undefined}
-      onChange={date => { if (date) onSelect(DateTime.fromJSDate(date).toISODate()!); }}
-      calendarClassName="mbf-calendar" popperClassName="mbf-calendar-popper" wrapperClassName="mbf-datepicker-wrapper"
-      popperPlacement="bottom-start" popperModifiers={[shift({ padding: 8, crossAxis: true })]}
-      previousMonthAriaLabel="Mes anterior" nextMonthAriaLabel="Mes siguiente"
-      previousMonthButtonLabel="Mes anterior" nextMonthButtonLabel="Mes siguiente"
-      chooseDayAriaLabelPrefix="Elegir" disabledDayAriaLabelPrefix="No disponible"
-      showIcon icon={<FontAwesomeIcon icon={faCalendarAlt} />} toggleCalendarOnIconClick />
-  </div>;
-}
 const api = `${import.meta.env.VITE_API_URL}/court-reserve`;
 const notify = (text: string) => void Swal.fire({ icon: 'warning', title: 'Programación de campeonatos', text, confirmButtonText: 'Aceptar' });
 const dateLabel = (date: string) => DateTime.fromISO(date, { zone }).toFormat('dd-MM-yyyy');
-const turnLabel = (turn: Turn) => `${DateTime.fromISO(turn.date).setLocale('es-CL').toFormat('d MMM')} · ${turn.time.split('-')[0]} · ${turn.court}`;
 
 
 
@@ -406,49 +385,3 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
   </section>;
 }
 
-function MoveDialog({ day, plan, matches, available, occupied, calendarStatus, close, apply }: {
-  day: string; plan: Programming; matches: ScheduleMatch[]; available: Turn[] | null;
-  occupied: OccupiedTurn[]; calendarStatus: string; close: () => void; apply: (next: Programming) => void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { dialog.current?.showModal(); }, []);
-  const min = [nextDate(day), DateTime.now().setZone(zone).toISODate()!].sort()[1];
-  const [target, setTarget] = useState(min);
-  const [reason, setReason] = useState('Lluvia');
-  const [detail, setDetail] = useState('');
-  const [cascade, setCascade] = useState(false);
-  const [proposal, setProposal] = useState<Programming>();
-  const [error, setError] = useState('');
-  const move = proposal?.moves?.at(-1);
-  return <dialog ref={dialog} onCancel={close} className="ctq-name-dialog ctq-result" aria-label="Reprogramar jornada">
-    <header><h3>Reprogramar · {dateLabel(day)}</h3></header>
-    <form onSubmit={e => {
-      e.preventDefault();
-      if (proposal) { apply(proposal); return; }
-      if (!available) return;
-      try {
-        setProposal(moveDay(plan, matches, available, occupied, day, target, reason === 'Otro' ? detail : reason, cascade));
-        setError('');
-      } catch (err) { setError((err as Error).message); }
-    }}>
-      {move ? <>
-        <strong>{move.reason} · Cambios en el borrador</strong>
-        {Object.entries(move.after).map(([id, turn]) => <p key={id}>
-          {matches.find(m => m.id === id)?.label} {plan.fixedMatchIds?.includes(id) && ' · Aceptado'}
-          <br/>{turnLabel(move.before[id])} → {turnLabel(turn)}
-        </p>)}
-      </> : min > plan.to ? <p>Amplía la fecha Hasta para elegir una nueva jornada.</p> : <>
-        <div className="score-options">{['Lluvia','Mantenimiento','Otro'].map(value =>
-          <button key={value} type="button" aria-pressed={reason === value} onClick={() => setReason(value)}>{value}</button>)}</div>
-        {reason === 'Otro' && <label>Motivo<input required value={detail} onChange={e => setDetail(e.target.value)} /></label>}
-        <ScheduleDate label="Nueva fecha" min={min} max={plan.to} value={target} onSelect={setTarget} disabled={false}/>
-        <fieldset className="ctq-masters-courts"><label><input type="checkbox" checked={cascade} onChange={e => setCascade(e.target.checked)}/>Desplazar también las rondas posteriores</label></fieldset>
-        {cascade && <p>Se moverán las siguientes rondas de los cuadros afectados y, si corresponde, la jornada común de finales.</p>}
-        <p>Se conservan los partidos terminados. No se modifican reservas reales.</p>
-        <p role="status">{calendarStatus || error}</p>
-      </>}
-      <footer><button type="button" onClick={() => proposal ? setProposal(undefined) : close()}>{proposal ? 'Volver' : 'Cancelar'}</button>
-        <button className="ap-primary" disabled={!available || min > plan.to || (reason === 'Otro' && !detail.trim())}>{proposal ? 'Confirmar cambios' : 'Revisar cambios'}</button></footer>
-    </form>
-  </dialog>;
-}
