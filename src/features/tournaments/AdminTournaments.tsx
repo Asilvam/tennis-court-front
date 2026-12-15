@@ -1,3 +1,4 @@
+import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import PickerField from './components/PickerField';
 import ResultDialog from './components/ResultDialog';
@@ -7,7 +8,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faCheck, faFolderOpen, faPen, faPlus, faShuffle, faTrash, faUserPen, faXmark } from '@fortawesome/free-solid-svg-icons';
 import Swal from 'sweetalert2';
 import { customStyles } from '../../utils/customStyles';
-import { assignSeed, availableSeeds, championshipList, draw, drawDoubles, drawSingles, entriesInRegistrationOrder, matchRoundLabel, renamePlayer, replacePlayer, resolveMatches, tournamentCategories, validateTeams } from './domain/tournamentDraw';
+import { championshipList, draw, drawDoubles, drawSingles, matchRoundLabel, renamePlayer, replacePlayer, resolveMatches, tournamentCategories, validateTeams } from './domain/tournamentDraw';
 import type { Player } from './domain/tournamentDraw';
 import { scheduleMatches } from './domain/tournamentSchedule';
 import MastersSchedule from './components/MastersSchedule';
@@ -75,31 +76,9 @@ export default function AdminTournaments() {
     const perGroup = draft.slots.length / draft.groups;
     return `Grupo ${Math.floor(index / perGroup) + 1} · Cupo ${index % perGroup + 1}`;
   };
-  const update = (index: number, patch: Partial<Player>) => {
-    if (draft) action(() => {
-      const slots = patch.name !== undefined && !patch.name.trim() ? assignSeed(draft.slots, index) : draft.slots;
-      save({ ...draft, slots: slots.map((p, i) => i === index ? { ...p, ...patch } : p) });
-    });
-  };
-  const seedPicker = (index: number, hideLabel = false) => {
-    if (!draft) return null;
-    const player = draft.slots[index];
-    const updateSeed = (seed?: number) => action(() => save({ ...draft, slots: assignSeed(draft.slots, index, seed) }));
-    return <div className="ctq-tournaments-seed">
-      <PickerField label={hideLabel ? `Cabeza de serie, cupo ${index + 1}` : 'Cabeza de serie'}
-        hideLabel={hideLabel} value={String(player.seed ?? 'none')}
-        options={[{ value: 'none', label: '—' }, ...availableSeeds(draft.slots, index).map(seed => ({ value: String(seed), label: String(seed) }))]}
-        onChange={value => updateSeed(value === 'none' ? undefined : Number(value))} />
-      {player.seed !== undefined && <button type="button" className="ctq-tournaments-seed-clear"
-        title="Quitar cabeza de serie" aria-label={`Quitar cabeza de serie del cupo ${index + 1}`} onClick={() => updateSeed()}>
-        <FontAwesomeIcon icon={faXmark} />
-      </button>}
-    </div>;
-  };
   const matches = draft ? championshipMatches(draft) : [];
   const results = draft?.results ?? {};
   const resolved = draft ? resolveMatches(matches, draft.slots, results) : [];
-  const entries = draft ? entriesInRegistrationOrder(draft.slots) : [];
   const played = new Set(resolved.filter(match => results[match.id] || Object.keys(draft?.suspended ?? {}).some(k => k.startsWith(match.id + ':'))).flatMap(match => match.participants));
   const [editor, edit] = useState<{ item: Draft; id: number; game: number } | null>(null);
   const championships = championshipList(draws, draft);
@@ -210,70 +189,7 @@ export default function AdminTournaments() {
         <button type="button" aria-pressed={view === 'players'} onClick={() => setView('players')}>{draft.teamFormat ? 'Equipos' : draft.doubles ? 'Parejas' : 'Jugadores'}</button>
         <button type="button" aria-pressed={view === 'matches'} onClick={() => setView('matches')}>{draft.drawn ? 'Cuadro' : draft.teamFormat ? 'Series' : 'Partidos'}</button>
       </div>
-        {view === 'players' && draft.teamFormat && <section aria-label="Equipos">
-          {entries.map(({ player: team, index }) => <details className="ctq-tournaments-team" key={index}>
-            <summary>{slotName(index)} <small>{team.roster?.filter(member => member.name.trim() && member.category.trim()).length ?? 0}/{draft.teamFormat!.rosterSize}{team.seed ? ` · Cabeza de serie ${team.seed}` : ''}</small></summary>
-            {!draft.drawn && <div className="ctq-tournaments-fields ctq-tournaments-team-settings">
-              <label>Equipo<input value={team.name} onBlur={event => update(index, { name: formatDisplayName(event.target.value) })} onChange={event => update(index, { name: event.target.value })} /></label>
-              {seedPicker(index)}
-            </div>}
-            {team.roster?.map((member, memberIndex) => <div className="ctq-tournaments-fields ctq-tournaments-team-settings" key={memberIndex}>
-              <label>Jugador {memberIndex + 1}<input readOnly={draft.drawn} value={member.name} onBlur={event => update(index, {
-                roster: team.roster!.map((person, i) => i === memberIndex ? { ...person, name: formatDisplayName(event.target.value) } : person),
-              })} onChange={event => update(index, {
-                roster: team.roster!.map((person, i) => i === memberIndex ? { ...person, name: event.target.value } : person),
-              })} /></label>
-              {draft.drawn ? <label>Categoría<input readOnly value={member.category} /></label>
-                : <PickerField label="Categoría" options={categories} value={member.category} onChange={category => update(index, {
-                  roster: team.roster!.map((person, i) => i === memberIndex ? { ...person, category } : person),
-                })} />}
-            </div>)}
-          </details>)}
-        </section>}
-        {view === 'players' && draft.doubles && <section aria-label="Parejas">
-          <div className="ctq-tournaments-player ctq-tournaments-columns ctq-pair-row" aria-hidden="true">
-            <span>N.º</span><div className="ctq-pair-names"><span>Jugador 1</span><span>Jugador 2</span></div><span>Cabeza de serie</span>
-          </div>
-          {entries.map(({ player: pair, index }, row) => <div className="ctq-tournaments-player ctq-pair-row" key={index}>
-            <span>{row + 1}</span>
-            <div className="ctq-pair-names">
-              {pair.roster?.map((player, i) => {
-                const setName = (name: string) => update(index, {
-                  roster: pair.roster!.map((member, j) => i === j ? { ...member, name } : member),
-                });
-                return draft.drawn ? <strong key={i}>{player.name}</strong> :
-                  <input key={i} aria-label={`Jugador ${i + 1}, pareja ${row + 1}`}
-                    placeholder="Nombre" value={player.name}
-                    onFocus={event => event.currentTarget.select()}
-                    onBlur={event => setName(formatDisplayName(event.target.value))}
-                    onChange={event => setName(event.target.value)} />;
-              })}
-            </div>
-            {draft.drawn ? <span>{pair.seed ?? '—'}</span> : seedPicker(index, true)}
-          </div>)}
-        </section>}
-        {view === 'players' && !draft.teamFormat && !draft.doubles && <section aria-label="Jugadores">
-          <div className={`ctq-tournaments-player ctq-tournaments-columns ${draft.drawn ? 'is-drawn' : ''}`} aria-hidden="true">
-            <span>N.º</span><span>Jugador</span>{!draft.drawn && <span>Cabeza de serie</span>}
-          </div>
-          {entries.map(({ player, index }, row) => <div key={index} className={`ctq-tournaments-player ${draft.drawn ? 'is-drawn' : ''}`}>
-            <span>{row + 1}</span>
-            {draft.drawn ? <div><strong>{slotName(index)}</strong>{player.seed && <><br /><small>Cabeza de serie {player.seed}</small></>}</div> : <>
-              <input aria-label={`Nombre, cupo ${index + 1}`} placeholder="Nombre" value={player.name} onBlur={event => update(index, { name: formatDisplayName(event.target.value) })} onChange={event => update(index, { name: event.target.value })} />
-              {seedPicker(index, true)}
-            </>}
-            {draft.drawn && player.name && <div className="ctq-tournaments-player-actions">
-              <button type="button" className="ap-icon" title="Editar nombre" aria-label={`Editar nombre de ${player.name}`} disabled={!!replacement}
-                onClick={() => { setReplacementError(''); setReplacement({ mode: 'rename', index, player, reason: '' }); }}>
-                <FontAwesomeIcon icon={faPen} />
-              </button>
-              <button type="button" className="ap-icon" title={played.has(index) ? 'El jugador ya disputó un partido' : 'Reemplazar jugador'} aria-label={`Reemplazar a ${player.name}`} disabled={!!replacement || played.has(index)}
-                onClick={() => { setReplacementError(''); setReplacement({ mode: 'alternate', index, player: blank(), reason: '' }); }}>
-                <FontAwesomeIcon icon={faUserPen} />
-              </button>
-            </div>}
-          </div>)}
-        </section>}
+        {view === 'players' && <TournamentParticipants draft={draft} save={save} action={action} played={played} replacing={!!replacement} onRename={(index, player) => { setReplacementError(''); setReplacement({ mode: 'rename', index, player, reason: '' }); }} onReplace={index => { setReplacementError(''); setReplacement({ mode: 'alternate', index, player: blank(), reason: '' }); }} />}
         {view === 'matches' && draft.drawn && <TournamentFixture {...draft} drawId={draft.id ?? 'local'} assignments={savedTurns(draft.id ?? 'local')}
           onDecision={decision => recordDecision(draft,decision)}
           onResult={(id, game) => void openResult(draft, id, game)} />}
