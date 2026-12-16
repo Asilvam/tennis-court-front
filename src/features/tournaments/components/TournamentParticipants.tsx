@@ -9,6 +9,14 @@ const categories = tournamentCategories.map(value => ({ value, label: value }));
 
 export default function TournamentParticipants({ draft, save, action, played, replacing, onRename, onReplace }: { draft: Draft; save: (next: Draft) => void; action: (run: () => void) => void; played: Set<number | null | undefined>; replacing: boolean; onRename: (index: number, player: Player) => void; onReplace: (index: number) => void }) {
   const entries = entriesInRegistrationOrder(draft.slots);
+  const complete = (player: Player) => draft.teamFormat
+    ? Boolean(player.name.trim()) && player.roster?.length === draft.teamFormat.rosterSize && player.roster.every(member => member.name.trim() && member.category.trim())
+    : draft.doubles
+      ? player.roster?.length === 2 && player.roster.every(member => member.name.trim())
+      : Boolean(player.name.trim());
+  const completed = draft.slots.filter(complete).length;
+  const total = draft.slots.length;
+  const unit = draft.teamFormat ? 'equipos' : draft.doubles ? 'parejas' : 'jugadores';
   const slotName = (index: number) => participantLabel(draft, index);
   const update = (index: number, patch: Partial<Player>) => {
     if (draft) action(() => {
@@ -31,10 +39,16 @@ export default function TournamentParticipants({ draft, save, action, played, re
       </button>}
     </div>;
   };
-  return <>
+  return <div className="ctq-participants">
+        <section className="ctq-participant-summary" aria-label="Resumen de participantes">
+          <h3>Participantes · {unit}</h3>
+          <dl><div><dt>Cupos totales</dt><dd>{total}</dd></div><div><dt>Completados</dt><dd>{completed}</dd></div><div><dt>Por completar</dt><dd>{total - completed}</dd></div></dl>
+          <progress aria-label="Cupos con datos completos" max={Math.max(total, 1)} value={completed} />
+          <p role="status">{completed} de {total} cupos con datos completos. No equivale a una inscripción confirmada.</p>
+        </section>
         {draft.teamFormat && <section aria-label="Equipos">
           {entries.map(({ player: team, index }) => <details className="ctq-tournaments-team" key={index}>
-            <summary>{slotName(index)} <small>{team.roster?.filter(member => member.name.trim() && member.category.trim()).length ?? 0}/{draft.teamFormat!.rosterSize}{team.seed ? ` · Cabeza de serie ${team.seed}` : ''}</small></summary>
+            <summary>{slotName(index)} <span className="ctq-participant-state">{complete(team) ? 'Completo' : 'Por completar'}</span> <small>{team.roster?.filter(member => member.name.trim() && member.category.trim()).length ?? 0}/{draft.teamFormat!.rosterSize}{team.seed ? ` · Cabeza de serie ${team.seed}` : ''}</small></summary>
             {!draft.drawn && <div className="ctq-tournaments-fields ctq-tournaments-team-settings">
               <label>Equipo<input value={team.name} onBlur={event => update(index, { name: formatDisplayName(event.target.value) })} onChange={event => update(index, { name: event.target.value })} /></label>
               {seedPicker(index)}
@@ -59,13 +73,14 @@ export default function TournamentParticipants({ draft, save, action, played, re
           {entries.map(({ player: pair, index }, row) => <div className="ctq-tournaments-player ctq-pair-row" key={index}>
             <span>{row + 1}</span>
             <div className="ctq-pair-names">
+              <small className="ctq-pair-state">{complete(pair) ? 'Pareja completa' : 'Pareja incompleta'}</small>
               {pair.roster?.map((player, i) => {
                 const setName = (name: string) => update(index, {
                   roster: pair.roster!.map((member, j) => i === j ? { ...member, name } : member),
                 });
                 return draft.drawn ? <strong key={i}>{player.name}</strong> :
                   <input key={i} aria-label={`Jugador ${i + 1}, pareja ${row + 1}`}
-                    placeholder="Nombre" value={player.name}
+                    placeholder="Cupo disponible" value={player.name}
                     onFocus={event => event.currentTarget.select()}
                     onBlur={event => setName(formatDisplayName(event.target.value))}
                     onChange={event => setName(event.target.value)} />;
@@ -96,5 +111,5 @@ export default function TournamentParticipants({ draft, save, action, played, re
             </div>}
           </div>)}
         </section>}
-  </>;
+  </div>;
 }

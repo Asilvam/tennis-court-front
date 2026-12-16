@@ -40,9 +40,10 @@ export default function TournamentReplacementDialog({ draft, initial, played, sa
           <button type="button" className="close-button" aria-label="Cerrar" onClick={() => replacementDialog.current?.close()}><FontAwesomeIcon icon={faXmark} /></button>
         </header>
         <div className="modal-body-modern ctq-tournaments-fields">
-          <label>Nombre<input ref={replacementName} autoFocus required value={replacement.player.name} onChange={event => setReplacement({ ...replacement, player: { ...replacement.player, name: event.target.value } })} /></label>
-          {replacement.mode === 'alternate' && <label>Motivo<input required value={replacement.reason} onChange={event => setReplacement({ ...replacement, reason: event.target.value })} /></label>}
-          {replacementError && <p role="alert">{replacementError}</p>}
+          <p className="ctq-replacement-note">El alterno ocupará el mismo cupo. El cambio y su motivo quedarán registrados.</p>
+          <label>Nombre del alterno<input ref={replacementName} autoFocus required value={replacement.player.name} onChange={event => setReplacement({ ...replacement, player: { ...replacement.player, name: event.target.value } })} /></label>
+          {replacement.mode === 'alternate' && <label>Motivo del reemplazo<input required value={replacement.reason} onChange={event => setReplacement({ ...replacement, reason: event.target.value })} /></label>}
+          {replacementError && <p className="ctq-replacement-error" role="alert">{replacementError}</p>}
         </div>
         <div className="modal-footer-modern">
           <button type="button" onClick={() => replacementDialog.current?.close()}>Cancelar</button>
