@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { getTokenFromLocalStorage } from '../../../utils/tokenUtils';
+import { extraPlaces } from '../domain/roundRobin';
 import type { Draft } from '../types';
 
 const endpoint = `${import.meta.env.VITE_API_URL}/tournaments/admin`;
@@ -34,6 +35,6 @@ export async function loadSportState(id: string, signal?: AbortSignal): Promise<
 }
 
 export async function saveSportState(id: string, revision: number, draft: Draft): Promise<SportState> {
-  const { data } = await axios.put<SportState>(stateUrl(id), { revision, data: sportData(draft) }, { headers: auth() });
+  const { data } = await axios.put<SportState>(stateUrl(id), { revision, data: sportData(draft), bestNextCount: draft.format === 'rr' && draft.bestNext ? extraPlaces(draft.groups, draft.qualifiers ?? 0) : 0 }, { headers: auth() });
   return data;
 }
