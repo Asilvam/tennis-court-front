@@ -10,7 +10,7 @@ export default function ScheduleDate({ label, value, min, max, disabled = false,
   label: string; value: string; min?: string; max?: string; disabled?: boolean; clearable?: boolean; onSelect: (iso: string) => void;
 }) {
   const id = useId();
-  return <div className="ctq-schedule-date">
+  return <div className={`ctq-schedule-date${clearable ? " ctq-schedule-date-clearable" : ""}`}>
     <label htmlFor={id}>{label}</label>
     <DatePicker id={id} locale={es} dateFormat="dd-MM-yyyy" disabled={disabled}
       selected={value ? DateTime.fromISO(value).toJSDate() : null}
@@ -21,6 +21,6 @@ export default function ScheduleDate({ label, value, min, max, disabled = false,
       previousMonthAriaLabel="Mes anterior" nextMonthAriaLabel="Mes siguiente"
       previousMonthButtonLabel="Mes anterior" nextMonthButtonLabel="Mes siguiente"
       chooseDayAriaLabelPrefix="Elegir" disabledDayAriaLabelPrefix="No disponible"
-      isClearable={clearable} placeholderText="dd-mm-aaaa" showIcon icon={<FontAwesomeIcon icon={faCalendarAlt} />} toggleCalendarOnIconClick />
+      isClearable={clearable} ariaLabelClose="Limpiar fecha" placeholderText="dd-mm-aaaa" showIcon icon={<FontAwesomeIcon icon={faCalendarAlt} />} toggleCalendarOnIconClick />
   </div>;
 }
