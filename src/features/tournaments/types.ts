@@ -16,6 +16,7 @@ export type TeamComposition = { mode: 'SINGLE' | 'MIXED' | 'QUOTA'; allowedCateg
 export type Draft = {
   published?: boolean;
   registrationClosedAt?: string;
+  participantsFinalizedAt?: string;
   capacity?: number;
   modality?: 'SINGLES' | 'DOUBLES' | 'TEAMS';
   sportRevision?: number;

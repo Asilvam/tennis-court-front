@@ -11,7 +11,7 @@ import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import ResultDialog from './components/ResultDialog';
 import { useEffect, useRef, useState } from 'react';
-import { createTournament, deleteTournament, listTournaments, renameTournament, changeTournamentCategory, closeRegistration } from './services/tournamentApi';
+import { createTournament, deleteTournament, listTournaments, renameTournament, changeTournamentCategory, closeRegistration, finalizeParticipants } from './services/tournamentApi';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { loadSportState, saveSportState } from './services/sportStateApi';
 import Swal from 'sweetalert2';
@@ -37,6 +37,7 @@ export default function AdminTournaments() {
   const catalogAvailable = useRef(false);
   const [saving, setSaving] = useState(false);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
+  const [registrationSummary, setRegistrationSummary] = useState<{ id: string; confirmed: number; pending: number; waiting: number; available: number } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [participantEdit, setParticipantEdit] = useState<Draft | null>(null);
   const [participantSaving, setParticipantSaving] = useState(false);
@@ -216,25 +217,41 @@ export default function AdminTournaments() {
       {!draft.drawn && draft.published && <section className="ctq-create-section" aria-label="Inscripciones">
         <h3>Inscripciones</h3>
         <p>Capacidad máxima: {draft.capacity}</p>
-        {draft.registrationClosedAt && <p>Inscripciones cerradas. Los pagos pendientes deben resolverse antes de configurar el cuadro.</p>}
+        {draft.registrationClosedAt && <p>{draft.participantsFinalizedAt ? 'Nómina definitiva cerrada.' : 'Inscripciones cerradas. Continúa la resolución de pagos y lista de espera.'}</p>}
+        {registrationSummary && registrationSummary.id === draft.id && <dl aria-live="polite"><dt>Confirmados</dt><dd>{registrationSummary.confirmed}</dd><dt>Pendientes de pago</dt><dd>{registrationSummary.pending}</dd><dt>Cupos disponibles</dt><dd>{registrationSummary.available}</dd><dt>Lista de espera</dt><dd>{registrationSummary.waiting}</dd></dl>}
         <button type="button" disabled={pending || participantSaving || !draft.id || unavailable.current.has(draft.id)} onClick={async () => {
           if (!draft.id || savingRef.current || !catalogAvailable.current) return;
           savingRef.current = true;
           try {
             if (!draft.registrationClosedAt) {
-              const answer = await Swal.fire({ icon: 'warning', title: '¿Cerrar inscripciones?', text: 'No se admitirán nuevas inscripciones ni promociones de lista de espera. Los pagos pendientes se conservan.', showCancelButton: true, confirmButtonText: 'Cerrar inscripciones', cancelButtonText: 'Cancelar', focusCancel: true });
+              const answer = await Swal.fire({ icon: 'warning', title: '¿Cerrar inscripciones?', text: 'No se admitirán nuevas inscripciones. Los pagos pendientes y las promociones de lista de espera continúan.', showCancelButton: true, confirmButtonText: 'Cerrar inscripciones', cancelButtonText: 'Cancelar', focusCancel: true });
               if (!answer.isConfirmed) return;
             }
             setSaving(true);
             const summary = await closeRegistration(draft.id);
             const next = { ...draft, registrationClosedAt: summary.closedAt, registration: draft.registration ? { ...draft.registration, enabled: false } : undefined };
             keep(next); save(next);
-            await Swal.fire({ icon: 'info', title: 'Inscripciones cerradas', text: 'Confirmadas: ' + summary.confirmed + ' · Pendientes: ' + summary.pending + ' · Lista de espera: ' + summary.waiting });
+            setRegistrationSummary({ id: draft.id, ...summary });
           } catch {
             unavailable.current.add(draft.id);
             await Swal.fire({ icon: 'warning', title: 'Cierre no confirmado', text: 'Vuelve a ingresar al módulo para recuperar el estado del servidor antes de reintentar.' });
           } finally { savingRef.current = false; setSaving(false); }
         }}>{draft.registrationClosedAt ? 'Consultar resumen actualizado' : 'Cerrar inscripciones'}</button>
+        {draft.registrationClosedAt && !draft.participantsFinalizedAt && <button type="button" className="ap-primary" disabled={pending || participantSaving || !draft.id || unavailable.current.has(draft.id) || !registrationSummary || registrationSummary.id !== draft.id || registrationSummary.pending > 0 || registrationSummary.confirmed < 2 || (registrationSummary.available > 0 && registrationSummary.waiting > 0)} onClick={async () => {
+          if (!draft.id || savingRef.current || !catalogAvailable.current) return;
+          savingRef.current = true;
+          try {
+            const answer = await Swal.fire({ icon: 'warning', title: '¿Cerrar nómina definitiva?', text: 'Se congelarán las inscripciones confirmadas y se detendrán las promociones de lista de espera.', showCancelButton: true, confirmButtonText: 'Cerrar nómina', cancelButtonText: 'Cancelar', focusCancel: true });
+            if (!answer.isConfirmed) return;
+            setSaving(true);
+            const result = await finalizeParticipants(draft.id);
+            const next = { ...draft, participantsFinalizedAt: result.finalizedAt };
+            keep(next); save(next); setRegistrationSummary(null);
+          } catch {
+            setRegistrationSummary(null);
+            await Swal.fire({ icon: 'warning', title: 'Cierre definitivo no confirmado', text: 'Consulta el resumen actualizado. El servidor puede haber rechazado el cierre por cambios en las inscripciones.' });
+          } finally { savingRef.current = false; setSaving(false); }
+        }}>Cerrar nómina definitiva</button>}
       </section>}
       {!draft.drawn && draft.published === false && <section className="ctq-participant-save" aria-label="Categoría del campeonato">
         {categoryEdit === null ? <button type="button" disabled={pending || participantSaving || !!replacement} onClick={() => setCategoryEdit(draft.category ?? '')}>Editar categoría</button> : <>
