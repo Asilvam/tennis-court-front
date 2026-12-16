@@ -59,3 +59,19 @@
 .ctq-fixture .fixture-pencil { position:static; display:inline-flex; align-items:center; gap:6px; width:auto; min-height:44px; height:auto; padding:6px 8px; white-space:normal; text-align:left; }
 .ctq-fixture .fixture-pencil span { font-size:12px; }
 .ctq-fixture-scroll:focus-visible { outline:2px solid #829bb4; outline-offset:2px; }
+
+/* Elimination bracket: consistent card geometry and compact result actions. */
+.ctq-fixture .is-tree { width:max-content; min-width:100%; gap:24px; }
+.ctq-fixture .is-tree .ctq-fixture-column { flex:1 0 220px; width:220px; }
+.ctq-fixture .is-tree .ctq-fixture-column:last-child { flex:0 0 180px; width:180px; }
+.ctq-fixture .is-tree .ctq-fixture-match { padding:10px 12px; }
+.ctq-fixture .is-compact-tree .ctq-fixture-match:not(.champion) { min-height:148px; display:flex; flex-direction:column; gap:4px; }
+.ctq-fixture .is-compact-tree .fixture-player { display:flex; align-items:center; gap:6px; min-height:34px; }
+.ctq-fixture .is-compact-tree .fixture-player + .fixture-player { border-top:1px solid #314a61; }
+.ctq-fixture .fixture-player-name { min-width:0; flex:1; overflow-wrap:anywhere; }
+.ctq-fixture .fixture-seed { flex:none; color:#ffed62; font-size:12px; }
+.ctq-fixture .ctq-fixture-match button.fixture-pencil { display:flex; align-items:center; justify-content:center; position:absolute; top:4px; right:4px; width:36px; min-width:36px; height:36px; min-height:36px; padding:0; }
+.ctq-fixture .fixture-game { padding-top:4px; }
+.ctq-fixture .fixture-game > small:first-child { padding-right:40px; min-height:36px; }
+.ctq-fixture .ctq-fixture-match:has(> div:not(.fixture-game) > .fixture-pencil) > small { padding-right:40px; min-height:30px; }
+.ctq-fixture .is-compact-tree .ctq-fixture-cell { padding-block:8px; }

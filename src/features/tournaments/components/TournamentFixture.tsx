@@ -41,7 +41,7 @@ export default function TournamentFixture(props: {
       <div><small>Subcampeón</small><strong>{row.runnerUp}</strong></div>
       {row.score && <div><small>Marcador de la final</small><strong>{row.score}</strong></div>}
     </div>)}
-    <h3>{props.finalOnly ? 'Fase final' : 'Fixture · ' + title}</h3>
+    <h3>{props.finalOnly ? 'Fase final' : (tree ? 'Cuadro · ' : 'Fixture · ') + title}</h3>
     {!tree && <>
       <p>{qualifiers ? 'Clasificados por grupo: ' + qualifiers : 'Sin fase final'}</p>
       {qualifiers > 0 && props.bestNext && <p>{finalPreview(props.groups,qualifiers,true)}</p>}
@@ -89,26 +89,26 @@ export default function TournamentFixture(props: {
       {qualifiers > 0 && <TournamentFixture {...props} finalOnly />}
       <h3>Partidos de grupo</h3>
     </>}
-    <p className="fixture-legend">PJ: jugados · PG: ganados · PP: perdidos</p>
+    {!tree && <p className="fixture-legend">PJ: jugados · PG: ganados · PP: perdidos</p>}{tree && <p className="fixture-legend">{slots.filter(slot => slot.name.trim()).length} {teamFormat ? "equipos" : props.doubles ? "parejas" : "jugadores"} · {matches.length} {teamFormat ? "series" : "partidos"}{!preview && slots.some(slot => slot.seed) && " · [n] Cabeza de serie"}</p>}
     {preview && <p>Cruces provisionales hasta completar los grupos y resolver los desempates.</p>}
     <div className="ctq-fixture-scroll" tabIndex={0} aria-label="Cuadro de partidos">
-      <div className={'ctq-fixture-columns' + (tree ? ' is-tree' : '')}>
+      <div className={'ctq-fixture-columns' + (tree ? ' is-tree' : '') + (tree && !teamFormat ? ' is-compact-tree' : '')}>
         {rounds.map(round => {
           const rows = matches.filter(m => m.round === round);
-          const heading = tree ? ({ 1: 'Final', 2: 'Semifinales', 4: 'Cuartos', 8: 'Octavos' }[rows.length] ?? `Ronda ${round}`) : `Ronda ${round}`;
+          const heading = tree ? ({ 1: 'Final', 2: 'Semifinales', 4: 'Cuartos de final', 8: 'Octavos de final' }[rows.length] ?? `Ronda ${round}`) : `Ronda ${round}`;
           const playing = new Set(rows.flatMap(m => m.participants));
           return <div className="ctq-fixture-column" key={round}><h4>{heading}</h4>
             {!tree && slots.map((slot,i) => !playing.has(i) && <small key={i}>Descansa: {slot.name}</small>)}
             <div className="ctq-fixture-slots">{rows.map(m => <div className="ctq-fixture-cell" key={m.id}>
               <div className="ctq-fixture-match"><small>{m.group !== undefined && `Grupo ${m.group + 1} · `}{teamFormat ? 'Serie' : 'Partido'} {m.id}</small>
-                {m.participants.map((slot, i) => <div key={i} className={typeof slot === 'number' && slot === m.winner ? 'won' : ''}>
-                  {slot === null ? 'BYE' : slot === undefined ? `Ganador P${m.winners?.[i]}` : preview ? preview.names[slot] : slots[slot].name}
+                {m.participants.map((slot, i) => <div key={i} className={'fixture-player' + (typeof slot === 'number' && slot === m.winner ? ' won' : '')}>
+                  <span className="fixture-player-name">{slot === null ? 'BYE' : slot === undefined ? `Ganador P${m.winners?.[i]}` : preview ? preview.names[slot] : slots[slot].name}</span>{tree && !preview && typeof slot === 'number' && slots[slot].seed && <span className="fixture-seed" title={`Cabeza de serie ${slots[slot].seed}`}>[{slots[slot].seed}]</span>}
                 </div>)}
                 {games.map((game,i) => {
                   const t = assignments[`${drawId}:${m.id}:${i}`];
                   const score = teamFormat ? series?.[m.id]?.[i]?.score : results[m.id]?.score;
                   const partial = suspended?.[m.id + ':' + i];
-                  const state = score ? 'Finalizado' : partial ? 'Suspendido' : m.participants.some(p => p === null) ? 'BYE' : preview || !m.participants.every(p => typeof p === 'number') ? 'Por definir' : t ? 'Con turno asignado' : 'Pendiente';
+                  const state = score ? 'Finalizado' : partial ? 'Suspendido' : m.participants.some(p => p === null) ? 'BYE' : preview || !m.participants.every(p => typeof p === 'number') ? 'Por definir' : t ? 'Programado' : 'Sin programar';
                   const action = partial ? 'Reanudar partido' : score ? 'Editar resultado' : 'Ingresar resultado';
                   return <div key={i} className={game ? 'fixture-game' : undefined}>
                     {game && <small className="fixture-game-title">{game}</small>}
@@ -119,7 +119,7 @@ export default function TournamentFixture(props: {
                     {!preview && onResult && m.participants.every(p => typeof p === 'number') &&
                       <button type="button" className="fixture-pencil" title={action}
                         aria-label={action + ' · ' + (game || 'Partido') + ' ' + m.id}
-                        onClick={() => onResult(m.id, i)}><FontAwesomeIcon icon={faPen} /><span>{action}</span></button>}
+                        onClick={() => onResult(m.id, i)}><FontAwesomeIcon icon={faPen} aria-hidden="true" /></button>}
                   </div>;
                 })}
               </div></div>)}</div></div>;
