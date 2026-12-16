@@ -19,7 +19,7 @@ import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import ResultDialog from './components/ResultDialog';
 import { useEffect, useRef, useState } from 'react';
-import { loadClubRanking, findClubRanking, type ClubRanking, cancelAdminEnrollment, publishTournament, updateTournament, createTournament, deleteTournament, validateTournamentDeletion, listTournaments, renameTournament, closeRegistration, finalizeParticipants, listAdminEnrollments, type AdminEnrollment } from './services/tournamentApi';
+import { loadClubRanking, findClubRanking, type ClubRanking, cancelAdminEnrollment, publishTournament, updateTournament, createTournament, deleteTournament, validateTournamentDeletion, listTournaments, renameTournament, updateTournamentDates, closeRegistration, finalizeParticipants, listAdminEnrollments, type AdminEnrollment } from './services/tournamentApi';
 import TournamentLoadingModal from './components/TournamentLoadingModal';
 import { loadSportState, saveSportState, sportData } from './services/sportStateApi';
 import Swal from 'sweetalert2';
@@ -170,6 +170,7 @@ export default function AdminTournaments() {
   const finished = draft && championshipFinish(draft);
   const scheduleDraws = catalog.filter(({item}) => item.drawn).map(({item,finish}) => ({
     id: item.id ?? 'local', label: item.title, matches: scheduleMatches(item), finished: !!finish, startsAt: item.startsAt, endsAt: item.endsAt,
+    activityRecorded: [item.results, item.series, item.suspended, item.decisions].some(value => !!value && Object.keys(value).length > 0),
   }));
   const plans = restorePrograms(scheduleDraws).plans;
   const statusCatalog = catalog.map(row => ({ ...row, status: tournamentStatus(row.item, plans) }));
@@ -260,7 +261,20 @@ export default function AdminTournaments() {
     }} renderFixture={(id, plan) => {
       const item = championships.find(draw => draw.drawn && (draw.id ?? 'local') === id);
       return item && <TournamentFixture key={id} onDecision={decision => recordDecision(item,decision)} onResult={(id, game) => void openResult(item, id, game)} {...item} drawId={id} assignments={plan.assignments} />;
-    }} draws={scheduleDraws} /> : <>
+    }} draws={scheduleDraws} onChangeDates={async (id, startsAt, endsAt) => {
+      const item = championships.find(row => row.id === id);
+      if (!item?.id || savingRef.current || !catalogAvailable.current || unavailable.current.has(id))
+        throw Error('No se puede editar este campeonato en este momento.');
+      savingRef.current = true;
+      setLoadingMessage('Guardando fechas oficiales…'); setSaving(true);
+      try {
+        const dates = await updateTournamentDates(id, { startsAt, endsAt,
+          expectedStart: item.startsAt?.slice(0, 10) ?? '', expectedEnd: item.endsAt?.slice(0, 10) ?? '' });
+        setDraws(previous => previous.map(row => row.id === id ? { ...row, ...dates } : row));
+        setDraft(previous => previous?.id === id ? { ...previous, ...dates } : previous);
+        return dates;
+      } finally { savingRef.current = false; setSaving(false); }
+    }} /> : <>
     {screen === 'list' ? <TournamentList catalog={statusCatalog} finishedTab={finishedTab} setFinishedTab={setFinishedTab} onNew={() => resetForm(true)} onOpen={item => action(() => {
       save(item); setReplacement(null); setView('summary'); setScreen('detail');
     })} /> : screen === 'new' ? <TournamentCreateForm creating={creating} onCreate={next => { void createChampionship(next); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>

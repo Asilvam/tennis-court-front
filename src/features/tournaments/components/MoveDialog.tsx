@@ -37,7 +37,7 @@ export default function MoveDialog({ day, plan, matches, available, occupied, ca
           {matches.find(m => m.id === id)?.label} {plan.fixedMatchIds?.includes(id) && ' · Aceptado'}
           <br/>{turnLabel(move.before[id])} → {turnLabel(turn)}
         </p>)}
-      </> : min > plan.to ? <p>Amplía la fecha Hasta para elegir una nueva jornada.</p> : <>
+      </> : min > plan.to ? <p>Edita las fechas oficiales del campeonato para elegir una nueva jornada.</p> : <>
         <div className="score-options">{['Lluvia','Mantenimiento','Otro'].map(value =>
           <button key={value} type="button" aria-pressed={reason === value} onClick={() => setReason(value)}>{value}</button>)}</div>
         {reason === 'Otro' && <label>Motivo<input required value={detail} onChange={e => setDetail(e.target.value)} /></label>}

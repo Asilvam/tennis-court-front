@@ -1,5 +1,6 @@
 export type Turn = { date: string; court: string; time: string };
-export type ScheduleMatch = { id: string; label: string; stage?: string; matchId?: number; gameIndex?: number; score?: string; jornada?: { draw: string; round: number; final: boolean }; players: string[]; after: string[]; provisional?: boolean; pendingGroupStage?: boolean };
+export type OfficialDates = { from: string; to: string };
+export type ScheduleMatch = { officialDates?: OfficialDates | null; id: string; label: string; stage?: string; matchId?: number; gameIndex?: number; score?: string; jornada?: { draw: string; round: number; final: boolean }; players: string[]; after: string[]; provisional?: boolean; pendingGroupStage?: boolean };
 export type OccupiedTurn = Turn & { players: string[] };
 export type Assignments = Record<string, Turn>;
 export type Programming = {
@@ -10,7 +11,7 @@ export type Programming = {
   times?: string[];
   moves?: { reason: string; before: Assignments; after: Assignments }[];
 };
-export type ScheduleDraw = { id: string; label: string; matches: ScheduleMatch[]; finished?: boolean; startsAt?: string; endsAt?: string };
+export type ScheduleDraw = { id: string; label: string; matches: ScheduleMatch[]; finished?: boolean; activityRecorded?: boolean; startsAt?: string; endsAt?: string };
 
 export function nextDate(date: string): string {
   const day = new Date(date + 'T00:00:00Z');
@@ -26,7 +27,8 @@ export function newProgramming(id: string, name: string, today: string): Program
 
 export function matchesForProgramming(draws: ScheduleDraw[], drawIds: string[]): ScheduleMatch[] {
   const selected = new Set(drawIds);
-  return draws.filter(draw => selected.has(draw.id)).flatMap(draw => draw.matches);
+  return draws.filter(draw => selected.has(draw.id)).flatMap(draw =>
+    draw.matches.map(match => ({ ...match, officialDates: programmingDates(draw) })));
 }
 
 export function programmingLabel(plan: Programming, draws: ScheduleDraw[]): string {
@@ -46,13 +48,13 @@ export function selectProgrammingDraws(plan: Programming, draws: ScheduleDraw[],
   const matchIds = new Set(matchesForProgramming(draws, validIds).map(match => match.id));
   if (matchesForProgramming(draws, plan.drawIds).some(m => !matchIds.has(m.id) && m.score && plan.assignments[m.id]))
     throw Error('No se puede quitar un campeonato con partidos jugados y agendados.');
-  return { ...plan, drawIds: validIds,
+  return synchronizeProgrammingDates({ ...plan, drawIds: validIds,
     ...(plan.fixedMatchIds ? { fixedMatchIds: plan.fixedMatchIds.filter(id => matchIds.has(id)) } : {}),
-    assignments: Object.fromEntries(Object.entries(plan.assignments).filter(([id]) => matchIds.has(id))) };
+    assignments: Object.fromEntries(Object.entries(plan.assignments).filter(([id]) => matchIds.has(id))) }, draws);
 }
 
 export function canConfirmSchedule(plan: Programming, matches: ScheduleMatch[], available: Turn[] | null, occupied: OccupiedTurn[]) {
-  return !plan.confirmed && !!available && matches.length > 0 && matches.every(match => {
+  return !plan.confirmed && !!plan.from && !!plan.to && !!available && matches.length > 0 && !outsideOfficialDates(plan, matches).length && matches.every(match => {
     if (match.score) return true;
     const turn = plan.assignments[match.id];
     if (!turn || turn.date < plan.from || turn.date > plan.to) return false;
@@ -109,6 +111,8 @@ const sharesPlayer = (a: string[], b: string[]) => {
 };
 
 export function roundDateIssue(match: ScheduleMatch, date: string, matches: ScheduleMatch[], assignments: Assignments) {
+  const dateError = officialDateIssue(match, date);
+  if (dateError) return dateError;
   const a = match.jornada;
   if (!a) return null;
   for (const other of matches) {
@@ -133,6 +137,8 @@ export function roundDateIssue(match: ScheduleMatch, date: string, matches: Sche
 export function scheduleIssue(match: ScheduleMatch, turn: Turn, matches: ScheduleMatch[], assignments: Assignments,
   available: Turn[], occupied: OccupiedTurn[], restMinutes: number, allowPendingPredecessors = false,
   allowSplitRound = false): string | null {
+  const dateError = officialDateIssue(match, turn.date);
+  if (dateError) return dateError;
   if (!available.some(slot => turnKey(slot) === turnKey(turn))) return 'El turno no está disponible.';
   const current = bounds(turn);
   for (const reservation of occupied) {
@@ -182,11 +188,11 @@ export function scheduleIssue(match: ScheduleMatch, turn: Turn, matches: Schedul
 
 export function startProgramming(draws: ScheduleDraw[], plans: Programming[], draft: Programming, origin?: string) {
   const existing = origin && otherProgrammingForDraw(plans, '', origin);
-  if (existing) return existing;
+  if (existing) return synchronizeProgrammingDates(existing, draws);
   if (!origin) return draft;
   const draw = draws.find(d => d.id === origin && !d.finished);
   if (!draw) throw Error('Este campeonato no está disponible para programar.');
-  return selectProgrammingDraws({ ...draft, name: draw.label, ...programmingDates(draw, draft.from) }, draws, [origin], plans);
+  return selectProgrammingDraws({ ...draft, name: draw.label }, draws, [origin], plans);
 }
 
 export function scheduleCapacity(plan: Programming, matches: ScheduleMatch[], turns: Turn[], occupied: OccupiedTurn[]) {
@@ -206,7 +212,7 @@ export function scheduleCapacity(plan: Programming, matches: ScheduleMatch[], tu
   const taken = [...occupied, ...Object.values(plan.assignments)].map(t => ({ court:t.court, ...bounds(t) }));
   const free = turns.filter(t => {
     const slot = bounds(t);
-    return t.date >= plan.from && t.date <= plan.to && !taken.some(b =>
+    return t.date >= plan.from && t.date <= plan.to && (!pending.length || pending.some(m => !officialDateIssue(m, t.date))) && !taken.some(b =>
       b.court === t.court && slot.start < b.end && b.start < slot.end);
   });
   const availableDays = new Set(free.map(t => t.date)).size;
@@ -216,6 +222,7 @@ export function scheduleCapacity(plan: Programming, matches: ScheduleMatch[], tu
 
 export function regenerateSchedule(plan: Programming, matches: ScheduleMatch[], slots: Turn[], occupied: OccupiedTurn[]) {
   if (plan.confirmed) throw Error('Edita la programación antes de regenerar.');
+  if (outsideOfficialDates(plan, matches).length) throw Error('Resuelve primero los turnos fuera de las fechas oficiales.');
   const fixed = new Set(plan.fixedMatchIds);
   const retained: Assignments = {};
   for (const m of matches) {
@@ -343,6 +350,7 @@ export function canCreateProgramming(draws: ScheduleDraw[], plans: Programming[]
 
 export function moveDay(plan: Programming, matches: ScheduleMatch[], slots: Turn[], occupied: OccupiedTurn[],
   day: string, target: string, reason: string, cascade: boolean): Programming {
+  if (outsideOfficialDates(plan, matches).length) throw Error('Resuelve primero los turnos fuera de las fechas oficiales.');
   if (!reason.trim() || target <= day || target > plan.to) throw Error('Selecciona una fecha posterior dentro del rango y un motivo.');
   const moving = matches.filter(m => !m.score && plan.assignments[m.id]?.date === day);
   if (!moving.length) throw Error('No quedan partidos pendientes en esta jornada.');
@@ -364,7 +372,7 @@ export function moveDay(plan: Programming, matches: ScheduleMatch[], slots: Turn
     for (const m of rows) {
       const old = before[m.id];
       const date = new Date(Date.parse(old.date) + delta).toISOString().slice(0,10);
-      if (date > plan.to) throw Error('Amplía la fecha Hasta para incluir las rondas posteriores.');
+      if (date > plan.to) throw Error('Edita las fechas oficiales del campeonato para incluir las rondas posteriores.');
       const cost = (t: Turn) => Number(t.time !== old.time) * 2 + Number(t.court !== old.court);
       const turn = allowed.filter(t => t.date === date).sort((a,b) => cost(a)-cost(b))
         .find(t => !scheduleIssue(m, t, matches, assignments, allowed, occupied, 0, true));
@@ -392,9 +400,49 @@ export function agendaDays(matches: ScheduleMatch[], assignments: Assignments) {
 }
 
 
-export function programmingDates(draw: ScheduleDraw, today: string): Pick<Programming, 'from' | 'to'> | Record<string, never> {
-  const from = draw.startsAt?.slice(0, 10);
-  const to = draw.endsAt?.slice(0, 10);
-  if (!from || !to || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from < today || to < from) return {};
-  return { from, to };
+export function validCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+export function programmingDates(draw: ScheduleDraw): OfficialDates | null {
+  const from = draw.startsAt?.slice(0, 10) ?? '';
+  const to = draw.endsAt?.slice(0, 10) ?? '';
+  return validCalendarDate(from) && validCalendarDate(to) && from <= to ? { from, to } : null;
+}
+
+// The local range is a derived calendar envelope, never an independent choice.
+export function synchronizeProgrammingDates(plan: Programming, draws: ScheduleDraw[]): Programming {
+  if (!plan.drawIds.length) return plan;
+  const ranges = plan.drawIds.map(id => {
+    const draw = draws.find(item => item.id === id);
+    return draw ? programmingDates(draw) : null;
+  });
+  const valid = ranges.filter((range): range is OfficialDates => range !== null);
+  const from = valid.length === ranges.length ? valid.map(range => range.from).sort()[0] : '';
+  const to = valid.length === ranges.length ? valid.map(range => range.to).sort().at(-1)! : '';
+  if (plan.from === from && plan.to === to) return plan;
+  return { ...plan, from, to, confirmed: false };
+}
+
+export function officialDateIssue(match: ScheduleMatch, date: string): string | null {
+  const range = match.officialDates;
+  if (range === undefined) return null;
+  if (!range) return 'El campeonato no tiene fechas oficiales válidas.';
+  return date < range.from || date > range.to ? 'Fecha fuera del período oficial del campeonato.' : null;
+}
+
+export function outsideOfficialDates(plan: Programming, matches: ScheduleMatch[]) {
+  return matches.filter(m => plan.assignments[m.id] && officialDateIssue(m, plan.assignments[m.id].date));
+}
+
+// Never discard a protected turn automatically, including historical results.
+export function releaseOutsideDates(plan: Programming, matches: ScheduleMatch[]) {
+  const outside = outsideOfficialDates(plan, matches);
+  if (outside.some(m => m.score || plan.fixedMatchIds?.includes(m.id)))
+    throw Error('Hay partidos jugados o turnos aceptados fuera del período oficial. Corrige las fechas o quita la aceptación antes de liberar turnos.');
+  const assignments = { ...plan.assignments };
+  for (const m of outside) delete assignments[m.id];
+  return { next: { ...plan, assignments, confirmed: false }, removed: outside.length };
 }

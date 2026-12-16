@@ -62,6 +62,23 @@ export async function renameTournament(id: string, title: string): Promise<strin
   return data.title;
 }
 
+export async function updateTournamentDates(id: string, dates: { startsAt: string; endsAt: string; expectedStart: string; expectedEnd: string }) {
+  if (!/^[a-f0-9]{24}$/i.test(id)) throw Error('Identificador inválido.');
+  try {
+    const { data } = await axios.patch<{ startsAt: string; endsAt: string }>(
+      `${import.meta.env.VITE_API_URL}/tournaments/admin/${id}/dates`, dates,
+      { headers: { Authorization: `Bearer ${getTokenFromLocalStorage()}` } },
+    );
+    if (data.startsAt !== dates.startsAt || data.endsAt !== dates.endsAt)
+      throw Error('No se confirmaron las fechas. Recarga el campeonato antes de reintentar.');
+    return data;
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    if (typeof message === 'string') throw Error(message);
+    throw error instanceof Error ? error : Error('No se pudieron modificar las fechas oficiales.');
+  }
+}
+
 export async function changeTournamentCategory(id: string, category: string): Promise<string> {
   if (!/^[a-f0-9]{24}$/i.test(id)) throw Error('Identificador inválido.');
   const { data } = await axios.patch<{ category: string }>(

@@ -167,8 +167,8 @@ test('a one-court schedule respects round order and keeps insufficient slots una
 test('programming selected championships leaves an unselected draw and its results untouched', () => {
   const excluded = { id: 'other', label: 'Otro cuadro', matches: [match('other:1', ['Ana'])], results: { 1: { winner: 0 } } };
   const draws = [
-    { id: 'singles', label: 'Singles', matches: [match('singles:1', ['Ana', 'Luis'])] },
-    { id: 'teams', label: 'Equipos', matches: [match('teams:1', ['Ana', 'José'])] },
+    { id: 'singles', label: 'Singles', startsAt: '2026-12-20', endsAt: '2026-12-20', matches: [match('singles:1', ['Ana', 'Luis'])] },
+    { id: 'teams', label: 'Equipos', startsAt: '2026-12-20', endsAt: '2026-12-20', matches: [match('teams:1', ['Ana', 'José'])] },
     excluded,
   ];
   const slots = [turn('Cancha 1'), turn('Cancha 2'), turn('Cancha 2', '12:15-14:00')];
