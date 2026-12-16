@@ -10,7 +10,7 @@ export type Programming = {
   times?: string[];
   moves?: { reason: string; before: Assignments; after: Assignments }[];
 };
-export type ScheduleDraw = { id: string; label: string; matches: ScheduleMatch[]; finished?: boolean };
+export type ScheduleDraw = { id: string; label: string; matches: ScheduleMatch[]; finished?: boolean; startsAt?: string; endsAt?: string };
 
 export function nextDate(date: string): string {
   const day = new Date(date + 'T00:00:00Z');
@@ -186,7 +186,7 @@ export function startProgramming(draws: ScheduleDraw[], plans: Programming[], dr
   if (!origin) return draft;
   const draw = draws.find(d => d.id === origin && !d.finished);
   if (!draw) throw Error('Este campeonato no está disponible para programar.');
-  return selectProgrammingDraws({ ...draft, name: draw.label }, draws, [origin], plans);
+  return selectProgrammingDraws({ ...draft, name: draw.label, ...programmingDates(draw, draft.from) }, draws, [origin], plans);
 }
 
 export function scheduleCapacity(plan: Programming, matches: ScheduleMatch[], turns: Turn[], occupied: OccupiedTurn[]) {
@@ -391,3 +391,10 @@ export function agendaDays(matches: ScheduleMatch[], assignments: Assignments) {
   return [...days];
 }
 
+
+export function programmingDates(draw: ScheduleDraw, today: string): Pick<Programming, 'from' | 'to'> | Record<string, never> {
+  const from = draw.startsAt?.slice(0, 10);
+  const to = draw.endsAt?.slice(0, 10);
+  if (!from || !to || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from < today || to < from) return {};
+  return { from, to };
+}

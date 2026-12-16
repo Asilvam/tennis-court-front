@@ -399,3 +399,14 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
   .ctq-tournaments .ctq-sport-roster-table { overflow-x:auto; }
   .ctq-tournaments .ctq-sport-roster-table .ap-table { min-width:620px; }
 }
+
+.ctq-masters .ctq-masters-availability { border:1px solid var(--ctq-border-soft); border-radius:8px; padding:16px; margin-block:16px; }
+.ctq-masters .ctq-masters-availability h3 { margin:0 0 16px; font-size:16px; }
+.ctq-masters .ctq-masters-choice { gap:8px; }
+.ctq-masters .ctq-masters-choice label { position:relative; border:1px solid #40566e; background:#142a42; border-radius:6px; padding:8px 14px; min-height:42px; justify-content:center; min-width:84px; color:#e2edf7; }
+.ctq-masters .ctq-masters-choice label:has(input:checked) { border-color:#80ccec; background:#20435a; }
+.ctq-masters .ctq-masters-choice input[type=checkbox] { appearance:none; width:16px; height:16px; margin:0; border:1px solid #829bb4; border-radius:3px; background:transparent; flex:none; }
+.ctq-masters .ctq-masters-choice input[type=checkbox]:checked { background:#80ccec; border-color:#80ccec; }
+.ctq-masters .ctq-masters-choice input[type=checkbox]:checked::after { content:'✓'; display:block; color:#142437; font-size:13px; line-height:14px; text-align:center; }
+.ctq-masters .ctq-masters-choice label:focus-within { outline:2px solid #80ccec; outline-offset:2px; }
+.ctq-masters .ctq-masters-choice:disabled label { opacity:.6; cursor:default; }

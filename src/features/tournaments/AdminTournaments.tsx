@@ -169,7 +169,7 @@ export default function AdminTournaments() {
   const catalog = championships.map(item => ({ item, finish: championshipFinish(item) }));
   const finished = draft && championshipFinish(draft);
   const scheduleDraws = catalog.filter(({item}) => item.drawn).map(({item,finish}) => ({
-    id: item.id ?? 'local', label: item.title, matches: scheduleMatches(item), finished: !!finish,
+    id: item.id ?? 'local', label: item.title, matches: scheduleMatches(item), finished: !!finish, startsAt: item.startsAt, endsAt: item.endsAt,
   }));
   const plans = restorePrograms(scheduleDraws).plans;
   const statusCatalog = catalog.map(row => ({ ...row, status: tournamentStatus(row.item, plans) }));

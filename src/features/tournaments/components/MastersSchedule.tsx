@@ -2,7 +2,7 @@ import { programmingProgress } from '../domain/programmingProgress';
 import ScheduleDate from './ScheduleDate';
 import MoveDialog from './MoveDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { startProgramming, scheduleCapacity, regenerateSchedule } from '../domain/mastersSchedule';
+import { startProgramming, scheduleCapacity, regenerateSchedule, programmingDates } from '../domain/mastersSchedule';
 import { canConfirmSchedule, reviseFilters, savedPlans, roundDateIssue } from '../domain/mastersSchedule';
 import axios from 'axios';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -13,7 +13,7 @@ import TurnDialog from './TurnDialog';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faFolderOpen, faPlus, faDownload, faPen, faRotateRight, faTrash } from '@fortawesome/free-solid-svg-icons';
 import { restorePrograms, savePrograms } from '../services/programmingStorage';
-import { agendaDays, canCreateProgramming, nextDate, otherProgrammingForDraw, removeProgramming, selectedTurns } from '../domain/mastersSchedule';
+import { agendaDays, canCreateProgramming, otherProgrammingForDraw, removeProgramming, selectedTurns } from '../domain/mastersSchedule';
 import { matchesForProgramming, newProgramming, programmingLabel, proposeSchedule, scheduleIssue, selectProgrammingDraws, storeProgramming, unassignMatch } from '../domain/mastersSchedule';
 import type { OccupiedTurn, Programming, ScheduleDraw, ScheduleMatch, Turn } from '../domain/mastersSchedule';
 
@@ -83,7 +83,7 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
     const end = DateTime.fromISO(to, { zone });
     const today = DateTime.now().setZone(zone).startOf('day');
     const days = end.diff(start, 'days').days;
-    if (!start.isValid || !end.isValid || end < today || days <= 0 || days > 30) {
+    if (!start.isValid || !end.isValid || end < today || days < 0 || days > 30) {
       setCalendarStatus('Escoge fechas desde hoy, en un rango de hasta 31 días.');
       return;
     }
@@ -213,7 +213,7 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
         <FontAwesomeIcon icon={faArrowLeft} />
       </button>
       <div className="ctq-tournaments-summary">
-        <div className="ctq-detail-title"><h2>{programmingLabel(plan, draws)}</h2></div>
+        <div className="ctq-detail-title"><h2>{programmingLabel(plan, draws)}</h2><span className="ctq-tournaments-status">{plan.confirmed ? "Confirmada" : "Borrador"}</span></div>
       </div>
       {plan.confirmed && <button type="button" onClick={() => change({confirmed:false})}><FontAwesomeIcon icon={faPen} /> Editar programación</button>}
       {!plan.confirmed && plan.drawIds.length > 0 && <button type="button" title="Eliminar borrador" aria-label="Eliminar borrador" disabled={busy} onClick={async () => {
@@ -236,7 +236,7 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
         return <label key={draw.id}><input type="checkbox" checked={checked} onChange={async () => {
           const ids = checked ? plan.drawIds.filter(id => id !== draw.id) : [...plan.drawIds, draw.id];
           try {
-            const next = selectProgrammingDraws(plan, draws, ids, state.plans);
+            const next = selectProgrammingDraws(!plan.drawIds.length && ids.length === 1 ? { ...plan, ...programmingDates(draw, DateTime.now().setZone(zone).toISODate()!) } : plan, draws, ids, state.plans);
             const count = draw.matches.filter(m => plan.assignments[m.id]).length;
             if (checked && (count || !ids.length) && !(await Swal.fire({
               icon:'warning', title:'¿Quitar ' + draw.label + '?',
@@ -249,24 +249,25 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
       }} /> {draw.label}</label>;
       })}
     </fieldset>
+    <section className="ctq-masters-availability" aria-label="Disponibilidad de canchas"><h3>Disponibilidad de canchas</h3>
     <div className="ctq-tournaments-fields ctq-masters-dates">
       <ScheduleDate label="Desde" disabled={busy} min={DateTime.now().setZone(zone).toISODate()!} value={plan.from} onSelect={from => {
         const limit = DateTime.fromISO(from).plus({ days: 30 }).toISODate()!;
-        void editFilters({ from, to: plan.to > from && plan.to <= limit ? plan.to : nextDate(from) });
+        void editFilters({ from, to: plan.to >= from && plan.to <= limit ? plan.to : from });
       }} />
-      <ScheduleDate label="Hasta" disabled={busy} min={nextDate(plan.from)} max={DateTime.fromISO(plan.from).plus({ days: 30 }).toISODate()!}
-        value={plan.to > plan.from ? plan.to : ''} onSelect={to => {
+      <ScheduleDate label="Hasta" disabled={busy} min={plan.from} max={DateTime.fromISO(plan.from).plus({ days: 30 }).toISODate()!}
+        value={plan.to >= plan.from ? plan.to : ''} onSelect={to => {
         void editFilters({ to });
       }} />
       <button type="button" onClick={() => refresh(n => n + 1)} disabled={busy}><FontAwesomeIcon icon={faRotateRight} />{busy ? 'Validando…' : 'Validar disponibilidad'}</button>
     </div>
     {calendarStatus && <p role="status">{calendarStatus}</p>}
-    <fieldset className="ctq-masters-courts" disabled={busy}>
-      <legend>Canchas</legend>
+    <fieldset className="ctq-masters-courts ctq-masters-choice" disabled={busy}>
+      <legend>Canchas a utilizar</legend>
       {[...new Set([...courtOptions, ...plan.courts])].map(court => <label key={court}><input type="checkbox" checked={plan.courts.includes(court)}
         onChange={() => void editFilters({ courts: plan.courts.includes(court) ? plan.courts.filter(value => value !== court) : [...plan.courts, court] })} /> {court}</label>)}
     </fieldset>
-    <fieldset className="ctq-masters-courts" disabled={busy}>
+    <fieldset className="ctq-masters-courts ctq-masters-choice" disabled={busy}>
       <legend>Turnos a utilizar</legend>
       {available && !hours.length && <span>No hay horarios disponibles para estas fechas.</span>}
       {hours.map(time => <label key={time}><input type="checkbox" checked={plan.times?.includes(time) ?? false}
@@ -275,6 +276,7 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
           void editFilters({ times: event.target.checked ? [...selectedTimes, time] : selectedTimes.filter(value => value !== time) });
         }} /> {time.split('-')[0]}</label>)}
     </fieldset>
+    </section>
     {capacity && <div className="ctq-capacity" role="status">
       <span>Campeonatos <strong>{plan.drawIds.length}</strong></span>
       <span>Partidos <strong>{matches.length}</strong></span>
