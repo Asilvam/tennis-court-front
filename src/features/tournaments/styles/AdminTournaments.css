@@ -337,3 +337,19 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
 .ctq-enrollment-choice { display:grid; gap:8px; padding:12px; border:1px solid #425670; border-radius:6px; }
 .ctq-enrollment-dialog .ctq-enrollment-accept { display:flex; align-items:center; }
 .ctq-enrollment-dialog .ctq-enrollment-accept input { width:auto; }
+
+.ctq-enrollment-dialog .ctq-visible-select { display:block; appearance:auto; }
+.ctq-enrollment-summary { display:grid; gap:5px; padding:14px; background:#192e48; border-radius:10px; margin-bottom:12px; }
+.ctq-enrollment-summary small,.ctq-player-picker small { color:#b6c3d3; }
+.ctq-enrollment-amount { font-size:1.65rem; }
+.ctq-player-picker,.ctq-player-slot { display:grid; gap:8px; min-width:0; }
+.ctq-enrollment-dialog .ctq-player-trigger,.ctq-enrollment-dialog .ctq-player-option,.ctq-enrollment-dialog .ctq-payment-options button { display:flex; align-items:center; gap:10px; width:100%; min-height:48px; text-align:left; padding:10px; border:1px solid #425670; border-radius:9px; background:#192e48; color:#f4f7fc; }
+.ctq-player-trigger > span:last-child,.ctq-player-option > span:last-child,.ctq-payment-options button > span:last-child { margin-left:auto; }
+.ctq-player-avatar { display:grid; place-items:center; flex:0 0 36px; height:36px; border-radius:50%; background:#284c67; color:#9ed8f4; font-weight:600; }
+.ctq-player-panel { display:grid; gap:8px; padding:10px; border:1px solid #425670; border-radius:10px; background:#142942; }
+.ctq-player-results { display:grid; gap:4px; max-height:240px; overflow:auto; }
+.ctq-player-option > span:nth-child(2) { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
+.ctq-enrollment-dialog .ctq-player-option { border-color:transparent; }
+.ctq-enrollment-dialog .ctq-player-option:hover,.ctq-enrollment-dialog .ctq-payment-options button[aria-pressed=true] { border-color:#80d5ff; background:#254760; }
+.ctq-payment-options { display:grid; gap:8px; }
+.ctq-enrollment-dialog button:focus-visible,.ctq-enrollment-dialog input:focus-visible { outline:2px solid #80d5ff; outline-offset:2px; }
