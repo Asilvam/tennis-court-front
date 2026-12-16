@@ -261,10 +261,12 @@ export function draw(format: Format, slots: Player[], groups: number, random = M
       start = end;
     }
     const unseeded = shuffle(players.filter(p => p.seed === undefined), random);
-    const first = shuffle(Array.from({ length: result.length }, (_, i) => i).filter(i => !result[i] && result[i ^ 1]), random);
+    const first = Array.from({ length: result.length }, (_, i) => i)
+      .filter(i => !result[i] && result[i ^ 1])
+      .sort((a, b) => (result[b ^ 1]?.seed ?? 0) - (result[a ^ 1]?.seed ?? 0));
     const emptyPairs = shuffle(Array.from({ length: result.length / 2 }, (_, i) => 2 * i)
       .filter(i => !result[i] && !result[i + 1]), random);
-    [...emptyPairs, ...first, ...emptyPairs.map(i => i + 1)].forEach((i, index) => {
+    [...emptyPairs, ...emptyPairs.map(i => i + 1), ...first].forEach((i, index) => {
       if (unseeded[index]) place(i, unseeded[index]);
     });
   }
