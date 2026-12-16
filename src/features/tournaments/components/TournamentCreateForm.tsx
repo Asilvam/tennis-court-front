@@ -2,7 +2,6 @@ import type { ScoringConfig } from '../domain/tennisScore';
 import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck } from '@fortawesome/free-solid-svg-icons';
-import { LoadingSpinner } from '../../../components/LoadingSpinner';
 import PickerField from './PickerField';
 import TournamentRegistrationFields from './TournamentRegistrationFields';
 import TeamCompositionFields from './TeamCompositionFields';
@@ -96,7 +95,7 @@ export default function TournamentCreateForm({ initial, onCreate, onCancel, acti
       <TournamentRegistrationFields value={registration} onChange={setRegistration} publicTournament={visibility === 'PUBLIC'} />
       <div className="ctq-tournaments-actions">
         <button type="button" disabled={creating} onClick={onCancel}>{initial ? 'Descartar cambios' : 'Cancelar'}</button>
-        <button className="ap-primary" type="submit" disabled={creating} aria-busy={creating}>{creating ? <LoadingSpinner size={20} label={initial ? "Guardando configuración" : "Creando campeonato"} /> : <FontAwesomeIcon icon={faCheck} />} {creating ? (initial ? "Guardando configuración..." : "Creando campeonato...") : initial ? "Guardar configuración" : "Crear campeonato"}</button>
+        <button className="ap-primary" type="submit" disabled={creating} aria-busy={creating}><FontAwesomeIcon icon={faCheck} /> {creating ? (initial ? "Guardando configuración..." : "Creando campeonato...") : initial ? "Guardar configuración" : "Crear campeonato"}</button>
       </div>
     </form>;
 }

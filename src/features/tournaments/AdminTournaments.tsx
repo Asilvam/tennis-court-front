@@ -13,7 +13,7 @@ import TournamentCreateForm from './components/TournamentCreateForm';
 import ResultDialog from './components/ResultDialog';
 import { useEffect, useRef, useState } from 'react';
 import { publishTournament, updateTournament, createTournament, deleteTournament, listTournaments, renameTournament, closeRegistration, finalizeParticipants } from './services/tournamentApi';
-import { LoadingSpinner } from '../../components/LoadingSpinner';
+import TournamentLoadingModal from './components/TournamentLoadingModal';
 import { loadSportState, saveSportState, sportData } from './services/sportStateApi';
 import Swal from 'sweetalert2';
 import { championshipList, matchRoundLabel, resolveMatches } from './domain/tournamentDraw';
@@ -39,6 +39,7 @@ export default function AdminTournaments() {
   const unavailable = useRef(new Set<string>());
   const catalogAvailable = useRef(false);
   const [saving, setSaving] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState('Guardando campeonato…');
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [registrationSummary, setRegistrationSummary] = useState<{ id: string; confirmed: number; pending: number; waiting: number; available: number } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -89,6 +90,7 @@ export default function AdminTournaments() {
     if (creatingRef.current) return;
     if (!catalogAvailable.current) { void Swal.fire({ icon: 'warning', title: 'Servidor no disponible', text: 'Vuelve a ingresar al módulo antes de crear un campeonato.' }); return; }
     creatingRef.current = true;
+    setLoadingMessage(editingConfig ? 'Guardando configuración…' : 'Creando campeonato…');
     setCreating(true);
     try {
       const created = await (editingConfig ? updateTournament(next) : createTournament(next));
@@ -98,6 +100,7 @@ export default function AdminTournaments() {
       setView('summary'); setScreen('detail');
     } catch (cause) {
       catalogAvailable.current = false;
+      setCreating(false);
       await Swal.fire({ icon: 'warning', title: 'Creación no confirmada', text: (cause instanceof Error ? cause.message + ' ' : '') + 'Vuelve a ingresar al módulo para consultar el servidor antes de intentar crear nuevamente.' });
     } finally {
       creatingRef.current = false;
@@ -119,7 +122,7 @@ export default function AdminTournaments() {
   }));
   const plans = restorePrograms(scheduleDraws).plans;
   const statusCatalog = catalog.map(row => ({ ...row, status: tournamentStatus(row.item, plans) }));
-  const persistChampionship = async (next: Draft, participants = false) => {
+  const persistChampionship = async (next: Draft, participants = false, message = 'Guardando campeonato…') => {
     if (savingRef.current || creatingRef.current) return;
     const apply = (value: Draft) => {
       keep(value);
@@ -130,6 +133,7 @@ export default function AdminTournaments() {
       return;
     }
     savingRef.current = true;
+    setLoadingMessage(participants ? 'Guardando participantes…' : message);
     if (participants) setParticipantSaving(true); else setSaving(true);
     await saveSportState(next.id, next.sportRevision, next).then(state => {
       if (!state.data || state.revision !== next.sportRevision! + 1) throw Error('Guardado no confirmado.');
@@ -144,9 +148,11 @@ export default function AdminTournaments() {
         apply(confirmed);
         if (confirmed.drawn) setView('matches');
         if (participants) setParticipantEdit(null);
+        setSaving(false); setParticipantSaving(false);
         await Swal.fire({ icon: 'warning', title: 'Estado actualizado desde el servidor', text: 'No se confirmó el guardado solicitado. Se recuperó la versión vigente de MongoDB. Revisa los cambios antes de volver a editar.' });
       } catch {
         unavailable.current.add(next.id!);
+        setSaving(false); setParticipantSaving(false);
         await Swal.fire({ icon: 'error', title: 'No se pudo recuperar el estado', text: 'Se conserva temporalmente la última versión consultada. Vuelve a ingresar al módulo para consultar el servidor antes de editar.' });
       }
     }).finally(() => { savingRef.current = false; setSaving(false); setParticipantSaving(false); });
@@ -167,9 +173,9 @@ export default function AdminTournaments() {
     }
     edit({ item, id, game });
   };
-  if (loadingCatalog) return <main className="admin-membership-payments ctq-tournaments" aria-busy="true"><LoadingSpinner label="Cargando campeonatos" /></main>;
-  if (saving) return <main className="admin-membership-payments ctq-tournaments" aria-busy="true"><LoadingSpinner label="Guardando campeonato" /></main>;
-  return <main className="admin-membership-payments ctq-tournaments">
+  const processing = loadingCatalog || saving || creating || participantSaving;
+  return <main className="admin-membership-payments ctq-tournaments" aria-busy={processing}>
+    <TournamentLoadingModal message={processing ? loadingCatalog ? 'Cargando campeonatos…' : loadingMessage : null} />
     <header className="ap-header"><h1>Campeonatos CTQ</h1></header>
     <div className="ap-tabs ctq-tournaments-tabs" role="group" aria-label="Administración de campeonatos">
       <button type="button" disabled={creating || pending || participantSaving || editingConfig} aria-pressed={!showSchedule} onClick={() => {
@@ -181,10 +187,10 @@ export default function AdminTournaments() {
       <button type="button" disabled={creating || pending || participantSaving || editingConfig} aria-pressed={showSchedule} onClick={() => { setOrigin(undefined); setShowSchedule(true); }}>Programación</button>
     </div>
     {editor && <ResultDialog {...editor} close={() => edit(null)} commit={next => {
-      persistChampionship(next);
+      persistChampionship(next, false, 'Guardando resultado…');
       edit(null);
     }} />}
-    {showSchedule ? <MastersSchedule key={origin ?? 'catalog'} origin={origin} onResult={match => {
+    {!loadingCatalog && (showSchedule ? <MastersSchedule key={origin ?? 'catalog'} origin={origin} onResult={match => {
       const item = championships.find(d => (d.id ?? 'local') === match.jornada?.draw);
       if (item && match.matchId) void openResult(item, match.matchId, match.gameIndex ?? 0);
     }} renderFixture={(id, plan) => {
@@ -201,7 +207,7 @@ export default function AdminTournaments() {
           }
           const { isConfirmed } = await Swal.fire({ icon: 'warning', title: `¿Eliminar ${draft.title}?`, text: 'Solo se pueden eliminar borradores sin actividad registrada.', showCancelButton: true, confirmButtonText: 'Eliminar campeonato', cancelButtonText: 'Cancelar', focusCancel: true });
           if (!isConfirmed || savingRef.current || creatingRef.current) return;
-          savingRef.current = true; setSaving(true);
+          savingRef.current = true; setLoadingMessage('Eliminando campeonato…'); setSaving(true);
           try {
             await deleteTournament(draft.id!);
             const next = draws.filter(item => (item.id ?? 'local') !== (draft.id ?? 'local'));
@@ -209,6 +215,7 @@ export default function AdminTournaments() {
             setDraws(next);
             save(null); resetForm(!next.length);
           } catch (cause) {
+            setSaving(false);
             action(() => { throw cause; });
           } finally { savingRef.current = false; setSaving(false); }
         }} onDraw={async () => {
@@ -218,7 +225,7 @@ export default function AdminTournaments() {
             const { isConfirmed } = await Swal.fire({ icon: 'question', title: '¿Sortear con BYE?', text: 'Las posiciones vacías se asignarán como BYE.', showCancelButton: true, confirmButtonText: 'Sortear cuadro', cancelButtonText: 'Cancelar' });
             if (!isConfirmed) return;
           }
-          action(() => { void persistChampionship(drawChampionship(draft)); });
+          action(() => { void persistChampionship(drawChampionship(draft), false, 'Generando cuadro…'); });
         }} />
       <div className="ap-tabs ctq-tournaments-tabs" role="group" aria-label="Vistas del campeonato">
         <button type="button" disabled={pending || participantSaving || editingConfig} aria-pressed={view === 'summary'} onClick={() => setView('summary')}>Resumen</button>
@@ -257,9 +264,9 @@ export default function AdminTournaments() {
         }
         const confirmation = await Swal.fire({ icon: 'question', title: '¿Habilitar inscripciones?', text: 'El campeonato será visible en el catálogo. Las inscripciones estarán disponibles dentro del período configurado.', showCancelButton: true, confirmButtonText: 'Habilitar', cancelButtonText: 'Cancelar' });
         if (!confirmation.isConfirmed || savingRef.current) return;
-        savingRef.current = true; setSaving(true);
+        savingRef.current = true; setLoadingMessage('Habilitando inscripciones…'); setSaving(true);
         try { const next = await publishTournament(draft); keep(next); save(next); }
-        catch { void Swal.fire({ icon: 'warning', title: 'Publicación no confirmada', text: 'Vuelve a ingresar al módulo para consultar el estado.' }); }
+        catch { setSaving(false); void Swal.fire({ icon: 'warning', title: 'Publicación no confirmada', text: 'Vuelve a ingresar al módulo para consultar el estado.' }); }
         finally { savingRef.current = false; setSaving(false); }
       }}>Habilitar inscripciones</button>}
       {view === 'config' && editingConfig && <TournamentCreateForm key={`${draft.id}:${configVersion}`} initial={draft} onCreate={next => void createChampionship(next)} onCancel={() => { setConfigVersion(v => v + 1); setEditingConfig(false); setView('summary'); }} action={action} creating={creating} />}
@@ -276,13 +283,14 @@ export default function AdminTournaments() {
               const answer = await Swal.fire({ icon: 'warning', title: '¿Cerrar inscripciones?', text: 'No se admitirán nuevas inscripciones. Los pagos pendientes y las promociones de lista de espera continúan.', showCancelButton: true, confirmButtonText: 'Cerrar inscripciones', cancelButtonText: 'Cancelar', focusCancel: true });
               if (!answer.isConfirmed) return;
             }
-            setSaving(true);
+            setLoadingMessage(draft.registrationClosedAt ? 'Consultando inscripciones…' : 'Cerrando inscripciones…'); setSaving(true);
             const summary = await closeRegistration(draft.id);
             const next = { ...draft, registrationClosedAt: summary.closedAt, registration: draft.registration ? { ...draft.registration, enabled: false } : undefined };
             keep(next); save(next);
             setRegistrationSummary({ id: draft.id, ...summary });
           } catch {
             unavailable.current.add(draft.id);
+            setSaving(false);
             await Swal.fire({ icon: 'warning', title: 'Cierre no confirmado', text: 'Vuelve a ingresar al módulo para recuperar el estado del servidor antes de reintentar.' });
           } finally { savingRef.current = false; setSaving(false); }
         }}>{draft.registrationClosedAt ? 'Consultar resumen actualizado' : 'Cerrar inscripciones'}</button>}
@@ -292,12 +300,13 @@ export default function AdminTournaments() {
           try {
             const answer = await Swal.fire({ icon: 'warning', title: '¿Cerrar nómina definitiva?', text: 'Se congelarán las inscripciones confirmadas y se detendrán las promociones de lista de espera.', showCancelButton: true, confirmButtonText: 'Cerrar nómina', cancelButtonText: 'Cancelar', focusCancel: true });
             if (!answer.isConfirmed) return;
-            setSaving(true);
+            setLoadingMessage('Guardando nómina definitiva…'); setSaving(true);
             const result = await finalizeParticipants(draft.id);
             const next = { ...draft, participantsFinalizedAt: result.finalizedAt };
             keep(next); save(next); setRegistrationSummary(null);
           } catch {
             setRegistrationSummary(null);
+            setSaving(false);
             await Swal.fire({ icon: 'warning', title: 'Cierre definitivo no confirmado', text: 'Consulta el resumen actualizado. El servidor puede haber rechazado el cierre por cambios en las inscripciones.' });
           } finally { savingRef.current = false; setSaving(false); }
         }}>Cerrar nómina definitiva</button>}
@@ -337,7 +346,7 @@ export default function AdminTournaments() {
         Cupo {change.slot} · {change.outgoing} → {change.incoming} ({change.kind}) · {change.reason}
       </li>)}</ul></section>}
     </>}
-    </>}
+    </>)}
   </main>;
 }
 
