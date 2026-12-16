@@ -16,7 +16,7 @@ export default function ScheduleDate({ label, value, min, max, disabled = false,
       selected={value ? DateTime.fromISO(value).toJSDate() : null}
       minDate={min ? DateTime.fromISO(min).toJSDate() : undefined} maxDate={max ? DateTime.fromISO(max).toJSDate() : undefined}
       onChange={date => { if (date) onSelect(DateTime.fromJSDate(date).toISODate()!); else if (clearable) onSelect(''); }}
-      calendarClassName="mbf-calendar" popperClassName="mbf-calendar-popper" wrapperClassName="mbf-datepicker-wrapper"
+      calendarClassName="mbf-calendar" popperClassName={clearable ? "mbf-calendar-popper ctq-config-calendar-popper" : "mbf-calendar-popper"} wrapperClassName="mbf-datepicker-wrapper"
       popperPlacement="bottom-start" popperModifiers={[shift({ padding: 8, crossAxis: true })]}
       previousMonthAriaLabel="Mes anterior" nextMonthAriaLabel="Mes siguiente"
       previousMonthButtonLabel="Mes anterior" nextMonthButtonLabel="Mes siguiente"

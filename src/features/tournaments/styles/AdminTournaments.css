@@ -301,3 +301,15 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
 .ctq-tournament-loading::backdrop { background: rgba(5,15,28,.68); }
 .ctq-tournament-loading .app-loader { min-height: 0; height: auto; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .ctq-tournament-loading .app-loader-text { margin: 0; text-align: center; }
+
+/* Configuration date picker: keep the full month visible without clipping. */
+.mbf-calendar-popper.ctq-config-calendar-popper { max-height: none; overflow: visible; }
+.ctq-config-calendar-popper .mbf-calendar { width: min(282px, calc(100vw - 24px)); }
+.ctq-config-calendar-popper .mbf-calendar .react-datepicker__day-name,
+.ctq-config-calendar-popper .mbf-calendar .react-datepicker__day { width: calc(100% / 7); height: 38px; line-height: 38px; }
+.ctq-config-calendar-popper .mbf-calendar .react-datepicker__week,
+.ctq-config-calendar-popper .mbf-calendar .react-datepicker__day-names { display: flex; }
+.ctq-tournaments .ctq-config-calendar-popper .mbf-calendar button.react-datepicker__navigation { border: 0; padding: 0; background: transparent; }
+@media (max-height: 380px) {
+  .mbf-calendar-popper.ctq-config-calendar-popper { max-height: calc(100dvh - 16px); overflow-y: auto; }
+}
