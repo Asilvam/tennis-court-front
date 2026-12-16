@@ -1,3 +1,4 @@
+import TournamentSportRoster from './components/TournamentSportRoster';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPen, faTrash } from '@fortawesome/free-solid-svg-icons';
 import EnrollmentPaymentDialog from './components/EnrollmentPaymentDialog';
@@ -18,7 +19,7 @@ import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import ResultDialog from './components/ResultDialog';
 import { useEffect, useRef, useState } from 'react';
-import { cancelAdminEnrollment, publishTournament, updateTournament, createTournament, deleteTournament, validateTournamentDeletion, listTournaments, renameTournament, closeRegistration, finalizeParticipants, listAdminEnrollments, type AdminEnrollment } from './services/tournamentApi';
+import { loadClubRanking, findClubRanking, type ClubRanking, cancelAdminEnrollment, publishTournament, updateTournament, createTournament, deleteTournament, validateTournamentDeletion, listTournaments, renameTournament, closeRegistration, finalizeParticipants, listAdminEnrollments, type AdminEnrollment } from './services/tournamentApi';
 import TournamentLoadingModal from './components/TournamentLoadingModal';
 import { loadSportState, saveSportState, sportData } from './services/sportStateApi';
 import Swal from 'sweetalert2';
@@ -75,6 +76,15 @@ export default function AdminTournaments() {
   const [paymentEdit, setPaymentEdit] = useState<AdminEnrollment | null>(null);
   const [enrollmentRefresh, setEnrollmentRefresh] = useState(0);
   const enrollmentId = screen === 'detail' && draft?.published ? draft.id : undefined;
+  const [clubRanking, setClubRanking] = useState<ClubRanking | null>(null);
+  const [rankingFailed, setRankingFailed] = useState(false);
+  useEffect(() => {
+    setClubRanking(null); setRankingFailed(false);
+    if (!enrollmentId) return;
+    const controller = new AbortController();
+    void loadClubRanking(controller.signal).then(value => { if (!controller.signal.aborted) setClubRanking(value); }).catch(() => { if (!controller.signal.aborted) setRankingFailed(true); });
+    return () => controller.abort();
+  }, [enrollmentId, enrollmentRefresh]);
   const enrollmentCapacity = draft?.capacity ?? 0;
   const enrollmentClosed = draft?.registrationClosedAt;
   const enrollmentFinalized = draft?.participantsFinalizedAt;
@@ -345,7 +355,7 @@ export default function AdminTournaments() {
         {enrollmentError && <p role="alert">No se pudieron consultar las inscripciones. <button type="button" onClick={() => setEnrollmentRefresh(value => value + 1)}>Reintentar</button></p>}
         {enrollmentRows?.id === draft.id && (enrollmentRows.rows.length === 0 ? <p className="ctq-enrollment-empty" role="status">Todavía no hay inscritos.</p> :
           <div style={{ overflowX: 'auto' }}><table className="ap-table ctq-enrollment-table"><thead><tr><th>Participantes</th><th>Pago</th><th>Medio de pago</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-            {enrollmentRows.rows.map(row => <tr key={row._id}><td><div className="ctq-enrollment-person"><span className="ctq-enrollment-avatar" aria-hidden="true">{(row.teamName || row.participants[0]?.name || '?').trim().split(/\s+/).slice(0,2).map(word => word[0]).join('').toUpperCase()}</span><div>{row.teamName ? row.teamName + ' · ' : ''}{row.participants.map(player => player.name).join(', ')}<small>{[...new Set(row.participants.map(player => player.category).filter(Boolean))].map(category => 'Categoría ' + category).join(' · ')}</small></div></div></td>
+            {enrollmentRows.rows.map(row => <tr key={row._id}><td><div className="ctq-enrollment-person"><span className="ctq-enrollment-avatar" aria-hidden="true">{(row.teamName || row.participants[0]?.name || '?').trim().split(/\s+/).slice(0,2).map(word => word[0]).join('').toUpperCase()}</span><div>{row.teamName ? row.teamName + ' · ' : ''}{row.participants.map(player => player.name).join(', ')}<small>{row.participants.map((player, index) => { const rank = findClubRanking(clubRanking, player); return <span key={index} style={{ display: 'block' }}>{row.participants.length > 1 ? player.name + ' · ' : ''}{player.category ? 'Categoría ' + player.category : 'Sin categoría'}{rank ? ' · Ranking #' + rank.rank : clubRanking ? ' · Sin ranking CTQ' : rankingFailed ? ' · Ranking no disponible' : ''}</span>; })}</small></div></div></td>
               <td><span className={'ctq-enrollment-payment ctq-payment-' + row.payment.status.toLowerCase()}>{({ PENDING: 'Pendiente', CONFIRMED: 'Pagado', REVIEW_REQUIRED: 'En revisión', REVERSED: 'Revertido' } as Record<string, string>)[row.payment.status] ?? row.payment.status}</span><small className="ctq-enrollment-price">{new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(row.payment.amount)}</small></td>
               <td>{row.payment.method === 'BANK_TRANSFER' ? 'Transferencia' : row.payment.method === 'MERCADO_PAGO' ? 'Mercado Pago' : '—'}</td>
               <td>{{ ACTIVE: 'Activa', WAITLISTED: 'Lista de espera', CANCELLED: 'Cancelada', EXPIRED: 'Expirada' }[row.status]}</td><td><div className="ctq-enrollment-actions"><button className="ctq-enrollment-edit" aria-label="Gestionar pago" title="Gestionar pago" type="button" disabled={enrollmentLoading || saving || !!draft.participantsFinalizedAt || row.status !== 'ACTIVE' || row.payment.amount <= 0 || !['PENDING','CONFIRMED'].includes(row.payment.status)} onClick={() => setPaymentEdit(row)}><FontAwesomeIcon icon={faPen} /></button><button className="ctq-enrollment-edit ctq-enrollment-cancel" type="button" title="Cancelar inscripción" aria-label={'Cancelar inscripción de ' + row.participants.map(p => p.name).join(', ')} disabled={draft.drawn || enrollmentLoading || saving || pending || !['ACTIVE','WAITLISTED'].includes(row.status)} onClick={async () => {
@@ -414,7 +424,7 @@ export default function AdminTournaments() {
           const config = positionsFromRoster(rows, modality, draft.category ?? '', draft.format, groups, qualifiers, bestNext, draft.teamFormat?.rosterSize);
           void persistChampionship({ ...draft, groups: config.groups, qualifiers: config.qualifiers, bestNext: config.bestNext, slots: config.slots, doubles: modality === 'DOUBLES', pairNamesInitialized: modality === 'DOUBLES', teamSeedsInitialized: modality === 'TEAMS' });
         })} />}
-        {view === 'players' && !draft.slots.length && !draft.participantsFinalizedAt && <p>Capacidad máxima: {draft.capacity}. El cuadro se configurará después del cierre de inscripciones.</p>}
+        {view === 'players' && draft.published && !draft.drawn && !draft.slots.length && <TournamentSportRoster rows={enrollmentRows?.id === draft.id ? enrollmentRows?.rows ?? [] : []} capacity={draft.capacity} ranking={clubRanking} rankingFailed={rankingFailed} loading={enrollmentLoading} failed={enrollmentError} finalized={!!draft.participantsFinalizedAt} />}
         {view === 'players' && !!draft.slots.length && <><div className="ctq-participant-save" aria-live="polite">{pending ? <><span>{participantSaving ? 'Guardando participantes…' : 'Cambios sin guardar. Guarda o descarta antes de salir o sortear.'}</span><button type="button" disabled={participantSaving} onClick={() => setParticipantEdit(null)}>Descartar cambios</button><button type="button" className="ap-primary" disabled={participantSaving} onClick={() => { if (participantEdit) void persistChampionship(participantEdit, true); }}>Guardar participantes</button></> : <span>Participantes guardados</span>}</div><fieldset className="ctq-participant-edit" disabled={participantSaving}><TournamentParticipants draft={participantEdit ?? draft} save={next => { if (!savingRef.current) setParticipantEdit(next); }} action={action} played={played} replacing={!!replacement} onRename={(index, player) => { setReplacement({ mode: 'rename', index, player, reason: '' }); }} onReplace={index => { setReplacement({ mode: 'alternate', index, player: blank(), reason: '' }); }} /></fieldset></>}
         {view === 'matches' && draft.drawn && <TournamentFixture {...draft} drawId={draft.id ?? 'local'} assignments={savedTurns(draft.id ?? 'local')}
           onDecision={decision => recordDecision(draft,decision)}

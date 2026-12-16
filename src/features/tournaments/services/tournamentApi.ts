@@ -194,3 +194,12 @@ export async function cancelAdminEnrollment(id: string, enrollmentId: string) {
   if (data.status !== 'CANCELLED') throw Error('Cancelación no confirmada.');
   return data;
 }
+
+export type ClubRanking = Record<string, { id: string; rank: number; puntos: number }[]>;
+export async function loadClubRanking(signal: AbortSignal): Promise<ClubRanking> {
+  const { data } = await axios.get<ClubRanking>(`${import.meta.env.VITE_API_URL}/match-ranking/ranking`, { signal });
+  return data;
+}
+export function findClubRanking(ranking: ClubRanking | null, player: AdminEnrollment['participants'][number]) {
+  return ranking?.[player.category ?? '']?.find(row => row.id.toLowerCase() === player.email.toLowerCase());
+}
