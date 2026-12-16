@@ -9,8 +9,8 @@ import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import PickerField from './components/PickerField';
 import ResultDialog from './components/ResultDialog';
-import { useRef, useState } from 'react';
-import { createTournament } from './services/tournamentApi';
+import { useEffect, useRef, useState } from 'react';
+import { createTournament, listTournaments } from './services/tournamentApi';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { saveSportState } from './services/sportStateApi';
 import Swal from 'sweetalert2';
@@ -36,6 +36,7 @@ export default function AdminTournaments() {
   const [creating, setCreating] = useState(false);
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
+  const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [draft, setDraft] = useState(restore);
   const [draws, setDraws] = useState(storedDraws);
   const [showSchedule, setShowSchedule] = useState(false);
@@ -44,6 +45,23 @@ export default function AdminTournaments() {
   const [view, setView] = useState<'players' | 'matches'>('players');
   const [replacement, setReplacement] = useState<Replacement | null>(null);
   const [renameTitle, setRenameTitle] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void listTournaments(controller.signal).then(remote => {
+      if (controller.signal.aborted) return;
+      const ids = new Set(remote.map(item => item.id));
+      const current = restore();
+      const local = [...storedDraws(), ...(current ? [current] : [])];
+      const merged = [...new Map(local.filter(item => !ids.has(item.id)).map(item => [item.id ?? 'local', item])).values(), ...remote];
+      saveDraws(merged); setDraws(merged);
+      const active = current && remote.find(item => item.id === current.id);
+      if (active) { saveDraft(active); setDraft(active); }
+      setScreen(merged.length ? 'list' : 'new');
+    }).catch(() => {
+      if (!controller.signal.aborted) void Swal.fire({ icon: 'warning', title: 'Campeonatos', text: 'No se pudo consultar el servidor. Se conservan los borradores locales.' });
+    }).finally(() => { if (!controller.signal.aborted) setLoadingCatalog(false); });
+    return () => controller.abort();
+  }, []);
   const resetForm = (open: boolean) => {
     setReplacement(null); setView('players'); setScreen(open ? 'new' : 'list');
   };
@@ -134,6 +152,7 @@ export default function AdminTournaments() {
     }
     edit({ item, id, game });
   };
+  if (loadingCatalog) return <main className="admin-membership-payments ctq-tournaments" aria-busy="true"><LoadingSpinner label="Cargando campeonatos" /></main>;
   if (saving) return <main className="admin-membership-payments ctq-tournaments" aria-busy="true"><LoadingSpinner label="Guardando campeonato" /></main>;
   return <main className="admin-membership-payments ctq-tournaments">
     <header className="ap-header"><h1>Campeonatos CTQ</h1></header>
