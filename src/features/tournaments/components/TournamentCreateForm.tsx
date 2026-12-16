@@ -4,7 +4,9 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck } from '@fortawesome/free-solid-svg-icons';
 import PickerField from './PickerField';
 import TournamentRegistrationFields from './TournamentRegistrationFields';
-import type { Draft, RegistrationConfig } from '../types';
+import TeamCompositionFields from './TeamCompositionFields';
+import { validateTeamComposition } from '../domain/teamComposition';
+import type { Draft, RegistrationConfig, TeamComposition } from '../types';
 import { fixture, formatDisplayName, initialTeams, initialPairs, initialPlayers, tournamentCategories, tournamentDefaults, type Format, type TeamFormat } from '../domain/tournamentDraw';
 import { validateQualifiers, maxDirect, finalPreview } from '../domain/roundRobin';
 
@@ -23,6 +25,7 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
   const [registration, setRegistration] = useState<RegistrationConfig>({ enabled: false, allowExternal: false, memberFee: 0, externalFee: 0, paymentMethods: [] });
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
+  const [composition, setComposition] = useState<TeamComposition>({ mode: 'MIXED', allowedCategories: [] });
   const teams = mode === 'teams';
   return <form className="ctq-tournaments-create" onSubmit={event => {
       event.preventDefault();
@@ -38,13 +41,14 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
         if (startsAt && endsAt && startsAt > endsAt) throw Error('Revisa las fechas del campeonato.');
         if (registration.enabled && registration.opensAt && registration.closesAt && registration.opensAt >= registration.closesAt) throw Error('Revisa las fechas de inscripción.');
         if (registration.enabled && (registration.memberFee > 0 || registration.allowExternal && registration.externalFee > 0) && !registration.paymentMethods.length) throw Error('Selecciona un medio de pago.');
+        if (teams) validateTeamComposition(composition, teamFormat.rosterSize);
         const entrants = teams ? initialTeams(slots, teamFormat) : mode === 'doubles' ? initialPairs(slots) : initialPlayers(slots);
         onCreate({ id: crypto.randomUUID(), title: formatDisplayName(title), format, groups: format === 'rr' ? groups : 1,
           qualifiers: format === 'rr' ? qualifiers : 0,
           bestNext: format === 'rr',
           slots: entrants, drawn: false, changes: [], scoring, category, visibility, registration, startsAt: startsAt || undefined, endsAt: endsAt || undefined,
           pairNamesInitialized: mode === 'doubles' || undefined,
-          teamFormat: teams ? teamFormat : undefined, teamSeedsInitialized: teams || undefined, doubles: mode === 'doubles' || undefined });
+          teamComposition: teams ? composition : undefined, teamFormat: teams ? teamFormat : undefined, teamSeedsInitialized: teams || undefined, doubles: mode === 'doubles' || undefined });
       });
     }}>
       <h2>Nuevo campeonato</h2>
@@ -78,6 +82,7 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
         <label>Dobles por serie<input type="number" min="0" max="9" required value={teamFormat.doubles}
           onChange={event => setTeamFormat({ ...teamFormat, doubles: Number(event.target.value) })} /></label>
       </div>}
+      {teams && <TeamCompositionFields value={composition} onChange={setComposition} rosterSize={teamFormat.rosterSize} />}
       <h3>Reglas de puntuación</h3>
       <div className="ctq-tournaments-fields">
         <PickerField label="Juegos por set" value={String(scoring.gamesPerSet)}

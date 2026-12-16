@@ -12,7 +12,9 @@ export type RegistrationConfig = {
   externalFee: number;
   paymentMethods: ('MERCADO_PAGO' | 'BANK_TRANSFER')[];
 };
+export type TeamComposition = { mode: 'SINGLE' | 'MIXED' | 'QUOTA'; allowedCategories: string[]; quotas?: { category: string; count: number }[] };
 export type Draft = {
+  teamComposition?: TeamComposition;
   visibility?: 'PUBLIC' | 'MEMBERS';
   registration?: RegistrationConfig;
   startsAt?: string;
