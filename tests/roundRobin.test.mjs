@@ -11,7 +11,7 @@ test('RR preview reflects group count, final rounds and byes', () => {
   assert.match(finalPreview(2,0), /tabla de posiciones/);
   assert.match(finalPreview(2,1), /2 clasificados · Final directa/);
   assert.match(finalPreview(2,2), /4 clasificados · Semifinales y final/);
-  assert.match(finalPreview(3,2), /Cuartos, semifinales y final · 2 pases libres/);
+  assert.match(finalPreview(3,2), /Cuartos, semifinales y final · 2 BYE/);
 });
 function complete(d) {
   for (const m of championshipMatches(d)) {
@@ -197,4 +197,34 @@ test('super tie-break is a set not ten games, WO has no invented games, team rub
   assert.equal(standings(d)[0].rows[0].games,0);
   d.series={1:[{side:1},{side:0},{side:1}]};
   assert.equal(standings(d)[0].rows[0].sets,2);
+});
+
+test('four-game and nine-game championships count completed sets and tiebreak sets in group standings', () => {
+  for (const [gamesPerSet, score] of [[4,'4-2, 3-4(5), 4-0'], [9,'9-7, 8-9(5), 9-4']]) {
+    const d = {...draw(2,1,0), scoring:{gamesPerSet,bestOf:3,tieBreakPoints:7,decidingSet:'FULL_SET',noAd:false}};
+    const match = championshipMatches(d)[0];
+    const [a,b] = match.slots;
+    d.results[match.id] = {winner:a,score};
+    const table = standings(d)[0];
+    assert.equal(table.complete,true);
+    assert.deepEqual(table.rows.map(row=>[row.slot,row.sets,row.lostSets]),[[a,2,1],[b,1,2]]);
+    assert.equal(championshipFinish(d)[0].champion,d.slots[a].name);
+  }
+});
+
+test('retirement does not count an unfinished long set as a completed set', () => {
+  const d = {...draw(2,1,0),scoring:{gamesPerSet:9,bestOf:3,tieBreakPoints:7,decidingSet:'FULL_SET',noAd:false}};
+  const match = championshipMatches(d)[0];
+  const [a,b] = match.slots;
+  d.results[match.id] = {winner:b,score:'9-4, 3-7 RET'};
+  const table = standings(d)[0];
+  assert.deepEqual(table.rows.map(row=>[row.slot,row.sets,row.lostSets]),[[b,0,1],[a,1,0]]);
+});
+
+test('decisive super tiebreak counts as a set but not as games', () => {
+  const d = {...draw(2,1,0),scoring:{gamesPerSet:4,bestOf:3,tieBreakPoints:7,decidingSet:'SUPER_TIEBREAK',noAd:false}};
+  const match = championshipMatches(d)[0];
+  const [a,b] = match.slots;
+  d.results[match.id] = {winner:a,score:'4-1, 1-4, [10-8]'};
+  assert.deepEqual(standings(d)[0].rows.map(row=>[row.slot,row.sets,row.lostSets,row.games,row.lostGames]),[[a,2,1,5,5],[b,1,2,5,5]]);
 });

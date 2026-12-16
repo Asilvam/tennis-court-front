@@ -65,3 +65,16 @@ test('suspension preserves an unfinished score without a winner and allows resum
   assert.equal(partialScore(state),null);
   assert.equal(evaluateScore(state).result.side,0);
 });
+
+test('official short and long sets validate using their own tiebreak thresholds', () => {
+  for (const target of [4,9]) {
+    const config = {gamesPerSet:target,bestOf:1,tieBreakPoints:7,decidingSet:'FULL_SET',noAd:false};
+    const state = blankScore(config);
+    state.sets[0] = [String(target),String(target-1)];
+    assert.equal(evaluateScore(state,config).result,null);
+    state.breaks[0] = ['7','5'];
+    assert.equal(evaluateScore(state,config).result.score,`${target}-${target-1}(5)`);
+    state.sets[0] = [String(target-1),String(target-2)];
+    assert.equal(evaluateScore(state,config).result,null);
+  }
+});

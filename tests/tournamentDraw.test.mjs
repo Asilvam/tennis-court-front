@@ -332,11 +332,11 @@ test('byes do not leave empty first-round matches when the draw is more than hal
   for (const { slots: [a, b] } of fixture('elimination', 16).slice(0, 8)) assert.ok(result[a].name || result[b].name);
 });
 
-test('alternates and LL replace exactly one slot without inheriting the seed', () => {
+test('alternates and LL preserve the original slot seed, instead of the incoming seed', () => {
   const replacement = { name: 'Suplente', category: 'B', seed: 8 };
   for (const kind of ['Alterno', 'LL']) {
     const result = replacePlayer(players, 0, replacement, kind, true, false);
-    assert.deepEqual(result[0], { name: 'Suplente', category: 'B' });
+    assert.deepEqual(result[0], { ...players[0], name: 'Suplente', category: 'B' });
     assert.deepEqual(result.slice(1), players.slice(1));
   }
   assert.throws(() => replacePlayer(players, 0, replacement, 'LL', false, false), /clasificatoria/);

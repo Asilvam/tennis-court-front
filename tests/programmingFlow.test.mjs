@@ -127,3 +127,21 @@ test('a full day cannot push a later RR round or final ahead of a pending group 
   const games = [game('a'),game('b'),game('c',2),game('f',3,true)];
   assert.deepEqual(api.proposeSchedule(games,[turn(20),turn(21),turn(22)],[],0),{a:turn(20)});
 });
+
+test('suspended match in agenda uses the scoring format and keeps its stable id when resumed', async () => {
+  const code = await build({entryPoints:['src/features/tournaments/domain/tournamentSchedule.ts'],bundle:true,write:false,format:'esm'});
+  const {scheduleMatches} = await import('data:text/javascript;base64,'+Buffer.from(code.outputFiles[0].text).toString('base64'));
+  for (const gamesPerSet of [4,9]) {
+    const scoring = {gamesPerSet,bestOf:3,tieBreakPoints:7,decidingSet:'FULL_SET',noAd:false};
+    const d = {id:'s',title:'Prueba',category:'3',drawn:true,format:'elimination',groups:1,scoring,
+      slots:[{name:'Ana',category:'3'},{name:'Berta',category:'3'}],results:{},
+      suspended:{'1:0':{sets:[[String(gamesPerSet),'1'],['2','1'],['','']],breaks:[['',''],['',''],['','']],superTie:false,ending:'normal',loser:''}}};
+    const [match] = scheduleMatches(d);
+    assert.equal(match.id,'s:1:0');
+    assert.match(match.label,new RegExp('Suspendido · '+gamesPerSet+'-1, 2-1'));
+    assert.equal(match.score,undefined);
+    const [resumed] = scheduleMatches({...d,suspended:{},results:{1:{winner:0,score:gamesPerSet+'-1, '+gamesPerSet+'-2'}}});
+    assert.equal(resumed.id,match.id);
+    assert.equal(resumed.score,gamesPerSet+'-1, '+gamesPerSet+'-2');
+  }
+});

@@ -1,8 +1,10 @@
 import { fixture, resolveMatches } from './tournamentDraw';
 import type { Format, Match, Player, Results, TeamGame } from './tournamentDraw';
+import { completedSet, type ScoringConfig } from './tennisScore';
 
 type Draw = {
   decisions?: TieDecision[];
+  scoring?: ScoringConfig;
   format: Format; groups: number; slots: Player[]; qualifiers?: number; results?: Results;
   series?: Record<number, TeamGame[]>; tieOrder?: number[]; bestNext?: boolean;
 };
@@ -98,12 +100,11 @@ export function standings(draw: Draw) {
         const parts = set.trim().match(/^(\[?)(\d+)-(\d+)/);
         if (!parts) continue;
         const a = Number(parts[2]), b = Number(parts[3]);
-        const high = Math.max(a,b), low = Math.min(a,b);
         if (!parts[1]) {
           sides[0].games += a; sides[0].lostGames += b;
           sides[1].games += b; sides[1].lostGames += a;
         }
-        if (parts[1] ? high >= 10 && high-low >= 2 : high === 7 || high === 6 && low <= 4) {
+        if (completedSet(a,b,draw.scoring,Boolean(parts[1]))) {
           sides[a > b ? 0 : 1].sets++;
           sides[a > b ? 1 : 0].lostSets++;
         }

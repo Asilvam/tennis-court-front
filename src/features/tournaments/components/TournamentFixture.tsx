@@ -9,13 +9,14 @@ import type { Format, Player, Results, TeamFormat } from '../domain/tournamentDr
 import type { Assignments } from '../domain/mastersSchedule';
 import '../styles/TournamentFixture.css';
 
-import { partialScore, type ScoreSheet } from '../domain/tennisScore';
+import { partialScore, type ScoreSheet, type ScoringConfig } from '../domain/tennisScore';
 export default function TournamentFixture(props: {
   qualifiers?: number; doubles?: boolean; tieOrder?: number[]; finalOnly?: boolean;
   bestNext?: boolean;
   decisions?: TieDecision[];
   onDecision?: (decision: TieDecision) => void;
   suspended?: Record<string, ScoreSheet>;
+  scoring?: ScoringConfig;
   title: string; drawId: string; slots: Player[]; format: Format; groups: number; results?: Results; teamFormat?: TeamFormat; assignments: Assignments; onResult?: (id: number, game: number) => void; series?: Record<number, import('../domain/tournamentDraw').TeamGame[]>;
 }) {
   const { title, drawId, slots, format, results = {}, teamFormat, assignments, onResult, series, suspended, qualifiers = 0 } = props;
@@ -108,6 +109,7 @@ export default function TournamentFixture(props: {
                   const t = assignments[`${drawId}:${m.id}:${i}`];
                   const score = teamFormat ? series?.[m.id]?.[i]?.score : results[m.id]?.score;
                   const partial = suspended?.[m.id + ':' + i];
+                  const partialLabel = partial ? partialScore(partial, props.scoring) : null;
                   const state = score ? 'Finalizado' : partial ? 'Suspendido' : m.participants.some(p => p === null) ? 'BYE' : preview || !m.participants.every(p => typeof p === 'number') ? 'Por definir' : t ? 'Programado' : 'Sin programar';
                   const action = partial ? 'Reanudar partido' : score ? 'Editar resultado' : 'Ingresar resultado';
                   return <div key={i} className={game ? 'fixture-game' : undefined}>
@@ -115,7 +117,7 @@ export default function TournamentFixture(props: {
                     <small className="fixture-game-state">{state}</small>
                     {t && <small>{t.date.split('-').reverse().slice(0,2).join('/')} · {t.time.split('-')[0]} · {t.court}</small>}
                     {score && <strong>{score}</strong>}
-                    {partial && <small>Suspendido · {partialScore(partial)}</small>}
+                    {partialLabel && <small>Marcador parcial · {partialLabel}</small>}
                     {!preview && onResult && m.participants.every(p => typeof p === 'number') &&
                       <button type="button" className="fixture-pencil" title={action}
                         aria-label={action + ' · ' + (game || 'Partido') + ' ' + m.id}

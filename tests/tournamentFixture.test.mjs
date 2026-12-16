@@ -70,3 +70,16 @@ test('completed RR displays qualifiers, crossed final and champion', () => {
   assert.match(html,/champion[\s\S]*Paz/);
   assert.match(html,/Subcampeón[\s\S]*Ana[\s\S]*Marcador de la final[\s\S]*6-3, 6-3/);
 });
+
+test('fixture shows the partial score using the championship scoring format', () => {
+  for (const gamesPerSet of [4,9]) {
+    const html=renderToStaticMarkup(createElement(mod.exports.default,{
+      title:'Prueba',drawId:'s',format:'elimination',groups:1,assignments:{},onResult:()=>{},
+      slots:[{name:'Ana',category:'3'},{name:'Berta',category:'3'}],
+      scoring:{gamesPerSet,bestOf:3,tieBreakPoints:7,decidingSet:'FULL_SET',noAd:false},
+      suspended:{'1:0':{sets:[[String(gamesPerSet),'1'],['2','1'],['','']],breaks:[['',''],['',''],['','']],superTie:false,ending:'normal',loser:''}},
+    }));
+    assert.match(html,new RegExp('Marcador parcial · '+gamesPerSet+'-1, 2-1'));
+    assert.match(html,/aria-label="Reanudar partido · Partido 1"/);
+  }
+});

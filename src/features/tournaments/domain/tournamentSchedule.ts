@@ -40,12 +40,17 @@ export function scheduleMatches(draft: Draft): ScheduleMatch[] {
     });
     const label = match.participants.map((slot, i) => slot === undefined ? `Ganador ${match.winners![i]}` : pending ? preview!.names[slot!] : draft.slots[slot!].name).join(' vs. ');
     const prefix = [draft.title, draft.category, label].filter(Boolean).join(' · ');
-    const suspended = (i: number) => draft.suspended?.[match.id + ':' + i];
+    const suspended = (i: number) => {
+      const sheet = draft.suspended?.[match.id + ':' + i];
+      if (!sheet) return '';
+      const score = partialScore(sheet, draft.scoring);
+      return score ? 'Suspendido · ' + score : 'Suspendido';
+    };
     const entries = (draft.teamFormat ? seriesGames(draft.teamFormat) : ['']).flatMap((game, i) =>
       [{
         matchId: match.id, gameIndex: i, score: draft.teamFormat ? draft.series?.[match.id]?.[i]?.score : results[match.id]?.score,
         id: `${draft.id ?? 'local'}:${match.id}:${i}`,
-        label: [prefix, game, suspended(i) && 'Suspendido · ' + partialScore(suspended(i)!)].filter(Boolean).join(' · '),
+        label: [prefix, game, suspended(i)].filter(Boolean).join(' · '),
         stage: [match.group !== undefined ? `Grupo ${match.group + 1}` : '',
           match.group === undefined ? (draft.format === 'rr' && lastRound - match.round === 2 ? 'Cuartos' : matchRoundLabel('elimination', 2 ** lastRound, match.round))
             : matchRoundLabel(draft.format, draft.slots.length, match.round),

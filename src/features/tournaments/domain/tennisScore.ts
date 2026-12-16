@@ -26,6 +26,18 @@ function finished(a: number, b: number, target: number) {
   return a >= target && a === Math.max(target, b + 2);
 }
 
+// The completed-set rule is shared with group standings, including tiebreak sets.
+export function completedSet(a: number, b: number, config?: ScoringConfig, superTie = false): boolean {
+  if (![a,b].every(value => Number.isInteger(value) && value >= 0)) return false;
+  const high = Math.max(a,b), low = Math.min(a,b);
+  if (superTie) return finished(high, low, 10);
+  const target = config?.gamesPerSet ?? 6;
+  const tieAt = target === 6 ? 6 : target - 1;
+  return high === target && low <= target - 2
+    || high === tieAt + 1 && low === tieAt
+    || target === 6 && high === 7 && low === 5;
+}
+
 export function evaluateScore(sheet: ScoreSheet, config?: ScoringConfig) {
   const bestOf = config?.bestOf ?? 3;
   const required = Math.floor(bestOf / 2) + 1;
@@ -62,7 +74,7 @@ export function evaluateScore(sheet: ScoreSheet, config?: ScoringConfig) {
       if (!points.every(v => /^(0|[1-9]\d{0,2})$/.test(v)) || !finished(+points[side], +points[1-side], tiePoints))
         return fail('Revisa el tie-break del set ' + (i+1) + ': desde ' + tiePoints + ' puntos, con dos de ventaja y el mismo ganador.');
       label += '(' + points[1-side] + ')';
-    } else if (!(high === target && low <= target - 2 || tieAt === target && high === target + 1 && low === target - 1)) {
+    } else if (!completedSet(a,b,config)) {
       if (retired && last && (high < target || tieAt === target && high === target && low >= target - 1 && low <= target)) {
         parts.push(label);
         break;
