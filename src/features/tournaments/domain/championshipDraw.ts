@@ -22,12 +22,20 @@ export function drawChampionship(draft: Draft, random = Math.random): Draft {
   const registered = draft.slots.map((player, registrationOrder) => ({ ...player, registrationOrder: player.registrationOrder ?? registrationOrder + 1 }));
   const slots = draft.teamFormat ? draw(draft.format, registered, draft.groups, random)
     : draft.doubles ? drawDoubles(draft.format, registered, draft.groups, draft.category ?? '', random)
-      : drawSingles(draft.format, registered, draft.groups, draft.category ?? '');
+      : drawSingles(draft.format, registered, draft.groups, draft.category ?? '', random);
   const expected = new Set(registered.filter(player => player.name.trim()).map(player => player.enrollmentId));
   const actual = slots.filter(player => player.name.trim());
   if (actual.length !== expected.size || actual.some(player => !expected.delete(player.enrollmentId)))
     throw Error('El sorteo no conserva la nómina definitiva.');
   if (draft.format === 'elimination' && slots.some((player, index) => index % 2 === 0 && !player.name.trim() && !slots[index + 1].name.trim()))
     throw Error('El sorteo contiene un partido sin participantes.');
+  if (draft.format === 'rr') {
+    const groupSize = slots.length / draft.groups;
+    for (let group = 0; group < draft.groups; group++) {
+      const members = slots.slice(group * groupSize, (group + 1) * groupSize);
+      if (members.length !== groupSize || members.some(player => !player.name.trim()))
+        throw Error('El sorteo contiene un grupo incompleto.');
+    }
+  }
   return { ...draft, slots, drawn: true };
 }

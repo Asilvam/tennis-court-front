@@ -246,9 +246,15 @@ export function draw(format: Format, slots: Player[], groups: number, random = M
   const result: (Player | undefined)[] = Array.from({ length: slots.length });
   const place = (i: number, p: Player) => { result[i] = p; };
   if (format === 'rr') {
+    const groupSize = slots.length / groups;
     const groupOrder = shuffle(Array.from({ length: groups }, (_, i) => i), random);
     const spread = shuffle(players.filter(p => p.seed === undefined), random);
-    [...seeds, ...spread].forEach((p, i) => place(groupOrder[i % groups] * (slots.length / groups) + Math.floor(i / groups), p));
+    const ordered = [...seeds, ...spread];
+    // Alternate the direction of each seed band to balance the groups.
+    for (let band = 0; band < groupSize; band++) {
+      const destinations = band % 2 === 0 ? groupOrder : [...groupOrder].reverse();
+      destinations.forEach((group, index) => place(group * groupSize + band, ordered[band * groups + index]));
+    }
   } else {
     let order = [1, 2];
     while (order.length < slots.length) order = order.flatMap(seed => [seed, order.length * 2 + 1 - seed]);
