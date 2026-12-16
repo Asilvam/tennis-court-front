@@ -353,3 +353,22 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
 .ctq-enrollment-dialog .ctq-player-option:hover,.ctq-enrollment-dialog .ctq-payment-options button[aria-pressed=true] { border-color:#80d5ff; background:#254760; }
 .ctq-payment-options { display:grid; gap:8px; }
 .ctq-enrollment-dialog button:focus-visible,.ctq-enrollment-dialog input:focus-visible { outline:2px solid #80d5ff; outline-offset:2px; }
+
+/* Floating picker stays inside the native dialog's top layer, outside normal layout. */
+.ctq-enrollment-dialog .ctq-player-panel {
+  position: fixed;
+  z-index: 20;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 45%);
+  border-color: #80d5ff;
+}
+.ctq-enrollment-dialog .ctq-player-results {
+  min-height: 0;
+  max-height: 250px;
+  overflow-y: auto;
+}
+.ctq-enrollment-dialog .ctq-player-panel > input { flex-shrink: 0; }
