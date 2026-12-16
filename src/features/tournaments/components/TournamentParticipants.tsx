@@ -14,7 +14,7 @@ export default function TournamentParticipants({ ranking, enrollments, draft, sa
   const [seedCount, setSeedCount] = useState(2);
   const rankFor = (player: Player) => {
     const entry = enrollments.find(row => row._id === player.enrollmentId);
-    return entry?.participants.length === 1 ? findClubRanking(ranking, entry.participants[0]) : undefined;
+    return entry?.participants.length === 1 && entry.participants[0].name.trim().toLowerCase() === player.name.trim().toLowerCase() ? findClubRanking(ranking, entry.participants[0]) : undefined;
   };
   const ranked = draft.slots.flatMap((player, index) => {
     const rank = rankFor(player);
@@ -23,6 +23,8 @@ export default function TournamentParticipants({ ranking, enrollments, draft, sa
   const canSuggest = locked && !draft.drawn && !draft.teamFormat && !draft.doubles && ranked.length > 0;
   const count = Math.min(seedCount, ranked.length);
   const entries = entriesInRegistrationOrder(draft.slots).filter(({ player }) => !locked || Boolean(player.name.trim()));
+  const unified = locked && !draft.teamFormat && !draft.doubles;
+  const sortedEntries = [...entries].sort((a,b) => (rankFor(a.player)?.rank ?? Infinity) - (rankFor(b.player)?.rank ?? Infinity) || a.player.name.localeCompare(b.player.name, 'es'));
   const complete = (player: Player) => draft.teamFormat
     ? Boolean(player.name.trim()) && player.roster?.length === draft.teamFormat.rosterSize && player.roster.every(member => member.name.trim() && member.category.trim())
     : draft.doubles
@@ -56,10 +58,10 @@ export default function TournamentParticipants({ ranking, enrollments, draft, sa
   };
   return <div className="ctq-participants">
         <section className="ctq-participant-summary" aria-label="Resumen de participantes">
-          <h3>Participantes · {unit}</h3>
+          <h3>{unified ? 'Nómina definitiva' : `Participantes · ${unit}`}</h3>
           <dl><div><dt>{locked ? 'Posiciones del cuadro' : 'Cupos totales'}</dt><dd>{total}</dd></div><div><dt>{locked ? 'Inscritos confirmados' : 'Completados'}</dt><dd>{completed}</dd></div><div><dt>{locked ? 'BYE' : 'Por completar'}</dt><dd>{total - completed}</dd></div></dl>
-          <progress aria-label={locked ? 'Posiciones ocupadas por inscritos' : 'Cupos con datos completos'} max={Math.max(total, 1)} value={completed} />
-          <p role="status">{locked ? `${completed} inscripciones confirmadas · ${total - completed} BYE` : `${completed} de ${total} cupos con datos completos. No equivale a una inscripción confirmada.`}</p>
+          {!unified && <><progress aria-label={locked ? 'Posiciones ocupadas por inscritos' : 'Cupos con datos completos'} max={Math.max(total, 1)} value={completed} />
+          <p role="status">{locked ? `${completed} inscripciones confirmadas · ${total - completed} BYE` : `${completed} de ${total} cupos con datos completos. No equivale a una inscripción confirmada.`}</p></>}
         </section>
         {draft.teamFormat && <section aria-label="Equipos">
           {entries.map(({ player: team, index }) => <details className="ctq-tournaments-team" key={index}>
@@ -106,14 +108,25 @@ export default function TournamentParticipants({ ranking, enrollments, draft, sa
         </section>}
         {canSuggest && <section className="ctq-create-section" aria-label="Sugerencia de cabezas de serie">
           <h3>Cabezas de serie según ranking CTQ</h3>
-          <label>Cantidad <PickerField label="Cantidad de cabezas de serie" hideLabel value={String(count)} options={Array.from({length: ranked.length}, (_, i) => ({ value: String(i+1), label: String(i+1) }))} onChange={value => setSeedCount(Number(value))} /></label>
+          <div className="ctq-seed-toolbar"><div><PickerField label="Cantidad de cabezas de serie" value={String(count)} options={Array.from({length: ranked.length}, (_, i) => ({ value: String(i+1), label: String(i+1) }))} onChange={value => setSeedCount(Number(value))} /></div>
           <button type="button" onClick={() => action(() => {
             const seeds = new Map(ranked.slice(0, count).map((row, index) => [row.index, index + 1]));
             save({ ...draft, slots: draft.slots.map((player, index) => ({ ...player, seed: seeds.get(index) })) });
-          })}>Sugerir según ranking</button>
+          })}>Sugerir según ranking</button></div>
           <p>La sugerencia reemplaza la siembra actual. Puedes modificarla y guardar los participantes antes del sorteo.</p>
         </section>}
-        {!draft.teamFormat && !draft.doubles && <section aria-label="Jugadores">
+        {unified && <section aria-label="Jugadores" className="ctq-sport-roster-table">
+          <table className="ap-table"><thead><tr><th>Jugador</th><th>Categoría</th><th>Ranking</th><th>Puntos</th><th>Cabeza de serie</th>{draft.drawn && <><th>Posición</th><th>Acciones</th></>}</tr></thead>
+          <tbody>{sortedEntries.map(({ player, index }) => {
+            const rank = rankFor(player);
+            return <tr key={index}><td><div className="ctq-enrollment-person"><span className="ctq-enrollment-avatar" aria-hidden="true">{player.name.trim().split(/\s+/).slice(0,2).map(word => word[0]).join('').toUpperCase()}</span><span>{player.name}</span></div></td>
+              <td>{player.category || draft.category || '—'}</td><td>{rank ? '#' + rank.rank : ranking ? 'Sin ranking CTQ' : '—'}</td><td>{rank?.puntos.toLocaleString('es-CL') ?? '—'}</td>
+              <td>{draft.drawn ? player.seed ?? '—' : seedPicker(index, true)}</td>
+              {draft.drawn && <><td>{index + 1}</td><td><div className="ctq-tournaments-player-actions"><button type="button" className="ap-icon" aria-label={'Editar nombre de ' + player.name} disabled={replacing || played.has(index)} onClick={() => onRename(index, player)}><FontAwesomeIcon icon={faPen} /></button><button type="button" className="ap-icon" aria-label={'Reemplazar a ' + player.name} disabled={replacing || played.has(index)} onClick={() => onReplace(index)}><FontAwesomeIcon icon={faUserPen} /></button></div></td></>}
+            </tr>;
+          })}</tbody></table>
+        </section>}
+        {!unified && !draft.teamFormat && !draft.doubles && <section aria-label="Jugadores">
           <div className={`ctq-tournaments-player ctq-tournaments-columns ${draft.drawn ? 'is-drawn' : ''}`} aria-hidden="true">
             <span>N.º</span><span>Jugador</span>{!draft.drawn && <span>Cabeza de serie</span>}
           </div>

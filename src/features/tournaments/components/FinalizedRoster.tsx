@@ -24,6 +24,6 @@ export default function FinalizedRoster({ ranking, rankingFailed, enrollments, i
         const original = enrollments.find(row => row._id === entry.enrollmentId)?.participants[index];
         return { ...player, email: original?.name === player.name && original.category === player.category ? original.email : '' };
       }) }))} capacity={rows.length} ranking={ranking} rankingFailed={rankingFailed} loading={false} failed={false} finalized format={format} />
-      <SportConfiguration count={rows.length} format={format} onSave={(groups, qualifiers, bestNext) => onSave(rows, groups, qualifiers, bestNext)} /></>}
+      <div style={{ marginTop: '24px' }}><SportConfiguration count={rows.length} format={format} onSave={(groups, qualifiers, bestNext) => onSave(rows, groups, qualifiers, bestNext)} /></div></>}
   </section>;
 }
