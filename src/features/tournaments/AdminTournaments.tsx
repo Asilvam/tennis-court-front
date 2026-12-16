@@ -14,7 +14,7 @@ import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import ResultDialog from './components/ResultDialog';
 import { useEffect, useRef, useState } from 'react';
-import { publishTournament, updateTournament, createTournament, deleteTournament, validateTournamentDeletion, listTournaments, renameTournament, closeRegistration, finalizeParticipants } from './services/tournamentApi';
+import { publishTournament, updateTournament, createTournament, deleteTournament, validateTournamentDeletion, listTournaments, renameTournament, closeRegistration, finalizeParticipants, listAdminEnrollments, type AdminEnrollment } from './services/tournamentApi';
 import TournamentLoadingModal from './components/TournamentLoadingModal';
 import { loadSportState, saveSportState, sportData } from './services/sportStateApi';
 import Swal from 'sweetalert2';
@@ -64,6 +64,34 @@ export default function AdminTournaments() {
   const [origin, setOrigin] = useState<string>();
   const [screen, setScreen] = useState<'list' | 'new' | 'detail'>('list');
   const [view, setView] = useState<'summary' | 'config' | 'registration' | 'players' | 'matches'>('summary');
+  const [enrollmentRows, setEnrollmentRows] = useState<{ id: string; rows: AdminEnrollment[] } | null>(null);
+  const [enrollmentError, setEnrollmentError] = useState(false);
+  const [enrollmentLoading, setEnrollmentLoading] = useState(false);
+  const [enrollmentRefresh, setEnrollmentRefresh] = useState(0);
+  const enrollmentId = screen === 'detail' && draft?.published ? draft.id : undefined;
+  const enrollmentCapacity = draft?.capacity ?? 0;
+  const enrollmentClosed = draft?.registrationClosedAt;
+  const enrollmentFinalized = draft?.participantsFinalizedAt;
+  useEffect(() => {
+    setRegistrationSummary(null);
+    setEnrollmentRows(null);
+    setEnrollmentError(false);
+    setEnrollmentLoading(false);
+    if (!enrollmentId) return;
+    const controller = new AbortController();
+    setEnrollmentLoading(true);
+    void listAdminEnrollments(enrollmentId, controller.signal).then(rows => {
+      if (controller.signal.aborted) return;
+      const active = rows.filter(row => row.status === 'ACTIVE');
+      const confirmed = active.filter(row => row.payment.status === 'CONFIRMED').length;
+      setEnrollmentRows({ id: enrollmentId, rows });
+      setRegistrationSummary({ id: enrollmentId, confirmed, pending: active.length - confirmed,
+        waiting: rows.filter(row => row.status === 'WAITLISTED').length,
+        available: Math.max(0, enrollmentCapacity - active.length) });
+    }).catch(() => { if (!controller.signal.aborted) setEnrollmentError(true); })
+      .finally(() => { if (!controller.signal.aborted) setEnrollmentLoading(false); });
+    return () => controller.abort();
+  }, [enrollmentId, enrollmentCapacity, enrollmentClosed, enrollmentFinalized, enrollmentRefresh, view]);
   const [renameTitle, setRenameTitle] = useState(false);
   const [replacement, setReplacement] = useState<Replacement | null>(null);
   useEffect(() => {
@@ -303,7 +331,19 @@ export default function AdminTournaments() {
         <p>Capacidad máxima: {draft.capacity}</p>
         {draft.registrationClosedAt && <p>{draft.participantsFinalizedAt ? 'Nómina definitiva cerrada.' : 'Inscripciones cerradas. Continúa la resolución de pagos y lista de espera.'}</p>}
         {registrationSummary && registrationSummary.id === draft.id && <dl aria-live="polite"><dt>Confirmados</dt><dd>{registrationSummary.confirmed}</dd><dt>Pendientes de pago</dt><dd>{registrationSummary.pending}</dd><dt>Cupos disponibles</dt><dd>{registrationSummary.available}</dd><dt>Lista de espera</dt><dd>{registrationSummary.waiting}</dd></dl>}
-        {!draft.participantsFinalizedAt && <button type="button" disabled={pending || participantSaving || !draft.id || unavailable.current.has(draft.id)} onClick={async () => {
+        <div className="ctq-tournaments-actions">
+          <h4>Listado de inscritos</h4>
+          <button type="button" disabled={enrollmentLoading || saving} onClick={() => setEnrollmentRefresh(value => value + 1)}>Actualizar listado</button>
+        </div>
+        {enrollmentLoading && <p role="status">Consultando inscripciones…</p>}
+        {enrollmentError && <p role="alert">No se pudieron consultar las inscripciones. Intenta actualizar el listado.</p>}
+        {enrollmentRows?.id === draft.id && (enrollmentRows.rows.length === 0 ? <p role="status">Todavía no hay inscritos.</p> :
+          <div style={{ overflowX: 'auto' }}><table className="ap-table"><thead><tr><th>Participantes</th><th>Pago</th><th>Estado</th></tr></thead><tbody>
+            {enrollmentRows.rows.map(row => <tr key={row._id}><td>{row.teamName ? row.teamName + ' · ' : ''}{row.participants.map(player => player.name).join(', ')}</td>
+              <td>{({ PENDING: 'Pendiente', CONFIRMED: 'Confirmado', REVIEW_REQUIRED: 'En revisión', REVERSED: 'Revertido' } as Record<string, string>)[row.payment.status] ?? row.payment.status}</td>
+              <td>{{ ACTIVE: 'Activa', WAITLISTED: 'Lista de espera', CANCELLED: 'Cancelada', EXPIRED: 'Expirada' }[row.status]}</td></tr>)}
+          </tbody></table></div>)}
+        {!draft.participantsFinalizedAt && <button type="button" disabled={enrollmentLoading || enrollmentError || pending || participantSaving || !draft.id || unavailable.current.has(draft.id)} onClick={async () => {
           if (!draft.id || savingRef.current || !catalogAvailable.current) return;
           savingRef.current = true;
           try {

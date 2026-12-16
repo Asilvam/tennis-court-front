@@ -144,3 +144,17 @@ export async function validateTournamentDeletion(id: string): Promise<void> {
       ['preferenceId','checkoutUrl','checkoutStartedAt','collectorId','paymentId','bankReference','confirmedAt','confirmedBy'].some(key => key in p);
   })) throw Error('Existen inscripciones no canceladas o con historial financiero.');
 }
+
+export type AdminEnrollment = {
+  _id: string; status: 'ACTIVE' | 'WAITLISTED' | 'CANCELLED' | 'EXPIRED';
+  participants: { name: string }[]; teamName?: string;
+  payment: { amount: number; status: string; method?: string; bankReference?: string; paymentId?: string; preferenceId?: string };
+};
+
+export async function listAdminEnrollments(id: string, signal?: AbortSignal): Promise<AdminEnrollment[]> {
+  if (!/^[a-f0-9]{24}$/i.test(id)) throw Error('Identificador inválido.');
+  const { data } = await axios.get<AdminEnrollment[]>(`${import.meta.env.VITE_API_URL}/tournaments/admin/${id}/enrollments`,
+    { headers: { Authorization: `Bearer ${getTokenFromLocalStorage()}` }, signal });
+  if (!Array.isArray(data)) throw Error('Listado de inscripciones inválido.');
+  return data;
+}
