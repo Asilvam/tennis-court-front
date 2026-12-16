@@ -12,7 +12,7 @@ import ResultDialog from './components/ResultDialog';
 import { useEffect, useRef, useState } from 'react';
 import { createTournament, listTournaments } from './services/tournamentApi';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
-import { saveSportState } from './services/sportStateApi';
+import { loadSportState, saveSportState } from './services/sportStateApi';
 import Swal from 'sweetalert2';
 import { championshipList, matchRoundLabel, resolveMatches, tournamentCategories } from './domain/tournamentDraw';
 import type { Player } from './domain/tournamentDraw';
@@ -132,8 +132,16 @@ export default function AdminTournaments() {
     setSaving(true);
     void saveSportState(next.id, next.sportRevision, next).then(state => {
       apply({ ...next, sportRevision: state.revision });
-    }).catch(() => {
-      void Swal.fire({ icon: 'error', title: 'No se confirmó el guardado', text: 'Se conserva el último estado local confirmado. Revisa el estado del servidor antes de reintentar.' });
+    }).catch(async () => {
+      try {
+        const state = await loadSportState(next.id!);
+        if (!state.data) throw new Error('Estado deportivo no disponible.');
+        const confirmed = { ...next, ...state.data, sportRevision: state.revision };
+        apply(confirmed);
+        await Swal.fire({ icon: 'warning', title: 'Estado actualizado desde el servidor', text: 'No se confirmó el guardado solicitado. Se recuperó la versión vigente de MongoDB. Revisa los cambios antes de volver a editar.' });
+      } catch {
+        await Swal.fire({ icon: 'error', title: 'No se pudo recuperar el estado', text: 'Se conserva la última versión local. Vuelve a ingresar al módulo para consultar el servidor antes de editar.' });
+      }
     }).finally(() => { savingRef.current = false; setSaving(false); });
   };
   const recordDecision = (item: Draft, decision: TieDecision) => {
