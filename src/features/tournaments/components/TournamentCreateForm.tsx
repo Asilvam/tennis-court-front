@@ -1,7 +1,8 @@
 import type { ScoringConfig } from '../domain/tennisScore';
 import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCheck, faSpinner } from '@fortawesome/free-solid-svg-icons';
+import { faCheck } from '@fortawesome/free-solid-svg-icons';
+import { LoadingSpinner } from '../../../components/LoadingSpinner';
 import PickerField from './PickerField';
 import TournamentRegistrationFields from './TournamentRegistrationFields';
 import TeamCompositionFields from './TeamCompositionFields';
@@ -110,7 +111,7 @@ export default function TournamentCreateForm({ onCreate, onCancel, action, creat
       </div>
       <div className="ctq-tournaments-actions">
         <button type="button" disabled={creating} onClick={onCancel}>Cancelar</button>
-        <button className="ap-primary" type="submit" disabled={creating} aria-busy={creating}><FontAwesomeIcon icon={creating ? faSpinner : faCheck} spin={creating} /> {creating ? "Creando campeonato..." : "Crear campeonato e inscribir"}</button>
+        <button className="ap-primary" type="submit" disabled={creating} aria-busy={creating}>{creating ? <LoadingSpinner size={20} label="Creando campeonato" /> : <FontAwesomeIcon icon={faCheck} />} {creating ? "Creando campeonato..." : "Crear campeonato e inscribir"}</button>
       </div>
     </form>;
 }
