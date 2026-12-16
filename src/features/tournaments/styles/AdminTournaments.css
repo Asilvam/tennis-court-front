@@ -225,3 +225,20 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
 .ctq-tournaments-create .ctq-create-payment legend { color: var(--ctq-text-muted); font-size: 14px; }
 @media (max-width: 900px) { .ctq-tournaments-create .ctq-create-section .ctq-tournaments-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 540px) { .ctq-tournaments-create .ctq-create-section .ctq-tournaments-fields { grid-template-columns: minmax(0, 1fr); } .ctq-tournaments-create .ctq-tournaments-actions > button { flex: 1 1 100%; } }
+
+/* Catalog and detail hierarchy, scoped to tournament administration. */
+.ctq-tournaments .ctq-catalog-search { display:grid; gap:6px; margin:16px 0 8px; color:#b6c3d3; }
+.ctq-tournaments .ctq-catalog-search input { box-sizing:border-box; width:100%; min-height:44px; margin:0; }
+.ctq-catalog-count { color:#b6c3d3; font-size:14px; }
+.ctq-catalog .ctq-tournaments-matches > li { padding:16px; margin-bottom:10px; border:1px solid var(--ctq-border-soft,#324560); border-radius:8px; }
+.ctq-catalog .ctq-tournaments-summary { flex:1 1 220px; min-width:0; overflow-wrap:anywhere; }
+.ctq-catalog .ctq-tournaments-summary > strong { font-size:18px; }
+.ctq-catalog-meta { display:flex; flex-wrap:wrap; align-items:center; gap:8px; color:#a6dfff; }
+.ctq-tournaments .ctq-catalog-open, .ctq-tournaments .ctq-detail-back { min-height:44px; display:inline-flex; align-items:center; gap:8px; }
+.ctq-detail-layout { display:grid; gap:12px; padding-bottom:18px; border-bottom:1px solid var(--ctq-border-soft,#324560); }
+.ctq-detail-layout .ctq-detail-back { justify-self:start; }
+.ctq-detail-layout .ctq-detail-title button { min-height:44px; min-width:44px; }
+.ctq-detail-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.ctq-detail-actions button { min-height:44px; }
+.ctq-tournaments .ctq-detail-delete { color:#ffc0bc; background:transparent; }
+@media(max-width:540px) { .ctq-catalog .ctq-tournaments-bar { flex-wrap:wrap; } .ctq-catalog .ctq-catalog-open { width:100%; justify-content:center; } .ctq-detail-actions > button { flex:1 1 auto; } }
