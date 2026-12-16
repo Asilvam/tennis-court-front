@@ -193,7 +193,7 @@ export default function AdminTournaments() {
     {screen === 'list' ? <TournamentList catalog={statusCatalog} finishedTab={finishedTab} setFinishedTab={setFinishedTab} onNew={() => resetForm(true)} onOpen={item => action(() => {
       save(item); setCategoryEdit(null); setReplacement(null); setView(item.drawn ? 'matches' : 'players'); setScreen('detail');
     })} /> : screen === 'new' ? <TournamentCreateForm creating={creating} onCreate={next => { void createChampionship(next); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
-      <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} onBack={() => { if (pending || savingRef.current) return; setCategoryEdit(null); setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { if (!pending && !savingRef.current && catalogAvailable.current && draft.id && !unavailable.current.has(draft.id)) setRenameTitle(true); }} onSchedule={() => { if (pending || savingRef.current) return; setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
+      <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} blocked={pending || participantSaving || !!categoryEdit || !catalogAvailable.current || !draft.id || unavailable.current.has(draft.id)} onBack={() => { if (pending || savingRef.current) return; setCategoryEdit(null); setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { if (!pending && !savingRef.current && catalogAvailable.current && draft.id && !unavailable.current.has(draft.id)) setRenameTitle(true); }} onSchedule={() => { if (pending || savingRef.current) return; setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
           if (pending || savingRef.current || creatingRef.current) return;
           if (!draft.id || !catalogAvailable.current || unavailable.current.has(draft.id)) {
             void Swal.fire({ icon: 'warning', title: 'Servidor no disponible', text: 'Recarga el módulo antes de eliminar.' }); return;
@@ -224,7 +224,7 @@ export default function AdminTournaments() {
         <p>Capacidad máxima: {draft.capacity}</p>
         {draft.registrationClosedAt && <p>{draft.participantsFinalizedAt ? 'Nómina definitiva cerrada.' : 'Inscripciones cerradas. Continúa la resolución de pagos y lista de espera.'}</p>}
         {registrationSummary && registrationSummary.id === draft.id && <dl aria-live="polite"><dt>Confirmados</dt><dd>{registrationSummary.confirmed}</dd><dt>Pendientes de pago</dt><dd>{registrationSummary.pending}</dd><dt>Cupos disponibles</dt><dd>{registrationSummary.available}</dd><dt>Lista de espera</dt><dd>{registrationSummary.waiting}</dd></dl>}
-        <button type="button" disabled={pending || participantSaving || !draft.id || unavailable.current.has(draft.id)} onClick={async () => {
+        {!draft.participantsFinalizedAt && <button type="button" disabled={pending || participantSaving || !draft.id || unavailable.current.has(draft.id)} onClick={async () => {
           if (!draft.id || savingRef.current || !catalogAvailable.current) return;
           savingRef.current = true;
           try {
@@ -241,7 +241,7 @@ export default function AdminTournaments() {
             unavailable.current.add(draft.id);
             await Swal.fire({ icon: 'warning', title: 'Cierre no confirmado', text: 'Vuelve a ingresar al módulo para recuperar el estado del servidor antes de reintentar.' });
           } finally { savingRef.current = false; setSaving(false); }
-        }}>{draft.registrationClosedAt ? 'Consultar resumen actualizado' : 'Cerrar inscripciones'}</button>
+        }}>{draft.registrationClosedAt ? 'Consultar resumen actualizado' : 'Cerrar inscripciones'}</button>}
         {draft.registrationClosedAt && !draft.participantsFinalizedAt && <button type="button" className="ap-primary" disabled={pending || participantSaving || !draft.id || unavailable.current.has(draft.id) || !registrationSummary || registrationSummary.id !== draft.id || registrationSummary.pending > 0 || registrationSummary.confirmed < 2 || (registrationSummary.available > 0 && registrationSummary.waiting > 0)} onClick={async () => {
           if (!draft.id || savingRef.current || !catalogAvailable.current) return;
           savingRef.current = true;
@@ -258,7 +258,7 @@ export default function AdminTournaments() {
           } finally { savingRef.current = false; setSaving(false); }
         }}>Cerrar nómina definitiva</button>}
       </section>}
-      {!draft.drawn && draft.published === false && <section className="ctq-participant-save" aria-label="Categoría del campeonato">
+      {!draft.drawn && draft.published === false && !draft.registrationClosedAt && !draft.participantsFinalizedAt && <section className="ctq-participant-save" aria-label="Categoría del campeonato">
         {categoryEdit === null ? <button type="button" disabled={pending || participantSaving || !!replacement} onClick={() => setCategoryEdit(draft.category ?? '')}>Editar categoría</button> : <>
           <PickerField label="Categoría del campeonato" value={categoryEdit} options={tournamentCategories.map(value => ({ value, label: value }))} onChange={setCategoryEdit} />
           <button type="button" onClick={() => setCategoryEdit(null)}>Cancelar</button>
@@ -278,7 +278,7 @@ export default function AdminTournaments() {
         </>}
       </section>}
       <div className="ap-tabs ctq-tournaments-tabs" role="group" aria-label="Vistas del campeonato">
-        <button type="button" aria-pressed={view === 'players'} onClick={() => setView('players')}>{draft.teamFormat ? 'Equipos' : draft.doubles ? 'Parejas' : 'Jugadores'}</button>
+        <button type="button" aria-pressed={view === 'players'} onClick={() => setView('players')}>{draft.modality === 'TEAMS' || draft.teamFormat ? 'Equipos' : draft.modality === 'DOUBLES' || draft.doubles ? 'Parejas' : 'Jugadores'}</button>
         <button type="button" disabled={pending || participantSaving || !draft.slots.length} aria-pressed={view === 'matches'} onClick={() => setView('matches')}>{draft.drawn ? 'Cuadro' : draft.teamFormat ? 'Series' : 'Partidos'}</button>
       </div>
         {view === 'players' && !draft.slots.length && draft.participantsFinalizedAt && draft.id && <FinalizedRoster key={draft.id} id={draft.id} modality={draft.modality} format={draft.format} onSave={(rows, groups, qualifiers, bestNext) => action(() => {
