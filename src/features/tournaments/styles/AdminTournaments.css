@@ -212,3 +212,16 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
   .ctq-pair-row.ctq-tournaments-columns .ctq-pair-names { display:flex; flex-wrap:wrap; }
   .ctq-pair-row.ctq-tournaments-columns .ctq-pair-names span + span::before { content:"/ "; }
 }
+
+/* Creation layout: scoped to avoid changing scheduling and result dialogs. */
+.ctq-tournaments-create .ctq-create-intro { color: var(--ctq-text-muted); margin: 0 0 20px; }
+.ctq-tournaments-create .ctq-create-section { border-top: 1px solid var(--ctq-border-soft); padding: 22px 0; }
+.ctq-tournaments-create .ctq-create-section > h3 { font-size: 18px; margin: 0 0 18px; }
+.ctq-tournaments-create .ctq-create-section .ctq-tournaments-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.ctq-tournaments-create .ctq-create-name { grid-column: 1 / -1; }
+.ctq-tournaments-create .ctq-create-check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; color: var(--ctq-text-muted); }
+.ctq-tournaments-create .ctq-create-check input[type=checkbox] { position: static; opacity: 1; pointer-events: auto; width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--ctq-accent); }
+.ctq-tournaments-create .ctq-create-payment { grid-column: 1 / -1; min-width: 0; border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.ctq-tournaments-create .ctq-create-payment legend { color: var(--ctq-text-muted); font-size: 14px; }
+@media (max-width: 900px) { .ctq-tournaments-create .ctq-create-section .ctq-tournaments-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 540px) { .ctq-tournaments-create .ctq-create-section .ctq-tournaments-fields { grid-template-columns: minmax(0, 1fr); } .ctq-tournaments-create .ctq-tournaments-actions > button { flex: 1 1 100%; } }

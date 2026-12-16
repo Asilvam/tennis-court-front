@@ -54,8 +54,11 @@ export default function TournamentCreateForm({ onCreate, onCancel, action, creat
       });
     }}>
       <h2>Nuevo campeonato</h2>
+      <p className="ctq-create-intro">Configura las características y reglas de la competición.</p>
+      <section className="ctq-create-section" aria-labelledby="ctq-general-heading">
+      <h3 id="ctq-general-heading">Información general</h3>
       <div className="ctq-tournaments-fields">
-        <label>Campeonato<input required value={title} onBlur={() => setTitle(formatDisplayName(title))} onChange={event => setTitle(event.target.value)} /></label>
+        <label className="ctq-create-name">Nombre del campeonato<input required value={title} onBlur={() => setTitle(formatDisplayName(title))} onChange={event => setTitle(event.target.value)} /></label>
         <PickerField label="Categoría" value={category} options={tournamentCategories.map(value => ({ value, label: value }))} onChange={setCategory} />
         <PickerField label="Visibilidad" value={visibility} options={[{ value: 'MEMBERS', label: 'Socios' }, { value: 'PUBLIC', label: 'Público' }]} onChange={value => { setVisibility(value as typeof visibility); if (value === 'MEMBERS') setRegistration(current => ({ ...current, allowExternal: false })); }} />
         <PickerField label="Modalidad" value={mode}
@@ -85,7 +88,9 @@ export default function TournamentCreateForm({ onCreate, onCancel, action, creat
           onChange={event => setTeamFormat({ ...teamFormat, doubles: Number(event.target.value) })} /></label>
       </div>}
       {teams && <TeamCompositionFields value={composition} onChange={setComposition} rosterSize={teamFormat.rosterSize} />}
-      <h3>Reglas de puntuación</h3>
+      </section>
+      <section className="ctq-create-section" aria-labelledby="ctq-score-heading">
+      <h3 id="ctq-score-heading">Reglas de puntuación</h3>
       <div className="ctq-tournaments-fields">
         <PickerField label="Juegos por set" value={String(scoring.gamesPerSet)}
           options={[4, 6, 9].map(value => ({ value: String(value), label: String(value) }))}
@@ -103,15 +108,18 @@ export default function TournamentCreateForm({ onCreate, onCancel, action, creat
           options={[{ value: 'false', label: 'No' }, { value: 'true', label: 'Sí' }]}
           onChange={value => setScoring(current => ({ ...current, noAd: value === 'true' }))} />
       </div>
-      <TournamentRegistrationFields value={registration} onChange={setRegistration} publicTournament={visibility === 'PUBLIC'} />
-      <h3>Fechas del campeonato</h3>
+      </section>
+      <section className="ctq-create-section" aria-labelledby="ctq-dates-heading">
+      <h3 id="ctq-dates-heading">Fechas del campeonato</h3>
       <div className="ctq-tournaments-fields">
         <label>Inicio<input type="date" value={startsAt} onChange={event => setStartsAt(event.target.value)} /></label>
         <label>Término<input type="date" min={startsAt || undefined} value={endsAt} onChange={event => setEndsAt(event.target.value)} /></label>
       </div>
+      </section>
+      <TournamentRegistrationFields value={registration} onChange={setRegistration} publicTournament={visibility === 'PUBLIC'} />
       <div className="ctq-tournaments-actions">
         <button type="button" disabled={creating} onClick={onCancel}>Cancelar</button>
-        <button className="ap-primary" type="submit" disabled={creating} aria-busy={creating}>{creating ? <LoadingSpinner size={20} label="Creando campeonato" /> : <FontAwesomeIcon icon={faCheck} />} {creating ? "Creando campeonato..." : "Crear campeonato e inscribir"}</button>
+        <button className="ap-primary" type="submit" disabled={creating} aria-busy={creating}>{creating ? <LoadingSpinner size={20} label="Creando campeonato" /> : <FontAwesomeIcon icon={faCheck} />} {creating ? "Creando campeonato..." : "Crear campeonato"}</button>
       </div>
     </form>;
 }
