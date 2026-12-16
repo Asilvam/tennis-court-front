@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck } from '@fortawesome/free-solid-svg-icons';
 import PickerField from './PickerField';
-import type { Draft } from '../types';
-import { fixture, formatDisplayName, initialTeams, initialPairs, initialPlayers, tournamentDefaults, type Format, type TeamFormat } from '../domain/tournamentDraw';
+import TournamentRegistrationFields from './TournamentRegistrationFields';
+import type { Draft, RegistrationConfig } from '../types';
+import { fixture, formatDisplayName, initialTeams, initialPairs, initialPlayers, tournamentCategories, tournamentDefaults, type Format, type TeamFormat } from '../domain/tournamentDraw';
 import { validateQualifiers, maxDirect, finalPreview } from '../domain/roundRobin';
 
 export default function TournamentCreateForm({ onCreate, onCancel, action }: { onCreate: (draft: Draft) => void; onCancel: () => void; action: (run: () => void) => void }) {
@@ -17,6 +18,11 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
   const [mode, setMode] = useState<'individual' | 'doubles' | 'teams'>('individual');
   const [teamFormat, setTeamFormat] = useState<TeamFormat>({ rosterSize: 4, singles: 2, doubles: 1 });
   const [scoring, setScoring] = useState<ScoringConfig>({ gamesPerSet: 6, bestOf: 3, tieBreakPoints: 7, decidingSet: 'FULL_SET', noAd: false });
+  const [category, setCategory] = useState('');
+  const [visibility, setVisibility] = useState<'PUBLIC' | 'MEMBERS'>('MEMBERS');
+  const [registration, setRegistration] = useState<RegistrationConfig>({ enabled: false, allowExternal: false, memberFee: 0, externalFee: 0, paymentMethods: [] });
+  const [startsAt, setStartsAt] = useState('');
+  const [endsAt, setEndsAt] = useState('');
   const teams = mode === 'teams';
   return <form className="ctq-tournaments-create" onSubmit={event => {
       event.preventDefault();
@@ -28,11 +34,15 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
           validateQualifiers(slots, groups, qualifiers);
         }
         if (!title.trim()) throw Error('Ingresa un nombre para el campeonato.');
+        if (!category) throw Error('Selecciona la categoría.');
+        if (startsAt && endsAt && startsAt > endsAt) throw Error('Revisa las fechas del campeonato.');
+        if (registration.enabled && registration.opensAt && registration.closesAt && registration.opensAt >= registration.closesAt) throw Error('Revisa las fechas de inscripción.');
+        if (registration.enabled && (registration.memberFee > 0 || registration.allowExternal && registration.externalFee > 0) && !registration.paymentMethods.length) throw Error('Selecciona un medio de pago.');
         const entrants = teams ? initialTeams(slots, teamFormat) : mode === 'doubles' ? initialPairs(slots) : initialPlayers(slots);
         onCreate({ id: crypto.randomUUID(), title: formatDisplayName(title), format, groups: format === 'rr' ? groups : 1,
           qualifiers: format === 'rr' ? qualifiers : 0,
           bestNext: format === 'rr',
-          slots: entrants, drawn: false, changes: [], scoring,
+          slots: entrants, drawn: false, changes: [], scoring, category, visibility, registration, startsAt: startsAt || undefined, endsAt: endsAt || undefined,
           pairNamesInitialized: mode === 'doubles' || undefined,
           teamFormat: teams ? teamFormat : undefined, teamSeedsInitialized: teams || undefined, doubles: mode === 'doubles' || undefined });
       });
@@ -40,6 +50,8 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
       <h2>Nuevo campeonato</h2>
       <div className="ctq-tournaments-fields">
         <label>Campeonato<input required value={title} onBlur={() => setTitle(formatDisplayName(title))} onChange={event => setTitle(event.target.value)} /></label>
+        <PickerField label="Categoría" value={category} options={tournamentCategories.map(value => ({ value, label: value }))} onChange={setCategory} />
+        <PickerField label="Visibilidad" value={visibility} options={[{ value: 'MEMBERS', label: 'Socios' }, { value: 'PUBLIC', label: 'Público' }]} onChange={value => { setVisibility(value as typeof visibility); if (value === 'MEMBERS') setRegistration(current => ({ ...current, allowExternal: false })); }} />
         <PickerField label="Modalidad" value={mode}
           options={[{ value: 'individual', label: 'Individual' }, { value: 'doubles', label: 'Dobles' }, { value: 'teams', label: 'Por equipos' }]}
           onChange={value => { setMode(value as typeof mode); setQualifiers(undefined); }} />
@@ -59,7 +71,7 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
       </div>
       {format === 'rr' && qualifiers !== undefined && <p role="status">{finalPreview(groups, qualifiers, true)}</p>}
       {teams && <div className="ctq-tournaments-fields ctq-tournaments-team-settings">
-        <label>Jugadores por equipo<input type="number" min="2" max="16" required value={teamFormat.rosterSize}
+        <label>Jugadores por equipo<input type="number" min="2" max="8" required value={teamFormat.rosterSize}
           onChange={event => setTeamFormat({ ...teamFormat, rosterSize: Number(event.target.value) })} /></label>
         <label>Singles por serie<input type="number" min="0" max="9" required value={teamFormat.singles}
           onChange={event => setTeamFormat({ ...teamFormat, singles: Number(event.target.value) })} /></label>
@@ -83,6 +95,12 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
         <PickerField label="Punto de oro" value={String(scoring.noAd)}
           options={[{ value: 'false', label: 'No' }, { value: 'true', label: 'Sí' }]}
           onChange={value => setScoring(current => ({ ...current, noAd: value === 'true' }))} />
+      </div>
+      <TournamentRegistrationFields value={registration} onChange={setRegistration} publicTournament={visibility === 'PUBLIC'} />
+      <h3>Fechas del campeonato</h3>
+      <div className="ctq-tournaments-fields">
+        <label>Inicio<input type="date" value={startsAt} onChange={event => setStartsAt(event.target.value)} /></label>
+        <label>Término<input type="date" min={startsAt || undefined} value={endsAt} onChange={event => setEndsAt(event.target.value)} /></label>
       </div>
       <div className="ctq-tournaments-actions">
         <button type="button" onClick={onCancel}>Cancelar</button>

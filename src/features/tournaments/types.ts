@@ -3,7 +3,20 @@ import type { TieDecision } from './domain/roundRobin';
 import type { ScoreSheet, ScoringConfig } from './domain/tennisScore';
 
 export type Change = { slot: number; outgoing: string; incoming: string; kind: Replacement; reason: string };
+export type RegistrationConfig = {
+  enabled: boolean;
+  allowExternal: boolean;
+  opensAt?: string;
+  closesAt?: string;
+  memberFee: number;
+  externalFee: number;
+  paymentMethods: ('MERCADO_PAGO' | 'BANK_TRANSFER')[];
+};
 export type Draft = {
+  visibility?: 'PUBLIC' | 'MEMBERS';
+  registration?: RegistrationConfig;
+  startsAt?: string;
+  endsAt?: string;
   id?: string;
   scoring?: ScoringConfig;
   title: string; format: Format; groups: number;
