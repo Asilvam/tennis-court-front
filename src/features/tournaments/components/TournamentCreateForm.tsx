@@ -85,8 +85,8 @@ export default function TournamentCreateForm({ initial, onCreate, onCancel, acti
       <section className="ctq-create-section" aria-labelledby="ctq-dates-heading">
       <h3 id="ctq-dates-heading">Fechas del campeonato</h3>
       <div className="ctq-tournaments-fields">
-        <ScheduleDate label="Inicio" value={startsAt} clearable onSelect={setStartsAt} />
-        <ScheduleDate label="Término" value={endsAt} min={startsAt || undefined} clearable onSelect={setEndsAt} />
+        <ScheduleDate label="Inicio" value={startsAt} configuration onSelect={setStartsAt} />
+        <ScheduleDate label="Término" value={endsAt} min={startsAt || undefined} configuration onSelect={setEndsAt} />
       </div>
       </section>
       <TournamentRegistrationFields value={registration} onChange={setRegistration} publicTournament={visibility === 'PUBLIC'} />

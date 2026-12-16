@@ -26,8 +26,8 @@ export default function TournamentRegistrationFields({ value, onChange, publicTo
     <h3 id="ctq-registration-heading">Inscripciones</h3>
     <label className="ctq-create-check"><input type="checkbox" checked={value.enabled} onChange={event => change({ enabled: event.target.checked })} /> Permitir inscripciones</label>
     {<div className="ctq-tournaments-fields">
-      <ScheduleDate label="Apertura" value={value.opensAt ?? ''} clearable onSelect={date => change({ opensAt: date || undefined })} />
-      <ScheduleDate label="Cierre" value={value.closesAt ?? ''} clearable onSelect={date => change({ closesAt: date || undefined })} />
+      <ScheduleDate label="Apertura" value={value.opensAt ?? ''} configuration onSelect={date => change({ opensAt: date || undefined })} />
+      <ScheduleDate label="Cierre" value={value.closesAt ?? ''} configuration onSelect={date => change({ closesAt: date || undefined })} />
       <label>Valor por socio (CLP)<FeeInput amount={value.memberFee} onChange={amount => change({ memberFee: amount })} /></label>
       {publicTournament && <label>Valor por externo (CLP)<FeeInput amount={value.externalFee} onChange={amount => change({ externalFee: amount })} /></label>}
       {(value.memberFee > 0 || publicTournament && value.externalFee > 0) && <fieldset className="ctq-create-payment"><legend>Medios de pago</legend>
