@@ -50,16 +50,27 @@ export function seedInSlotOrder(slots: Player[]): Player[] {
   return slots.map(player => ({ ...player, seed: player.name.trim() ? ++seed : undefined }));
 }
 
+export function validateSeeds(slots: Player[]): Player[] {
+  if (slots.some(player => !key(player.name) && player.seed !== undefined))
+    throw Error('Un BYE no puede ser cabeza de serie.');
+  const seeds = slots.filter(player => player.seed !== undefined).sort((a, b) => a.seed! - b.seed!);
+  if (seeds.some((player, index) => player.seed !== index + 1))
+    throw Error('Numera las cabezas de serie desde 1, sin saltos ni repetidos.');
+  return seeds;
+}
+
 export function availableSeeds(slots: Player[], index: number): number[] {
   const player = slots[index];
   if (!player?.name.trim()) return [];
   const used = new Set(slots.flatMap((slot, i) => i !== index && slot.name.trim() && slot.seed !== undefined ? [slot.seed] : []));
-  const next = Array.from({ length: slots.length }, (_, i) => i + 1).find(seed => !used.has(seed));
+  const next = Array.from({ length: slots.filter(slot => key(slot.name)).length }, (_, i) => i + 1).find(seed => !used.has(seed));
   if (player.seed !== undefined && !used.has(player.seed) && next === player.seed) return [player.seed];
   return next === undefined ? [] : [next];
 }
 
 export function assignSeed(slots: Player[], index: number, seed?: number): Player[] {
+  if (!Number.isSafeInteger(index) || index < 0 || index >= slots.length) throw Error('Posición inválida.');
+  if (seed !== undefined && !key(slots[index].name)) throw Error('Un BYE no puede ser cabeza de serie.');
   const previous = slots[index]?.seed;
   if (seed !== undefined && !availableSeeds(slots, index).includes(seed))
     throw Error('Asigna las cabezas de serie en orden y sin repetir números.');
@@ -231,8 +242,7 @@ export function draw(format: Format, slots: Player[], groups: number, random = M
   if (players.length < 2) throw Error('Ingresa al menos dos jugadores.');
   if (format === 'rr' && players.length !== slots.length) throw Error('Completa todos los cupos del RR antes de sortear.');
   if (new Set(players.map(p => key(p.name))).size !== players.length) throw Error('Hay nombres repetidos.');
-  const seeds = players.filter(p => p.seed !== undefined).sort((a, b) => a.seed! - b.seed!);
-  if (seeds.some((p, i) => p.seed !== i + 1)) throw Error('Numera las cabezas de serie desde 1, sin saltos ni repetidos.');
+  const seeds = validateSeeds(slots);
   const result: (Player | undefined)[] = Array.from({ length: slots.length });
   const place = (i: number, p: Player) => { result[i] = p; };
   if (format === 'rr') {
