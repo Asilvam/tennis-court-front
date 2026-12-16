@@ -1,3 +1,4 @@
+import type { ScoringConfig } from '../domain/tennisScore';
 import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck } from '@fortawesome/free-solid-svg-icons';
@@ -15,6 +16,7 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
   const [qualifiers, setQualifiers] = useState<number>();
   const [mode, setMode] = useState<'individual' | 'doubles' | 'teams'>('individual');
   const [teamFormat, setTeamFormat] = useState<TeamFormat>({ rosterSize: 4, singles: 2, doubles: 1 });
+  const [scoring, setScoring] = useState<ScoringConfig>({ gamesPerSet: 6, bestOf: 3, tieBreakPoints: 7, decidingSet: 'FULL_SET', noAd: false });
   const teams = mode === 'teams';
   return <form className="ctq-tournaments-create" onSubmit={event => {
       event.preventDefault();
@@ -30,7 +32,7 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
         onCreate({ id: crypto.randomUUID(), title: formatDisplayName(title), format, groups: format === 'rr' ? groups : 1,
           qualifiers: format === 'rr' ? qualifiers : 0,
           bestNext: format === 'rr',
-          slots: entrants, drawn: false, changes: [],
+          slots: entrants, drawn: false, changes: [], scoring,
           pairNamesInitialized: mode === 'doubles' || undefined,
           teamFormat: teams ? teamFormat : undefined, teamSeedsInitialized: teams || undefined, doubles: mode === 'doubles' || undefined });
       });
@@ -64,6 +66,24 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
         <label>Dobles por serie<input type="number" min="0" max="9" required value={teamFormat.doubles}
           onChange={event => setTeamFormat({ ...teamFormat, doubles: Number(event.target.value) })} /></label>
       </div>}
+      <h3>Reglas de puntuación</h3>
+      <div className="ctq-tournaments-fields">
+        <PickerField label="Juegos por set" value={String(scoring.gamesPerSet)}
+          options={[4, 6, 9].map(value => ({ value: String(value), label: String(value) }))}
+          onChange={value => setScoring(current => ({ ...current, gamesPerSet: Number(value) as ScoringConfig['gamesPerSet'] }))} />
+        <PickerField label="Formato del partido" value={String(scoring.bestOf)}
+          options={[1, 3, 5].map(value => ({ value: String(value), label: 'Mejor de ' + value }))}
+          onChange={value => setScoring(current => ({ ...current, bestOf: Number(value) as ScoringConfig['bestOf'], decidingSet: Number(value) === 1 ? 'FULL_SET' : current.decidingSet }))} />
+        <PickerField label="Puntos del tie-break" value={String(scoring.tieBreakPoints)}
+          options={[7, 10].map(value => ({ value: String(value), label: String(value) }))}
+          onChange={value => setScoring(current => ({ ...current, tieBreakPoints: Number(value) as ScoringConfig['tieBreakPoints'] }))} />
+        {scoring.bestOf > 1 && <PickerField label="Set decisivo" value={scoring.decidingSet}
+          options={[{ value: 'FULL_SET', label: 'Set completo' }, { value: 'SUPER_TIEBREAK', label: 'Super tie-break a 10' }]}
+          onChange={value => setScoring(current => ({ ...current, decidingSet: value as ScoringConfig['decidingSet'] }))} />}
+        <PickerField label="Punto de oro" value={String(scoring.noAd)}
+          options={[{ value: 'false', label: 'No' }, { value: 'true', label: 'Sí' }]}
+          onChange={value => setScoring(current => ({ ...current, noAd: value === 'true' }))} />
+      </div>
       <div className="ctq-tournaments-actions">
         <button type="button" onClick={onCancel}>Cancelar</button>
         <button className="ap-primary" type="submit"><FontAwesomeIcon icon={faCheck} /> Crear campeonato e inscribir</button>
