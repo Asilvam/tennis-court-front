@@ -35,6 +35,8 @@ export default function AdminTournaments() {
   const creatingRef = useRef(false);
   const [creating, setCreating] = useState(false);
   const savingRef = useRef(false);
+  const unavailable = useRef(new Set<string>());
+  const catalogAvailable = useRef(false);
   const [saving, setSaving] = useState(false);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [draft, setDraft] = useState(restore);
@@ -49,6 +51,7 @@ export default function AdminTournaments() {
     const controller = new AbortController();
     void listTournaments(controller.signal).then(remote => {
       if (controller.signal.aborted) return;
+      catalogAvailable.current = true;
       const ids = new Set(remote.map(item => item.id));
       const current = restore();
       const local = [...storedDraws(), ...(current ? [current] : [])];
@@ -82,6 +85,7 @@ export default function AdminTournaments() {
   };
   const createChampionship = async (next: Draft) => {
     if (creatingRef.current) return;
+    if (!catalogAvailable.current) { void Swal.fire({ icon: 'warning', title: 'Servidor no disponible', text: 'Vuelve a ingresar al módulo antes de crear un campeonato.' }); return; }
     creatingRef.current = true;
     setCreating(true);
     try {
@@ -92,7 +96,14 @@ export default function AdminTournaments() {
         const state = await saveSportState(created.id!, 0, created);
         save({ ...created, sportRevision: state.revision });
       } catch {
-        void Swal.fire({ icon: 'warning', title: 'Campeonato creado', text: 'La configuración se guardó en el servidor, pero no se pudo confirmar el estado deportivo inicial. El borrador local se conserva.', confirmButtonText: 'Aceptar' });
+        try {
+          const state = await loadSportState(created.id!);
+          if (state.data) save({ ...created, ...state.data, sportRevision: state.revision });
+          else throw new Error('Inicialización pendiente');
+        } catch {
+          unavailable.current.add(created.id!);
+          void Swal.fire({ icon: 'warning', title: 'Campeonato creado', text: 'La configuración se guardó en el servidor, pero no se pudo confirmar el estado deportivo inicial. El borrador local se conserva.', confirmButtonText: 'Aceptar' });
+        }
       }
       setView('players'); setScreen('detail');
     } catch (cause) {
@@ -124,7 +135,7 @@ export default function AdminTournaments() {
       else keep(value);
     };
     if (!next.id || !/^[a-f0-9]{24}$/i.test(next.id)) { apply(next); return; }
-    if (next.sportRevision === undefined) {
+    if (!catalogAvailable.current || unavailable.current.has(next.id) || next.sportRevision === undefined) {
       void Swal.fire({ icon: 'warning', title: 'Estado deportivo pendiente', text: 'Debes recuperar el estado del servidor antes de modificar este campeonato.' });
       return;
     }
@@ -140,6 +151,7 @@ export default function AdminTournaments() {
         apply(confirmed);
         await Swal.fire({ icon: 'warning', title: 'Estado actualizado desde el servidor', text: 'No se confirmó el guardado solicitado. Se recuperó la versión vigente de MongoDB. Revisa los cambios antes de volver a editar.' });
       } catch {
+        unavailable.current.add(next.id!);
         await Swal.fire({ icon: 'error', title: 'No se pudo recuperar el estado', text: 'Se conserva la última versión local. Vuelve a ingresar al módulo para consultar el servidor antes de editar.' });
       }
     }).finally(() => { savingRef.current = false; setSaving(false); });
@@ -187,7 +199,8 @@ export default function AdminTournaments() {
       if (draft && (draft.id ?? 'local') !== (item.id ?? 'local')) keep(draft);
       save(item); setReplacement(null); setView(item.drawn ? 'matches' : 'players'); setScreen('detail');
     })} /> : screen === 'new' ? <TournamentCreateForm creating={creating} onCreate={next => { void createChampionship(next); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
-      <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} onBack={() => { setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => setRenameTitle(true)} onSchedule={() => { setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
+      <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} onBack={() => { setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { if (draft.id && /^[a-f0-9]{24}$/i.test(draft.id)) { void Swal.fire({ icon: 'info', title: 'Edición pendiente', text: 'La edición de configuración del servidor todavía no está habilitada.' }); return; } setRenameTitle(true); }} onSchedule={() => { setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
+          if (draft.id && /^[a-f0-9]{24}$/i.test(draft.id)) { void Swal.fire({ icon: 'info', title: 'Eliminación pendiente', text: 'La eliminación de campeonatos registrados requiere una operación segura en el servidor.' }); return; }
           const { isConfirmed } = await Swal.fire({ icon: 'warning', title: `¿Eliminar ${draft.title}?`, text: 'Se eliminarán sus inscritos, cuadro, resultados y programación. Si comparte programación, se conservarán los partidos y turnos de los demás campeonatos.', showCancelButton: true, confirmButtonText: 'Eliminar campeonato', cancelButtonText: 'Cancelar', focusCancel: true });
           if (isConfirmed) action(() => {
             const next = draws.filter(item => (item.id ?? 'local') !== (draft.id ?? 'local'));
@@ -203,7 +216,7 @@ export default function AdminTournaments() {
           }
           action(() => { persistChampionship(drawChampionship(draft)); setView('matches'); });
         }} />
-      {!draft.teamFormat && !draft.drawn && <div className="ctq-tournaments-singles-category">
+      {!draft.teamFormat && !draft.drawn && !(draft.id && /^[a-f0-9]{24}$/i.test(draft.id)) && <div className="ctq-tournaments-singles-category">
         <PickerField label="Categoría del cuadro" options={categories} value={draft.category ?? ''}
           onChange={category => action(() => save({ ...draft, category }))} />
       </div>}
