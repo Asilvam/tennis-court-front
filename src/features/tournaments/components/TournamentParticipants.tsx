@@ -44,8 +44,8 @@ export default function TournamentParticipants({ draft, save, action, played, re
   return <div className="ctq-participants">
         <section className="ctq-participant-summary" aria-label="Resumen de participantes">
           <h3>Participantes · {unit}</h3>
-          <dl><div><dt>Cupos totales</dt><dd>{total}</dd></div><div><dt>Completados</dt><dd>{completed}</dd></div><div><dt>{locked ? 'BYE' : 'Por completar'}</dt><dd>{total - completed}</dd></div></dl>
-          <progress aria-label="Cupos con datos completos" max={Math.max(total, 1)} value={completed} />
+          <dl><div><dt>{locked ? 'Posiciones del cuadro' : 'Cupos totales'}</dt><dd>{total}</dd></div><div><dt>{locked ? 'Inscritos confirmados' : 'Completados'}</dt><dd>{completed}</dd></div><div><dt>{locked ? 'BYE' : 'Por completar'}</dt><dd>{total - completed}</dd></div></dl>
+          <progress aria-label={locked ? 'Posiciones ocupadas por inscritos' : 'Cupos con datos completos'} max={Math.max(total, 1)} value={completed} />
           <p role="status">{locked ? `${completed} inscripciones confirmadas · ${total - completed} BYE` : `${completed} de ${total} cupos con datos completos. No equivale a una inscripción confirmada.`}</p>
         </section>
         {draft.teamFormat && <section aria-label="Equipos">

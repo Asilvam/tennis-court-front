@@ -7,7 +7,7 @@ export function participantLabel(draft: Draft | null, index: number) {
       if (names?.length) return names.join(' / ');
     }
     if (draft.slots[index].name.trim()) return draft.slots[index].name;
-    if (draft.drawn) return 'Pase libre';
+    if (draft.drawn || (draft.participantsFinalizedAt && draft.format === 'elimination')) return 'BYE';
     if (draft.format === 'elimination') return `Cupo ${index + 1}`;
     const perGroup = draft.slots.length / draft.groups;
     return `Grupo ${Math.floor(index / perGroup) + 1} · Cupo ${index % perGroup + 1}`;

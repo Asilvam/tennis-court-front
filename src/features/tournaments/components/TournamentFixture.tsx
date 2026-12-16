@@ -102,13 +102,13 @@ export default function TournamentFixture(props: {
             <div className="ctq-fixture-slots">{rows.map(m => <div className="ctq-fixture-cell" key={m.id}>
               <div className="ctq-fixture-match"><small>{m.group !== undefined && `Grupo ${m.group + 1} · `}{teamFormat ? 'Serie' : 'Partido'} {m.id}</small>
                 {m.participants.map((slot, i) => <div key={i} className={typeof slot === 'number' && slot === m.winner ? 'won' : ''}>
-                  {slot === null ? 'Pase libre' : slot === undefined ? `Ganador P${m.winners?.[i]}` : preview ? preview.names[slot] : slots[slot].name}
+                  {slot === null ? 'BYE' : slot === undefined ? `Ganador P${m.winners?.[i]}` : preview ? preview.names[slot] : slots[slot].name}
                 </div>)}
                 {games.map((game,i) => {
                   const t = assignments[`${drawId}:${m.id}:${i}`];
                   const score = teamFormat ? series?.[m.id]?.[i]?.score : results[m.id]?.score;
                   const partial = suspended?.[m.id + ':' + i];
-                  const state = score ? 'Finalizado' : partial ? 'Suspendido' : m.participants.some(p => p === null) ? 'Pase libre' : preview || !m.participants.every(p => typeof p === 'number') ? 'Por definir' : t ? 'Con turno asignado' : 'Pendiente';
+                  const state = score ? 'Finalizado' : partial ? 'Suspendido' : m.participants.some(p => p === null) ? 'BYE' : preview || !m.participants.every(p => typeof p === 'number') ? 'Por definir' : t ? 'Con turno asignado' : 'Pendiente';
                   const action = partial ? 'Reanudar partido' : score ? 'Editar resultado' : 'Ingresar resultado';
                   return <div key={i} className={game ? 'fixture-game' : undefined}>
                     {game && <small className="fixture-game-title">{game}</small>}

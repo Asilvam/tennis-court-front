@@ -296,7 +296,7 @@ export default function AdminTournaments() {
           <ol className="ctq-tournaments-matches">{resolved.map(match => <li key={match.id}>
             <small>{match.group !== undefined ? `Grupo ${match.group + 1} · ` : ''}{matchRoundLabel(draft.format, draft.slots.length, match.round)} · {draft.teamFormat ? 'Serie' : 'Partido'} {match.id}</small>
             <div>{match.slots ? match.slots.map(slotName).join(' vs. ') : match.participants.map((slot, i) =>
-              typeof slot === 'number' ? slotName(slot) : slot === null ? 'Pase libre' : `Ganador P${match.winners![i]}`).join(' vs. ')}</div>
+              typeof slot === 'number' ? slotName(slot) : slot === null ? 'BYE' : `Ganador P${match.winners![i]}`).join(' vs. ')}</div>
             {results[match.id] && <strong>{slotName(results[match.id].winner)} · {results[match.id].score}</strong>}
           </li>)}</ol>
         </section>}
