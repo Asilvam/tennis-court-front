@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { findClubRanking, type ClubRanking, type AdminEnrollment } from '../services/tournamentApi';
 import { participantLabel } from '../domain/participantLabel';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPen, faUserPen, faXmark } from '@fortawesome/free-solid-svg-icons';
@@ -7,8 +9,19 @@ import type { Draft } from '../types';
 
 const categories = tournamentCategories.map(value => ({ value, label: value }));
 
-export default function TournamentParticipants({ draft, save, action, played, replacing, onRename, onReplace }: { draft: Draft; save: (next: Draft) => void; action: (run: () => void) => void; played: Set<number | null | undefined>; replacing: boolean; onRename: (index: number, player: Player) => void; onReplace: (index: number) => void }) {
+export default function TournamentParticipants({ ranking, enrollments, draft, save, action, played, replacing, onRename, onReplace }: { ranking: ClubRanking | null; enrollments: AdminEnrollment[]; draft: Draft; save: (next: Draft) => void; action: (run: () => void) => void; played: Set<number | null | undefined>; replacing: boolean; onRename: (index: number, player: Player) => void; onReplace: (index: number) => void }) {
   const locked = Boolean(draft.participantsFinalizedAt);
+  const [seedCount, setSeedCount] = useState(2);
+  const rankFor = (player: Player) => {
+    const entry = enrollments.find(row => row._id === player.enrollmentId);
+    return entry?.participants.length === 1 ? findClubRanking(ranking, entry.participants[0]) : undefined;
+  };
+  const ranked = draft.slots.flatMap((player, index) => {
+    const rank = rankFor(player);
+    return player.name.trim() && rank ? [{ index, rank: rank.rank }] : [];
+  }).sort((a,b) => a.rank - b.rank);
+  const canSuggest = locked && !draft.drawn && !draft.teamFormat && !draft.doubles && ranked.length > 0;
+  const count = Math.min(seedCount, ranked.length);
   const entries = entriesInRegistrationOrder(draft.slots).filter(({ player }) => !locked || Boolean(player.name.trim()));
   const complete = (player: Player) => draft.teamFormat
     ? Boolean(player.name.trim()) && player.roster?.length === draft.teamFormat.rosterSize && player.roster.every(member => member.name.trim() && member.category.trim())
@@ -91,6 +104,15 @@ export default function TournamentParticipants({ draft, save, action, played, re
             {draft.drawn ? <span>{pair.seed ?? '—'}</span> : seedPicker(index, true)}
           </div>)}
         </section>}
+        {canSuggest && <section className="ctq-create-section" aria-label="Sugerencia de cabezas de serie">
+          <h3>Cabezas de serie según ranking CTQ</h3>
+          <label>Cantidad <PickerField label="Cantidad de cabezas de serie" hideLabel value={String(count)} options={Array.from({length: ranked.length}, (_, i) => ({ value: String(i+1), label: String(i+1) }))} onChange={value => setSeedCount(Number(value))} /></label>
+          <button type="button" onClick={() => action(() => {
+            const seeds = new Map(ranked.slice(0, count).map((row, index) => [row.index, index + 1]));
+            save({ ...draft, slots: draft.slots.map((player, index) => ({ ...player, seed: seeds.get(index) })) });
+          })}>Sugerir según ranking</button>
+          <p>La sugerencia reemplaza la siembra actual. Puedes modificarla y guardar los participantes antes del sorteo.</p>
+        </section>}
         {!draft.teamFormat && !draft.doubles && <section aria-label="Jugadores">
           <div className={`ctq-tournaments-player ctq-tournaments-columns ${draft.drawn ? 'is-drawn' : ''}`} aria-hidden="true">
             <span>N.º</span><span>Jugador</span>{!draft.drawn && <span>Cabeza de serie</span>}
@@ -98,7 +120,7 @@ export default function TournamentParticipants({ draft, save, action, played, re
           {entries.map(({ player, index }, row) => <div key={index} className={`ctq-tournaments-player ${draft.drawn ? 'is-drawn' : ''}`}>
             <span>{row + 1}</span>
             {draft.drawn ? <div><strong>{slotName(index)}</strong>{player.seed && <><br /><small>Cabeza de serie {player.seed}</small></>}</div> : <>
-              <input readOnly={locked} aria-label={`Nombre, cupo ${index + 1}`} placeholder="Nombre" value={player.name} onBlur={event => update(index, { name: formatDisplayName(event.target.value) })} onChange={event => update(index, { name: event.target.value })} />
+              <div><input readOnly={locked} aria-label={`Nombre, cupo ${index + 1}`} placeholder="Nombre" value={player.name} onBlur={event => update(index, { name: formatDisplayName(event.target.value) })} onChange={event => update(index, { name: event.target.value })} />{locked && <small>{rankFor(player) ? 'Ranking #' + rankFor(player)!.rank + ' · ' + rankFor(player)!.puntos.toLocaleString('es-CL') + ' puntos' : ranking ? 'Sin ranking CTQ' : 'Ranking no disponible'}</small>}</div>
               {seedPicker(index, true)}
             </>}
             {draft.drawn && player.name && <div className="ctq-tournaments-player-actions">
