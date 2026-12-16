@@ -1,4 +1,5 @@
 import type { RegistrationConfig } from '../types';
+import ScheduleDate from './ScheduleDate';
 
 export default function TournamentRegistrationFields({ value, onChange, publicTournament }: {
   value: RegistrationConfig; onChange: (value: RegistrationConfig) => void; publicTournament: boolean;
@@ -8,8 +9,8 @@ export default function TournamentRegistrationFields({ value, onChange, publicTo
     <h3 id="ctq-registration-heading">Inscripciones</h3>
     <label className="ctq-create-check"><input type="checkbox" checked={value.enabled} onChange={event => change({ enabled: event.target.checked })} /> Habilitar inscripciones</label>
     {<div className="ctq-tournaments-fields">
-      <label>Apertura<input type="date" value={value.opensAt ?? ''} onChange={event => change({ opensAt: event.target.value || undefined })} /></label>
-      <label>Cierre<input type="date" value={value.closesAt ?? ''} onChange={event => change({ closesAt: event.target.value || undefined })} /></label>
+      <ScheduleDate label="Apertura" value={value.opensAt ?? ''} clearable onSelect={date => change({ opensAt: date || undefined })} />
+      <ScheduleDate label="Cierre" value={value.closesAt ?? ''} clearable onSelect={date => change({ closesAt: date || undefined })} />
       <label>Valor por socio (CLP)<input type="number" min="0" step="1" required value={value.memberFee} onChange={event => change({ memberFee: Number(event.target.value) })} /></label>
       {publicTournament && <label>Valor por externo (CLP)<input type="number" min="0" step="1" required value={value.externalFee} onChange={event => change({ externalFee: Number(event.target.value) })} /></label>}
       {(value.memberFee > 0 || publicTournament && value.externalFee > 0) && <fieldset className="ctq-create-payment"><legend>Medios de pago</legend>

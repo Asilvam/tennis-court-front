@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck } from '@fortawesome/free-solid-svg-icons';
 import PickerField from './PickerField';
+import ScheduleDate from './ScheduleDate';
 import TournamentRegistrationFields from './TournamentRegistrationFields';
 import TeamCompositionFields from './TeamCompositionFields';
 import { validateTeamComposition } from '../domain/teamComposition';
@@ -88,8 +89,8 @@ export default function TournamentCreateForm({ initial, onCreate, onCancel, acti
       <section className="ctq-create-section" aria-labelledby="ctq-dates-heading">
       <h3 id="ctq-dates-heading">Fechas del campeonato</h3>
       <div className="ctq-tournaments-fields">
-        <label>Inicio<input type="date" value={startsAt} onChange={event => setStartsAt(event.target.value)} /></label>
-        <label>Término<input type="date" min={startsAt || undefined} value={endsAt} onChange={event => setEndsAt(event.target.value)} /></label>
+        <ScheduleDate label="Inicio" value={startsAt} clearable onSelect={setStartsAt} />
+        <ScheduleDate label="Término" value={endsAt} min={startsAt || undefined} clearable onSelect={setEndsAt} />
       </div>
       </section>
       <TournamentRegistrationFields value={registration} onChange={setRegistration} publicTournament={visibility === 'PUBLIC'} />
