@@ -9,7 +9,8 @@ import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import PickerField from './components/PickerField';
 import ResultDialog from './components/ResultDialog';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { createTournament } from './services/tournamentApi';
 import Swal from 'sweetalert2';
 import { championshipList, matchRoundLabel, resolveMatches, tournamentCategories } from './domain/tournamentDraw';
 import type { Player } from './domain/tournamentDraw';
@@ -29,6 +30,8 @@ const blank = (): Player => ({ name: '', category: '' });
 const categories = tournamentCategories.map(value => ({ value, label: value }));
 
 export default function AdminTournaments() {
+  const creatingRef = useRef(false);
+  const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState(restore);
   const [draws, setDraws] = useState(storedDraws);
   const [showSchedule, setShowSchedule] = useState(false);
@@ -53,6 +56,21 @@ export default function AdminTournaments() {
     try { run(); }
     catch (cause) {
       void Swal.fire({ icon: 'error', title: 'Campeonatos', text: cause instanceof Error ? cause.message : 'No se pudo guardar el borrador.', confirmButtonText: 'Aceptar' });
+    }
+  };
+  const createChampionship = async (next: Draft) => {
+    if (creatingRef.current) return;
+    creatingRef.current = true;
+    setCreating(true);
+    try {
+      const created = await createTournament(next);
+      if (draft) keep(draft);
+      save(created); setView('players'); setScreen('detail');
+    } catch (cause) {
+      action(() => { throw cause; });
+    } finally {
+      creatingRef.current = false;
+      setCreating(false);
     }
   };
   const slotName = (index: number) => participantLabel(draft, index);
@@ -93,12 +111,12 @@ export default function AdminTournaments() {
   return <main className="admin-membership-payments ctq-tournaments">
     <header className="ap-header"><h1>Campeonatos CTQ</h1></header>
     <div className="ap-tabs ctq-tournaments-tabs" role="group" aria-label="Administración de campeonatos">
-      <button type="button" aria-pressed={!showSchedule} onClick={() => {
+      <button type="button" disabled={creating} aria-pressed={!showSchedule} onClick={() => {
         setShowSchedule(false);
         setReplacement(null); setRenameTitle(false);
         setScreen(championships.length ? 'list' : 'new');
       }}>Campeonatos</button>
-      <button type="button" aria-pressed={showSchedule} onClick={() => { setOrigin(undefined); setShowSchedule(true); }}>Programación</button>
+      <button type="button" disabled={creating} aria-pressed={showSchedule} onClick={() => { setOrigin(undefined); setShowSchedule(true); }}>Programación</button>
     </div>
     {editor && <ResultDialog {...editor} close={() => edit(null)} commit={next => {
       persistChampionship(next);
@@ -114,7 +132,7 @@ export default function AdminTournaments() {
     {screen === 'list' ? <TournamentList catalog={statusCatalog} finishedTab={finishedTab} setFinishedTab={setFinishedTab} onNew={() => resetForm(true)} onOpen={item => action(() => {
       if (draft && (draft.id ?? 'local') !== (item.id ?? 'local')) keep(draft);
       save(item); setReplacement(null); setView(item.drawn ? 'matches' : 'players'); setScreen('detail');
-    })} /> : screen === 'new' ? <TournamentCreateForm onCreate={next => { if (draft) keep(draft); save(next); setView('players'); setScreen('detail'); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
+    })} /> : screen === 'new' ? <TournamentCreateForm creating={creating} onCreate={next => { void createChampionship(next); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
       <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} onBack={() => { setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => setRenameTitle(true)} onSchedule={() => { setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
           const { isConfirmed } = await Swal.fire({ icon: 'warning', title: `¿Eliminar ${draft.title}?`, text: 'Se eliminarán sus inscritos, cuadro, resultados y programación. Si comparte programación, se conservarán los partidos y turnos de los demás campeonatos.', showCancelButton: true, confirmButtonText: 'Eliminar campeonato', cancelButtonText: 'Cancelar', focusCancel: true });
           if (isConfirmed) action(() => {

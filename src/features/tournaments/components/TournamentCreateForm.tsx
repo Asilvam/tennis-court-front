@@ -1,7 +1,7 @@
 import type { ScoringConfig } from '../domain/tennisScore';
 import { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCheck } from '@fortawesome/free-solid-svg-icons';
+import { faCheck, faSpinner } from '@fortawesome/free-solid-svg-icons';
 import PickerField from './PickerField';
 import TournamentRegistrationFields from './TournamentRegistrationFields';
 import TeamCompositionFields from './TeamCompositionFields';
@@ -10,7 +10,7 @@ import type { Draft, RegistrationConfig, TeamComposition } from '../types';
 import { fixture, formatDisplayName, initialTeams, initialPairs, initialPlayers, tournamentCategories, tournamentDefaults, type Format, type TeamFormat } from '../domain/tournamentDraw';
 import { validateQualifiers, maxDirect, finalPreview } from '../domain/roundRobin';
 
-export default function TournamentCreateForm({ onCreate, onCancel, action }: { onCreate: (draft: Draft) => void; onCancel: () => void; action: (run: () => void) => void }) {
+export default function TournamentCreateForm({ onCreate, onCancel, action, creating = false }: { creating?: boolean; onCreate: (draft: Draft) => void; onCancel: () => void; action: (run: () => void) => void }) {
   const [title, setTitle] = useState('');
   const [format, setFormat] = useState(tournamentDefaults.format);
   const [size, setSize] = useState(tournamentDefaults.size);
@@ -29,6 +29,7 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
   const teams = mode === 'teams';
   return <form className="ctq-tournaments-create" onSubmit={event => {
       event.preventDefault();
+      if (creating) return;
       action(() => {
         const slots = teams ? Number(teamSize) : size;
         fixture(format, slots, groups);
@@ -43,7 +44,7 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
         if (registration.enabled && (registration.memberFee > 0 || registration.allowExternal && registration.externalFee > 0) && !registration.paymentMethods.length) throw Error('Selecciona un medio de pago.');
         if (teams) validateTeamComposition(composition, teamFormat.rosterSize);
         const entrants = teams ? initialTeams(slots, teamFormat) : mode === 'doubles' ? initialPairs(slots) : initialPlayers(slots);
-        onCreate({ id: crypto.randomUUID(), title: formatDisplayName(title), format, groups: format === 'rr' ? groups : 1,
+        onCreate({ title: formatDisplayName(title), format, groups: format === 'rr' ? groups : 1,
           qualifiers: format === 'rr' ? qualifiers : 0,
           bestNext: format === 'rr',
           slots: entrants, drawn: false, changes: [], scoring, category, visibility, registration, startsAt: startsAt || undefined, endsAt: endsAt || undefined,
@@ -108,8 +109,8 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
         <label>Término<input type="date" min={startsAt || undefined} value={endsAt} onChange={event => setEndsAt(event.target.value)} /></label>
       </div>
       <div className="ctq-tournaments-actions">
-        <button type="button" onClick={onCancel}>Cancelar</button>
-        <button className="ap-primary" type="submit"><FontAwesomeIcon icon={faCheck} /> Crear campeonato e inscribir</button>
+        <button type="button" disabled={creating} onClick={onCancel}>Cancelar</button>
+        <button className="ap-primary" type="submit" disabled={creating} aria-busy={creating}><FontAwesomeIcon icon={creating ? faSpinner : faCheck} spin={creating} /> {creating ? "Creando campeonato..." : "Crear campeonato e inscribir"}</button>
       </div>
     </form>;
 }
