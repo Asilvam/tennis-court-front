@@ -1,6 +1,7 @@
 import { participantLabel } from './domain/participantLabel';
 import { protectedParticipants, validateResultTarget } from './domain/championshipAdministration';
 import { drawChampionship, hasFreePasses, validateDrawRequest } from './domain/championshipDraw';
+import { configurationErrors } from './domain/tournamentValidation';
 import { tournamentStatus } from './domain/tournamentStatus';
 import TournamentNameDialog from './components/TournamentNameDialog';
 import TournamentDetailHeader from './components/TournamentDetailHeader';
@@ -173,6 +174,19 @@ export default function AdminTournaments() {
     }
     edit({ item, id, game });
   };
+  const publicationErrors = draft ? configurationErrors(draft, true) : [];
+  const publishCurrent = async () => {
+        if (!draft?.id || savingRef.current) return;
+        const errors = configurationErrors(draft, true);
+        if (errors.length) { void Swal.fire({ icon: 'warning', title: 'Revisa la configuración', text: errors.join(' ') }); return; }
+        if (!catalogAvailable.current || unavailable.current.has(draft.id) || draft.published) return;
+        const confirmation = await Swal.fire({ icon: 'question', title: '¿Habilitar inscripciones?', text: 'El campeonato será visible en el catálogo. Las inscripciones estarán disponibles dentro del período configurado.', showCancelButton: true, confirmButtonText: 'Habilitar', cancelButtonText: 'Cancelar' });
+        if (!confirmation.isConfirmed || savingRef.current) return;
+        savingRef.current = true; setLoadingMessage('Habilitando inscripciones…'); setSaving(true);
+        try { const next = await publishTournament(draft); keep(next); save(next); }
+        catch { setSaving(false); void Swal.fire({ icon: 'warning', title: 'Publicación no confirmada', text: 'Vuelve a ingresar al módulo para consultar el estado.' }); }
+        finally { savingRef.current = false; setSaving(false); }
+      };
   const processing = loadingCatalog || saving || creating || participantSaving;
   return <main className="admin-membership-payments ctq-tournaments" aria-busy={processing}>
     <TournamentLoadingModal message={processing ? loadingCatalog ? 'Cargando campeonatos…' : loadingMessage : null} />
@@ -242,8 +256,23 @@ export default function AdminTournaments() {
           <div><dt>Pagos pendientes</dt><dd>{registrationSummary?.id === draft.id ? registrationSummary?.pending : '—'}</dd></div>
           <div><dt>Lista de espera</dt><dd>{registrationSummary?.id === draft.id ? registrationSummary?.waiting : '—'}</dd></div>
         </dl>
-        <div className="ctq-detail-next"><p>{draft.drawn ? 'Cuadro sorteado.' : draft.participantsFinalizedAt ? 'Nómina definitiva disponible.' : draft.registrationClosedAt ? 'Resuelve los pagos pendientes antes de finalizar la nómina.' : draft.published ? 'Administra las inscripciones del campeonato.' : 'Completa la configuración antes de habilitar inscripciones.'}</p>
-        <button type="button" className="ap-primary" onClick={() => { setView(draft.participantsFinalizedAt ? 'players' : draft.published ? 'registration' : 'config'); if (!draft.published && !draft.drawn && !draft.participantsFinalizedAt && !draft.registrationClosedAt && catalogAvailable.current && draft.id && !unavailable.current.has(draft.id)) setEditingConfig(true); }}>{draft.participantsFinalizedAt ? 'Consultar participantes' : draft.published ? 'Administrar inscripciones' : 'Completar configuración'}</button></div>
+        {!draft.published && <dl className="ctq-detail-metrics">
+          <div><dt>Campeonato</dt><dd>{draft.startsAt?.slice(0,10) ?? '—'} / {draft.endsAt?.slice(0,10) ?? '—'}</dd></div>
+          <div><dt>Inscripciones</dt><dd>{draft.registration?.opensAt?.slice(0,10) ?? '—'} / {draft.registration?.closesAt?.slice(0,10) ?? '—'}</dd></div>
+          <div><dt>Valor socio</dt><dd>{draft.registration ? new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP'}).format(draft.registration.memberFee) : '—'}</dd></div>
+        </dl>}
+        <div className="ctq-detail-next">
+          <div><p>{finished ? 'Campeonato finalizado.' : draft.drawn ? 'Consulta el cuadro y la programación.' : draft.participantsFinalizedAt ? 'Nómina definitiva disponible.' : draft.registrationClosedAt ? 'Resuelve los pagos pendientes antes de finalizar la nómina.' : draft.published ? 'Administra las inscripciones del campeonato.' : publicationErrors.length ? 'Completa la configuración antes de habilitar inscripciones.' : 'Configuración completa. Listo para publicar.'}</p>
+          {!draft.published && publicationErrors.length > 0 && <ul>{publicationErrors.map(error => <li key={error}>{error}</li>)}</ul>}</div>
+          <button type="button" className="ap-primary" disabled={processing || pending || !catalogAvailable.current || !draft.id || unavailable.current.has(draft.id)} onClick={() => {
+            if (finished || draft.drawn && tournamentStatus(draft, plans) !== 'Sorteado') setView('matches');
+            else if (draft.drawn) { setOrigin(draft.id); setShowSchedule(true); }
+            else if (draft.participantsFinalizedAt) setView('players');
+            else if (draft.published) setView('registration');
+            else if (!publicationErrors.length) void publishCurrent();
+            else { setView('config'); setEditingConfig(true); }
+          }}>{finished ? 'Consultar resultados' : draft.drawn ? tournamentStatus(draft, plans) === 'Sorteado' ? 'Programar partidos' : 'Consultar cuadro' : draft.participantsFinalizedAt ? 'Configurar cuadro' : draft.registrationClosedAt ? 'Administrar nómina' : draft.published ? 'Administrar inscripciones' : publicationErrors.length ? 'Completar configuración' : 'Habilitar inscripciones'}</button>
+        </div>
       </section>}
       {view === 'config' && !editingConfig && <section className="ctq-create-section" aria-label="Configuración">
         <h3>Configuración del campeonato</h3>
@@ -256,19 +285,7 @@ export default function AdminTournaments() {
         {!draft.published && !draft.drawn && !draft.participantsFinalizedAt && <button type="button" className="ap-primary" disabled={pending || saving || !catalogAvailable.current || !draft.id || unavailable.current.has(draft.id)} onClick={() => setEditingConfig(true)}>Editar configuración</button>}
       </section>}
       {view === 'registration' && !draft.published && <section className="ctq-create-section"><h3>Inscripciones</h3><p>Configura las fechas, valores y medios de pago antes de habilitar las inscripciones.</p></section>}
-      {view === 'registration' && !draft.published && !editingConfig && <button type="button" className="ap-primary" disabled={saving || pending || !draft.registration?.enabled} onClick={async () => {
-        if (!draft.id || savingRef.current) return;
-        const registration = draft.registration;
-        if (!draft.startsAt || !draft.endsAt || !registration?.opensAt || !registration.closesAt || Date.parse(registration.closesAt) <= Date.now()) {
-          void Swal.fire({ icon: 'warning', title: 'Completa las fechas', text: 'Define las fechas del campeonato y de inscripción antes de habilitar el acceso.' }); return;
-        }
-        const confirmation = await Swal.fire({ icon: 'question', title: '¿Habilitar inscripciones?', text: 'El campeonato será visible en el catálogo. Las inscripciones estarán disponibles dentro del período configurado.', showCancelButton: true, confirmButtonText: 'Habilitar', cancelButtonText: 'Cancelar' });
-        if (!confirmation.isConfirmed || savingRef.current) return;
-        savingRef.current = true; setLoadingMessage('Habilitando inscripciones…'); setSaving(true);
-        try { const next = await publishTournament(draft); keep(next); save(next); }
-        catch { setSaving(false); void Swal.fire({ icon: 'warning', title: 'Publicación no confirmada', text: 'Vuelve a ingresar al módulo para consultar el estado.' }); }
-        finally { savingRef.current = false; setSaving(false); }
-      }}>Habilitar inscripciones</button>}
+      {view === 'registration' && !draft.published && !editingConfig && <button type="button" className="ap-primary" disabled={saving || pending || publicationErrors.length > 0 || !catalogAvailable.current} onClick={() => void publishCurrent()}>Habilitar inscripciones</button>}
       {view === 'config' && editingConfig && <TournamentCreateForm key={`${draft.id}:${configVersion}`} initial={draft} onCreate={next => void createChampionship(next)} onCancel={() => { setConfigVersion(v => v + 1); setEditingConfig(false); setView('summary'); }} action={action} creating={creating} />}
       {view === 'registration' && !draft.drawn && draft.published && <section className="ctq-create-section" aria-label="Inscripciones">
         <h3>Inscripciones</h3>

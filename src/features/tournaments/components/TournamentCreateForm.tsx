@@ -6,7 +6,7 @@ import PickerField from './PickerField';
 import ScheduleDate from './ScheduleDate';
 import TournamentRegistrationFields from './TournamentRegistrationFields';
 import TeamCompositionFields from './TeamCompositionFields';
-import { validateTeamComposition } from '../domain/teamComposition';
+import { configurationErrors } from '../domain/tournamentValidation';
 import type { Draft, RegistrationConfig, TeamComposition } from '../types';
 import { formatDisplayName, tournamentCategories, tournamentDefaults, type Format, type TeamFormat } from '../domain/tournamentDraw';
 
@@ -28,16 +28,12 @@ export default function TournamentCreateForm({ initial, onCreate, onCancel, acti
       event.preventDefault();
       if (creating) return;
       action(() => {
-        if (!Number.isSafeInteger(size) || size < 2 || size > 64) throw Error('Indica una capacidad máxima entre 2 y 64.');
-        if (!title.trim()) throw Error('Ingresa un nombre para el campeonato.');
-        if (!category) throw Error('Selecciona la categoría.');
-        if (startsAt && endsAt && startsAt > endsAt) throw Error('Revisa las fechas del campeonato.');
-        if (registration.enabled && registration.opensAt && registration.closesAt && registration.opensAt >= registration.closesAt) throw Error('Revisa las fechas de inscripción.');
-        if (registration.enabled && (registration.memberFee > 0 || registration.allowExternal && registration.externalFee > 0) && !registration.paymentMethods.length) throw Error('Selecciona un medio de pago.');
-        if (teams) validateTeamComposition(composition, teamFormat.rosterSize);
-        onCreate({ ...initial, title: formatDisplayName(title), format, capacity: size, groups: 1, qualifiers: 0, bestNext: false,
+        const next: Draft = { ...initial, title: formatDisplayName(title), format, capacity: size, groups: 1, qualifiers: 0, bestNext: false,
           slots: [], drawn: false, changes: [], scoring, category, visibility, registration: { ...registration, allowExternal: visibility === 'PUBLIC', externalFee: visibility === 'PUBLIC' ? registration.externalFee : 0, paymentMethods: registration.enabled && (registration.memberFee > 0 || visibility === 'PUBLIC' && registration.externalFee > 0) ? registration.paymentMethods : [] }, startsAt: startsAt || undefined, endsAt: endsAt || undefined,
-          teamComposition: teams ? composition : undefined, teamFormat: teams ? teamFormat : undefined, doubles: mode === 'doubles' || undefined });
+          teamComposition: teams ? composition : undefined, teamFormat: teams ? teamFormat : undefined, doubles: mode === 'doubles' || undefined, modality: teams ? 'TEAMS' : mode === 'doubles' ? 'DOUBLES' : 'SINGLES' };
+        const errors = configurationErrors(next);
+        if (errors.length) throw Error(errors.join(' '));
+        onCreate(next);
       });
     }}>
       <h2>{initial ? 'Configuración del campeonato' : 'Nuevo campeonato'}</h2>
