@@ -118,3 +118,13 @@ export async function updateTournament(draft: Draft): Promise<Draft> {
   if (data._id !== draft.id || !data.sportState?.data) throw Error('Configuración no confirmada.');
   return { ...draft, ...data.sportState.data, modality: tournamentPayload(draft).modality as Draft['modality'], sportRevision: data.sportState.revision };
 }
+
+export async function publishTournament(draft: Draft): Promise<Draft> {
+  if (!draft.id) throw Error('Identificador inválido.');
+  const { data } = await axios.post<{ _id: string; published: boolean }>(
+    `${import.meta.env.VITE_API_URL}/tournaments/admin/${draft.id}/publish`, {},
+    { headers: { Authorization: `Bearer ${getTokenFromLocalStorage()}` } },
+  );
+  if (data._id !== draft.id || data.published !== true) throw Error('Publicación no confirmada.');
+  return { ...draft, published: true };
+}

@@ -13,7 +13,7 @@ import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import ResultDialog from './components/ResultDialog';
 import { useEffect, useRef, useState } from 'react';
-import { updateTournament, createTournament, deleteTournament, listTournaments, renameTournament, changeTournamentCategory, closeRegistration, finalizeParticipants } from './services/tournamentApi';
+import { publishTournament, updateTournament, createTournament, deleteTournament, listTournaments, renameTournament, changeTournamentCategory, closeRegistration, finalizeParticipants } from './services/tournamentApi';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { loadSportState, saveSportState, sportData } from './services/sportStateApi';
 import Swal from 'sweetalert2';
@@ -196,6 +196,19 @@ export default function AdminTournaments() {
       save(item); setCategoryEdit(null); setReplacement(null); setView(item.drawn ? 'matches' : 'players'); setScreen('detail');
     })} /> : screen === 'new' ? <TournamentCreateForm creating={creating} onCreate={next => { void createChampionship(next); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
       {!draft.published && !draft.drawn && !draft.participantsFinalizedAt && <button type="button" className="ap-primary" disabled={pending || saving || editingConfig} onClick={() => setEditingConfig(true)}>Editar configuración</button>}
+      {!draft.published && !editingConfig && <button type="button" className="ap-primary" disabled={saving || pending || !draft.registration?.enabled} onClick={async () => {
+        if (!draft.id || savingRef.current) return;
+        const registration = draft.registration;
+        if (!draft.startsAt || !draft.endsAt || !registration?.opensAt || !registration.closesAt || Date.parse(registration.closesAt) <= Date.now()) {
+          void Swal.fire({ icon: 'warning', title: 'Completa las fechas', text: 'Define las fechas del campeonato y de inscripción antes de habilitar el acceso.' }); return;
+        }
+        const confirmation = await Swal.fire({ icon: 'question', title: '¿Habilitar inscripciones?', text: 'El campeonato será visible en el catálogo. Las inscripciones estarán disponibles dentro del período configurado.', showCancelButton: true, confirmButtonText: 'Habilitar', cancelButtonText: 'Cancelar' });
+        if (!confirmation.isConfirmed || savingRef.current) return;
+        savingRef.current = true; setSaving(true);
+        try { const next = await publishTournament(draft); keep(next); save(next); }
+        catch { void Swal.fire({ icon: 'warning', title: 'Publicación no confirmada', text: 'Vuelve a ingresar al módulo para consultar el estado.' }); }
+        finally { savingRef.current = false; setSaving(false); }
+      }}>Habilitar inscripciones</button>}
       {editingConfig && <TournamentCreateForm key={draft.id} initial={draft} onCreate={next => void createChampionship(next)} onCancel={() => setEditingConfig(false)} action={action} creating={creating} />}
       <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} blocked={pending || participantSaving || !!categoryEdit || !catalogAvailable.current || !draft.id || unavailable.current.has(draft.id)} onBack={() => { if (pending || savingRef.current) return; setCategoryEdit(null); setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { if (!pending && !savingRef.current && catalogAvailable.current && draft.id && !unavailable.current.has(draft.id)) setRenameTitle(true); }} onSchedule={() => { if (pending || savingRef.current) return; setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
           if (pending || savingRef.current || creatingRef.current) return;
