@@ -265,3 +265,8 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
 .ctq-result .score-feedback { color:#b6c3d3; }
 .ctq-result [role=alert] { color:#ffaca8; }
 .ctq-result .score-options button { min-height:44px; }
+
+.ctq-participant-edit { border:0; padding:0; margin:0; min-width:0; }
+.ctq-participant-save { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:12px 0; }
+.ctq-participant-save span { flex:1 1 220px; }
+.ctq-participant-save button { min-height:44px; }

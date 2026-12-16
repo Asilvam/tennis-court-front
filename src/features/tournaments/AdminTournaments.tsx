@@ -36,6 +36,15 @@ export default function AdminTournaments() {
   const [saving, setSaving] = useState(false);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [participantEdit, setParticipantEdit] = useState<Draft | null>(null);
+  const [participantSaving, setParticipantSaving] = useState(false);
+  const pending = participantEdit !== null;
+  useEffect(() => {
+    if (!pending) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [pending]);
   const [draws, setDraws] = useState<Draft[]>([]);
   const [showSchedule, setShowSchedule] = useState(false);
   const [origin, setOrigin] = useState<string>();
@@ -102,7 +111,7 @@ export default function AdminTournaments() {
   }));
   const plans = restorePrograms(scheduleDraws).plans;
   const statusCatalog = catalog.map(row => ({ ...row, status: tournamentStatus(row.item, plans) }));
-  const persistChampionship = (next: Draft) => {
+  const persistChampionship = async (next: Draft, participants = false) => {
     if (savingRef.current || creatingRef.current) return;
     const apply = (value: Draft) => {
       keep(value);
@@ -113,21 +122,23 @@ export default function AdminTournaments() {
       return;
     }
     savingRef.current = true;
-    setSaving(true);
-    void saveSportState(next.id, next.sportRevision, next).then(state => {
+    if (participants) setParticipantSaving(true); else setSaving(true);
+    await saveSportState(next.id, next.sportRevision, next).then(state => {
       apply({ ...next, sportRevision: state.revision });
+      if (participants) setParticipantEdit(null);
     }).catch(async () => {
       try {
         const state = await loadSportState(next.id!);
         if (!state.data) throw new Error('Estado deportivo no disponible.');
         const confirmed = { ...next, ...state.data, sportRevision: state.revision };
         apply(confirmed);
+        if (participants) setParticipantEdit(null);
         await Swal.fire({ icon: 'warning', title: 'Estado actualizado desde el servidor', text: 'No se confirmó el guardado solicitado. Se recuperó la versión vigente de MongoDB. Revisa los cambios antes de volver a editar.' });
       } catch {
         unavailable.current.add(next.id!);
         await Swal.fire({ icon: 'error', title: 'No se pudo recuperar el estado', text: 'Se conserva temporalmente la última versión consultada. Vuelve a ingresar al módulo para consultar el servidor antes de editar.' });
       }
-    }).finally(() => { savingRef.current = false; setSaving(false); });
+    }).finally(() => { savingRef.current = false; setSaving(false); setParticipantSaving(false); });
   };
   const recordDecision = (item: Draft, decision: TieDecision) => {
     const next = { ...item, decisions:[...(item.decisions ?? []),decision] };
@@ -150,12 +161,12 @@ export default function AdminTournaments() {
   return <main className="admin-membership-payments ctq-tournaments">
     <header className="ap-header"><h1>Campeonatos CTQ</h1></header>
     <div className="ap-tabs ctq-tournaments-tabs" role="group" aria-label="Administración de campeonatos">
-      <button type="button" disabled={creating} aria-pressed={!showSchedule} onClick={() => {
+      <button type="button" disabled={creating || pending || participantSaving} aria-pressed={!showSchedule} onClick={() => {
         setShowSchedule(false);
         setReplacement(null);
         setScreen(championships.length ? 'list' : 'new');
       }}>Campeonatos</button>
-      <button type="button" disabled={creating} aria-pressed={showSchedule} onClick={() => { setOrigin(undefined); setShowSchedule(true); }}>Programación</button>
+      <button type="button" disabled={creating || pending || participantSaving} aria-pressed={showSchedule} onClick={() => { setOrigin(undefined); setShowSchedule(true); }}>Programación</button>
     </div>
     {editor && <ResultDialog {...editor} close={() => edit(null)} commit={next => {
       persistChampionship(next);
@@ -171,8 +182,8 @@ export default function AdminTournaments() {
     {screen === 'list' ? <TournamentList catalog={statusCatalog} finishedTab={finishedTab} setFinishedTab={setFinishedTab} onNew={() => resetForm(true)} onOpen={item => action(() => {
       save(item); setReplacement(null); setView(item.drawn ? 'matches' : 'players'); setScreen('detail');
     })} /> : screen === 'new' ? <TournamentCreateForm creating={creating} onCreate={next => { void createChampionship(next); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
-      <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} onBack={() => { setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { void Swal.fire({ icon: 'info', title: 'Edición pendiente', text: 'La edición de configuración del servidor todavía no está habilitada.' }); }} onSchedule={() => { setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
-          if (savingRef.current || creatingRef.current) return;
+      <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} onBack={() => { if (pending || savingRef.current) return; setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { void Swal.fire({ icon: 'info', title: 'Edición pendiente', text: 'La edición de configuración del servidor todavía no está habilitada.' }); }} onSchedule={() => { if (pending || savingRef.current) return; setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
+          if (pending || savingRef.current || creatingRef.current) return;
           if (!draft.id || !catalogAvailable.current || unavailable.current.has(draft.id)) {
             void Swal.fire({ icon: 'warning', title: 'Servidor no disponible', text: 'Recarga el módulo antes de eliminar.' }); return;
           }
@@ -189,6 +200,7 @@ export default function AdminTournaments() {
             action(() => { throw cause; });
           } finally { savingRef.current = false; setSaving(false); }
         }} onDraw={async () => {
+          if (pending || savingRef.current) return;
           try { validateDrawRequest(draft); } catch (error) { action(() => { throw error; }); return; }
           if (hasFreePasses(draft)) {
             const { isConfirmed } = await Swal.fire({ icon: 'question', title: '¿Sortear con pases libres?', text: 'Los cupos vacíos se convertirán en pases libres.', showCancelButton: true, confirmButtonText: 'Sortear cuadro', cancelButtonText: 'Cancelar' });
@@ -198,9 +210,9 @@ export default function AdminTournaments() {
         }} />
       <div className="ap-tabs ctq-tournaments-tabs" role="group" aria-label="Vistas del campeonato">
         <button type="button" aria-pressed={view === 'players'} onClick={() => setView('players')}>{draft.teamFormat ? 'Equipos' : draft.doubles ? 'Parejas' : 'Jugadores'}</button>
-        <button type="button" aria-pressed={view === 'matches'} onClick={() => setView('matches')}>{draft.drawn ? 'Cuadro' : draft.teamFormat ? 'Series' : 'Partidos'}</button>
+        <button type="button" disabled={pending || participantSaving} aria-pressed={view === 'matches'} onClick={() => setView('matches')}>{draft.drawn ? 'Cuadro' : draft.teamFormat ? 'Series' : 'Partidos'}</button>
       </div>
-        {view === 'players' && <TournamentParticipants draft={draft} save={persistChampionship} action={action} played={played} replacing={!!replacement} onRename={(index, player) => { setReplacement({ mode: 'rename', index, player, reason: '' }); }} onReplace={index => { setReplacement({ mode: 'alternate', index, player: blank(), reason: '' }); }} />}
+        {view === 'players' && <><div className="ctq-participant-save" aria-live="polite">{pending ? <><span>{participantSaving ? 'Guardando participantes…' : 'Cambios sin guardar. Guarda o descarta antes de salir o sortear.'}</span><button type="button" disabled={participantSaving} onClick={() => setParticipantEdit(null)}>Descartar cambios</button><button type="button" className="ap-primary" disabled={participantSaving} onClick={() => { if (participantEdit) void persistChampionship(participantEdit, true); }}>Guardar participantes</button></> : <span>Participantes guardados</span>}</div><fieldset className="ctq-participant-edit" disabled={participantSaving}><TournamentParticipants draft={participantEdit ?? draft} save={next => { if (!savingRef.current) setParticipantEdit(next); }} action={action} played={played} replacing={!!replacement} onRename={(index, player) => { setReplacement({ mode: 'rename', index, player, reason: '' }); }} onReplace={index => { setReplacement({ mode: 'alternate', index, player: blank(), reason: '' }); }} /></fieldset></>}
         {view === 'matches' && draft.drawn && <TournamentFixture {...draft} drawId={draft.id ?? 'local'} assignments={savedTurns(draft.id ?? 'local')}
           onDecision={decision => recordDecision(draft,decision)}
           onResult={(id, game) => void openResult(draft, id, game)} />}
