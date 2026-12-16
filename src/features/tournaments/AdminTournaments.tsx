@@ -15,7 +15,7 @@ import ResultDialog from './components/ResultDialog';
 import { useEffect, useRef, useState } from 'react';
 import { createTournament, deleteTournament, listTournaments, renameTournament, changeTournamentCategory, closeRegistration, finalizeParticipants } from './services/tournamentApi';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
-import { loadSportState, saveSportState } from './services/sportStateApi';
+import { loadSportState, saveSportState, sportData } from './services/sportStateApi';
 import Swal from 'sweetalert2';
 import { championshipList, matchRoundLabel, resolveMatches, tournamentCategories } from './domain/tournamentDraw';
 import type { Player } from './domain/tournamentDraw';
@@ -132,14 +132,17 @@ export default function AdminTournaments() {
     savingRef.current = true;
     if (participants) setParticipantSaving(true); else setSaving(true);
     await saveSportState(next.id, next.sportRevision, next).then(state => {
-      apply({ ...next, sportRevision: state.revision });
+      if (!state.data || state.revision !== next.sportRevision! + 1) throw Error('Guardado no confirmado.');
+      apply({ ...next, ...state.data, sportRevision: state.revision });
+      if (next.drawn && state.data.drawn) setView('matches');
       if (participants) setParticipantEdit(null);
     }).catch(async () => {
       try {
         const state = await loadSportState(next.id!);
         if (!state.data) throw new Error('Estado deportivo no disponible.');
-        const confirmed = { ...next, ...state.data, sportRevision: state.revision };
+        const confirmed = { ...next, ...Object.fromEntries(Object.keys(sportData(next)).map(key => [key, undefined])), ...state.data, sportRevision: state.revision } as Draft;
         apply(confirmed);
+        if (confirmed.drawn) setView('matches');
         if (participants) setParticipantEdit(null);
         await Swal.fire({ icon: 'warning', title: 'Estado actualizado desde el servidor', text: 'No se confirmó el guardado solicitado. Se recuperó la versión vigente de MongoDB. Revisa los cambios antes de volver a editar.' });
       } catch {
@@ -211,10 +214,10 @@ export default function AdminTournaments() {
           if (pending || savingRef.current || categoryEdit !== null) return;
           try { validateDrawRequest(draft); } catch (error) { action(() => { throw error; }); return; }
           if (hasFreePasses(draft)) {
-            const { isConfirmed } = await Swal.fire({ icon: 'question', title: '¿Sortear con BYE?', text: 'Los cupos vacíos se convertirán en pases libres.', showCancelButton: true, confirmButtonText: 'Sortear cuadro', cancelButtonText: 'Cancelar' });
+            const { isConfirmed } = await Swal.fire({ icon: 'question', title: '¿Sortear con BYE?', text: 'Las posiciones vacías se asignarán como BYE.', showCancelButton: true, confirmButtonText: 'Sortear cuadro', cancelButtonText: 'Cancelar' });
             if (!isConfirmed) return;
           }
-          action(() => { persistChampionship(drawChampionship(draft)); setView('matches'); });
+          action(() => { void persistChampionship(drawChampionship(draft)); });
         }} />
       {!draft.drawn && draft.published && <section className="ctq-create-section" aria-label="Inscripciones">
         <h3>Inscripciones</h3>
