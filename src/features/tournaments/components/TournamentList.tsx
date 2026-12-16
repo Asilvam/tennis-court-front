@@ -28,7 +28,7 @@ export default function TournamentList({ catalog, finishedTab, setFinishedTab, o
       <ol className="ctq-tournaments-matches">{visible.map(({item, finish, status}) => <li key={item.id ?? 'local'}>
         <div className="ctq-tournaments-bar">
           <div className="ctq-tournaments-summary"><strong>{item.title}</strong>
-            <p>{item.teamFormat ? 'Por equipos' : item.doubles ? 'Dobles' : 'Singles'}{item.category ? ` · Categoría ${item.category}` : ''} · {item.format === 'rr' ? 'Todos contra todos' : 'Eliminación simple'}
+            <p>{item.modality === 'TEAMS' || item.teamFormat ? 'Por equipos' : item.modality === 'DOUBLES' || item.doubles ? 'Dobles' : 'Singles'}{item.category ? ` · Categoría ${item.category}` : ''} · {item.format === 'rr' ? 'Todos contra todos' : 'Eliminación simple'}
               </p><p className="ctq-catalog-meta">{item.visibility === 'PUBLIC' ? 'Abierto al público' : item.visibility === 'MEMBERS' ? 'Exclusivo para socios' : 'Tipo sin definir'} <span className="ctq-tournaments-status">{status}</span></p>
             {finish?.map(row => <p key={row.group}>{finish.length > 1 && 'Grupo ' + row.group + ' · '}Campeón: {row.champion} · Subcampeón: {row.runnerUp}{row.score && ' · Final: ' + row.score}</p>)}
           </div>

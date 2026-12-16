@@ -8,16 +8,12 @@ import TournamentRegistrationFields from './TournamentRegistrationFields';
 import TeamCompositionFields from './TeamCompositionFields';
 import { validateTeamComposition } from '../domain/teamComposition';
 import type { Draft, RegistrationConfig, TeamComposition } from '../types';
-import { fixture, formatDisplayName, initialTeams, initialPairs, initialPlayers, tournamentCategories, tournamentDefaults, type Format, type TeamFormat } from '../domain/tournamentDraw';
-import { validateQualifiers, maxDirect, finalPreview } from '../domain/roundRobin';
+import { formatDisplayName, tournamentCategories, tournamentDefaults, type Format, type TeamFormat } from '../domain/tournamentDraw';
 
 export default function TournamentCreateForm({ onCreate, onCancel, action, creating = false }: { creating?: boolean; onCreate: (draft: Draft) => void; onCancel: () => void; action: (run: () => void) => void }) {
   const [title, setTitle] = useState('');
   const [format, setFormat] = useState(tournamentDefaults.format);
   const [size, setSize] = useState(tournamentDefaults.size);
-  const [teamSize, setTeamSize] = useState('');
-  const [groups, setGroups] = useState(tournamentDefaults.groups);
-  const [qualifiers, setQualifiers] = useState<number>();
   const [mode, setMode] = useState<'individual' | 'doubles' | 'teams'>('individual');
   const [teamFormat, setTeamFormat] = useState<TeamFormat>({ rosterSize: 4, singles: 2, doubles: 1 });
   const [scoring, setScoring] = useState<ScoringConfig>({ gamesPerSet: 6, bestOf: 3, tieBreakPoints: 7, decidingSet: 'FULL_SET', noAd: false });
@@ -32,25 +28,16 @@ export default function TournamentCreateForm({ onCreate, onCancel, action, creat
       event.preventDefault();
       if (creating) return;
       action(() => {
-        const slots = teams ? Number(teamSize) : size;
-        fixture(format, slots, groups);
-        if (format === 'rr') {
-          if (qualifiers === undefined) throw Error('Elige cuántos clasifican por grupo o selecciona «Sin fase final».');
-          validateQualifiers(slots, groups, qualifiers);
-        }
+        if (!Number.isSafeInteger(size) || size < 2 || size > 64) throw Error('Indica una capacidad máxima entre 2 y 64.');
         if (!title.trim()) throw Error('Ingresa un nombre para el campeonato.');
         if (!category) throw Error('Selecciona la categoría.');
         if (startsAt && endsAt && startsAt > endsAt) throw Error('Revisa las fechas del campeonato.');
         if (registration.enabled && registration.opensAt && registration.closesAt && registration.opensAt >= registration.closesAt) throw Error('Revisa las fechas de inscripción.');
         if (registration.enabled && (registration.memberFee > 0 || registration.allowExternal && registration.externalFee > 0) && !registration.paymentMethods.length) throw Error('Selecciona un medio de pago.');
         if (teams) validateTeamComposition(composition, teamFormat.rosterSize);
-        const entrants = teams ? initialTeams(slots, teamFormat) : mode === 'doubles' ? initialPairs(slots) : initialPlayers(slots);
-        onCreate({ title: formatDisplayName(title), format, groups: format === 'rr' ? groups : 1,
-          qualifiers: format === 'rr' ? qualifiers : 0,
-          bestNext: format === 'rr',
-          slots: entrants, drawn: false, changes: [], scoring, category, visibility, registration: { ...registration, allowExternal: visibility === 'PUBLIC', externalFee: visibility === 'PUBLIC' ? registration.externalFee : 0, paymentMethods: registration.enabled && (registration.memberFee > 0 || visibility === 'PUBLIC' && registration.externalFee > 0) ? registration.paymentMethods : [] }, startsAt: startsAt || undefined, endsAt: endsAt || undefined,
-          pairNamesInitialized: mode === 'doubles' || undefined,
-          teamComposition: teams ? composition : undefined, teamFormat: teams ? teamFormat : undefined, teamSeedsInitialized: teams || undefined, doubles: mode === 'doubles' || undefined });
+        onCreate({ title: formatDisplayName(title), format, capacity: size, groups: 1, qualifiers: 0, bestNext: false,
+          slots: [], drawn: false, changes: [], scoring, category, visibility, registration: { ...registration, allowExternal: visibility === 'PUBLIC', externalFee: visibility === 'PUBLIC' ? registration.externalFee : 0, paymentMethods: registration.enabled && (registration.memberFee > 0 || visibility === 'PUBLIC' && registration.externalFee > 0) ? registration.paymentMethods : [] }, startsAt: startsAt || undefined, endsAt: endsAt || undefined,
+          teamComposition: teams ? composition : undefined, teamFormat: teams ? teamFormat : undefined, doubles: mode === 'doubles' || undefined });
       });
     }}>
       <h2>Nuevo campeonato</h2>
@@ -63,22 +50,12 @@ export default function TournamentCreateForm({ onCreate, onCancel, action, creat
         <PickerField label="Tipo de campeonato" value={visibility} options={[{ value: 'MEMBERS', label: 'Exclusivo para socios' }, { value: 'PUBLIC', label: 'Abierto al público' }]} onChange={value => { setVisibility(value as typeof visibility); setRegistration(current => ({ ...current, allowExternal: value === 'PUBLIC', externalFee: value === 'MEMBERS' ? 0 : current.externalFee })); }} />
         <PickerField label="Modalidad" value={mode}
           options={[{ value: 'individual', label: 'Individual' }, { value: 'doubles', label: 'Dobles' }, { value: 'teams', label: 'Por equipos' }]}
-          onChange={value => { setMode(value as typeof mode); setQualifiers(undefined); }} />
-        <PickerField label="Formato" value={format} onChange={value => { setFormat(value as Format); setQualifiers(undefined); }}
+          onChange={value => { setMode(value as typeof mode); }} />
+        <PickerField label="Formato" value={format} onChange={value => { setFormat(value as Format); }}
           options={[{ value: 'rr', label: 'Todos contra todos (RR)' }, { value: 'elimination', label: 'Eliminación simple' }]} />
-        <label>{teams ? 'Cantidad de equipos' : mode === 'doubles' ? 'Cantidad de parejas' : 'Cupos'}<input type="number" min="2" max="64" required value={teams ? teamSize : size}
-          onChange={event => {
-            if (teams) setTeamSize(event.target.value);
-            else setSize(Number(event.target.value));
-            setQualifiers(undefined);
-          }} /></label>
-        {format === 'rr' && <label>Grupos<input type="number" min="1" max="32" required value={groups} onChange={event => { setGroups(Number(event.target.value)); setQualifiers(undefined); }} /></label>}
-        {format === 'rr' && <PickerField label="Clasificados por grupo" value={qualifiers === undefined ? '' : String(qualifiers)}
-          onChange={value => setQualifiers(Number(value))}
-          options={[{ value: '0', label: 'Sin fase final' }, ...Array.from({ length: maxDirect(teams ? Number(teamSize) : size, groups) },
-            (_,i) => ({ value: String(i+1), label: String(i+1) })).filter(o => Number(o.value)*groups >= 2)]} />}
+        <label>{teams ? 'Máximo de equipos' : mode === 'doubles' ? 'Máximo de parejas' : 'Máximo de inscritos'}<input type="number" min="2" max="64" required value={size} onChange={event => setSize(Number(event.target.value))} /></label>
       </div>
-      {format === 'rr' && qualifiers !== undefined && <p role="status">{finalPreview(groups, qualifiers, true)}</p>}
+      <p>El cuadro, los grupos y los clasificados se definirán después del cierre de inscripciones.</p>
       {teams && <div className="ctq-tournaments-fields ctq-tournaments-team-settings">
         <label>Jugadores por equipo<input type="number" min="2" max="8" required value={teamFormat.rosterSize}
           onChange={event => setTeamFormat({ ...teamFormat, rosterSize: Number(event.target.value) })} /></label>

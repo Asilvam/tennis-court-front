@@ -155,6 +155,7 @@ export function bestNextPlaces(draw: Draw, tables = standings(draw)) {
 }
 
 export function championshipMatches(draw: Draw): Match[] {
+  if (!draw.slots.length) return [];
   const base = fixture(draw.format, draw.slots.length, draw.groups);
   const q = draw.qualifiers ?? 0;
   if (draw.format !== 'rr' || !q) return base;

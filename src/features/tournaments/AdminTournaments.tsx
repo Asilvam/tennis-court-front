@@ -102,10 +102,10 @@ export default function AdminTournaments() {
     }
   };
   const slotName = (index: number) => participantLabel(draft, index);
-  const matches = draft ? championshipMatches(draft) : [];
+  const matches = draft?.slots.length ? championshipMatches(draft) : [];
   const results = draft?.results ?? {};
   const resolved = draft ? resolveMatches(matches, draft.slots, results) : [];
-  const played = draft ? protectedParticipants(draft) : new Set<number | null | undefined>();
+  const played = draft?.slots.length ? protectedParticipants(draft) : new Set<number | null | undefined>();
   const [editor, edit] = useState<{ item: Draft; id: number; game: number } | null>(null);
   const championships = championshipList(draws, draft);
   const [finishedTab, setFinishedTab] = useState(false);
@@ -234,9 +234,10 @@ export default function AdminTournaments() {
       </section>}
       <div className="ap-tabs ctq-tournaments-tabs" role="group" aria-label="Vistas del campeonato">
         <button type="button" aria-pressed={view === 'players'} onClick={() => setView('players')}>{draft.teamFormat ? 'Equipos' : draft.doubles ? 'Parejas' : 'Jugadores'}</button>
-        <button type="button" disabled={pending || participantSaving} aria-pressed={view === 'matches'} onClick={() => setView('matches')}>{draft.drawn ? 'Cuadro' : draft.teamFormat ? 'Series' : 'Partidos'}</button>
+        <button type="button" disabled={pending || participantSaving || !draft.slots.length} aria-pressed={view === 'matches'} onClick={() => setView('matches')}>{draft.drawn ? 'Cuadro' : draft.teamFormat ? 'Series' : 'Partidos'}</button>
       </div>
-        {view === 'players' && <><div className="ctq-participant-save" aria-live="polite">{pending ? <><span>{participantSaving ? 'Guardando participantes…' : 'Cambios sin guardar. Guarda o descarta antes de salir o sortear.'}</span><button type="button" disabled={participantSaving} onClick={() => setParticipantEdit(null)}>Descartar cambios</button><button type="button" className="ap-primary" disabled={participantSaving} onClick={() => { if (participantEdit) void persistChampionship(participantEdit, true); }}>Guardar participantes</button></> : <span>Participantes guardados</span>}</div><fieldset className="ctq-participant-edit" disabled={participantSaving}><TournamentParticipants draft={participantEdit ?? draft} save={next => { if (!savingRef.current) setParticipantEdit(next); }} action={action} played={played} replacing={!!replacement} onRename={(index, player) => { setReplacement({ mode: 'rename', index, player, reason: '' }); }} onReplace={index => { setReplacement({ mode: 'alternate', index, player: blank(), reason: '' }); }} /></fieldset></>}
+        {view === 'players' && !draft.slots.length && <p>Capacidad máxima: {draft.capacity}. El cuadro se configurará después del cierre de inscripciones.</p>}
+        {view === 'players' && !!draft.slots.length && <><div className="ctq-participant-save" aria-live="polite">{pending ? <><span>{participantSaving ? 'Guardando participantes…' : 'Cambios sin guardar. Guarda o descarta antes de salir o sortear.'}</span><button type="button" disabled={participantSaving} onClick={() => setParticipantEdit(null)}>Descartar cambios</button><button type="button" className="ap-primary" disabled={participantSaving} onClick={() => { if (participantEdit) void persistChampionship(participantEdit, true); }}>Guardar participantes</button></> : <span>Participantes guardados</span>}</div><fieldset className="ctq-participant-edit" disabled={participantSaving}><TournamentParticipants draft={participantEdit ?? draft} save={next => { if (!savingRef.current) setParticipantEdit(next); }} action={action} played={played} replacing={!!replacement} onRename={(index, player) => { setReplacement({ mode: 'rename', index, player, reason: '' }); }} onReplace={index => { setReplacement({ mode: 'alternate', index, player: blank(), reason: '' }); }} /></fieldset></>}
         {view === 'matches' && draft.drawn && <TournamentFixture {...draft} drawId={draft.id ?? 'local'} assignments={savedTurns(draft.id ?? 'local')}
           onDecision={decision => recordDecision(draft,decision)}
           onResult={(id, game) => void openResult(draft, id, game)} />}
