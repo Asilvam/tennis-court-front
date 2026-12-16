@@ -24,7 +24,7 @@ export default function TournamentRegistrationFields({ value, onChange, publicTo
   const change = (patch: Partial<RegistrationConfig>) => onChange({ ...value, ...patch });
   return <section className="ctq-create-section" aria-labelledby="ctq-registration-heading">
     <h3 id="ctq-registration-heading">Inscripciones</h3>
-    <label className="ctq-create-check"><input type="checkbox" checked={value.enabled} onChange={event => change({ enabled: event.target.checked })} /> Habilitar inscripciones</label>
+    <label className="ctq-create-check"><input type="checkbox" checked={value.enabled} onChange={event => change({ enabled: event.target.checked })} /> Permitir inscripciones</label>
     {<div className="ctq-tournaments-fields">
       <ScheduleDate label="Apertura" value={value.opensAt ?? ''} clearable onSelect={date => change({ opensAt: date || undefined })} />
       <ScheduleDate label="Cierre" value={value.closesAt ?? ''} clearable onSelect={date => change({ closesAt: date || undefined })} />
