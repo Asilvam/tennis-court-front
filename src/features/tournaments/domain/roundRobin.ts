@@ -43,7 +43,7 @@ export function maxDirect(size: number, groups: number) {
   return Math.ceil(size / groups / 2);
 }
 
-function extraPlaces(groups: number, count: number) {
+export function extraPlaces(groups: number, count: number) {
   const direct = groups * count;
   if (!direct) return 0;
   const gap = 2 ** Math.ceil(Math.log2(direct)) - direct;
