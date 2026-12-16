@@ -11,8 +11,8 @@ export default function TournamentDetailHeader({ draft, matchCount, status, fini
         <div className="ctq-tournaments-summary"><div className="ctq-detail-title"><h2>{draft.title}</h2><button type="button" aria-label="Editar nombre del campeonato" title="Editar nombre" onClick={onRename}><FontAwesomeIcon icon={faPen} /></button></div><p>{draft.modality === 'TEAMS' || draft.teamFormat ? 'Por equipos' : draft.modality === 'DOUBLES' || draft.doubles ? 'Dobles' : 'Singles'} · {draft.visibility === 'PUBLIC' ? 'Abierto al público' : draft.visibility === 'MEMBERS' ? 'Exclusivo para socios' : 'Tipo sin definir'}</p><p>{draft.format === 'rr' ? 'Todos contra todos' : 'Eliminación simple'} · {matchCount} {draft.teamFormat ? 'series' : 'partidos'}{draft.category ? ` · Categoría ${draft.category}` : ''} <span className="ctq-tournaments-status">{status}</span></p></div>
         <div className="ctq-detail-actions">
         {draft.drawn && !finished && <button type="button" className="ap-primary" onClick={onSchedule}>{status === 'Programado' || status === 'En curso' ? 'Administrar programación' : 'Programar campeonato'}</button>}
-        {!draft.drawn && !!draft.slots.length && <button className="ap-primary" disabled={replacing} type="button" onClick={onDraw}><FontAwesomeIcon icon={faShuffle} /> Sortear cuadro</button>}
-        <button type="button" className="ctq-detail-delete" onClick={onDelete}><FontAwesomeIcon icon={faTrash} /> Eliminar</button>
+        {!draft.drawn && !!draft.participantsFinalizedAt && !!draft.slots.length && <button className="ap-primary" disabled={replacing} type="button" onClick={onDraw}><FontAwesomeIcon icon={faShuffle} /> Sortear cuadro</button>}
+        {!draft.published && !draft.drawn && !draft.registrationClosedAt && !draft.participantsFinalizedAt && <button type="button" className="ctq-detail-delete" onClick={onDelete}><FontAwesomeIcon icon={faTrash} /> Eliminar</button>}
         </div>
       </header>;
 }
