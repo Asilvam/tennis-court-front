@@ -3,7 +3,7 @@ import axios from 'axios';
 import TournamentPlayerSelect, { type PlayerChoice } from './TournamentPlayerSelect';
 import { memberCategories } from '../domain/teamComposition';
 import type { Draft } from '../types';
-import { createAdminEnrollment, type AdminEnrollment, type EnrollmentMember } from '../services/tournamentApi';
+import { createAdminEnrollment, eligibleTournamentMembers, type EligibleTournamentMember, type AdminEnrollment, type EnrollmentMember } from '../services/tournamentApi';
 type Choice = PlayerChoice;
 export function registrationAvailable(draft: Draft) {
   const r = draft.registration;
@@ -12,6 +12,16 @@ export function registrationAvailable(draft: Draft) {
 export default function AdminEnrollmentDialog({ draft, rows, close, saved }: { draft: Draft; rows: AdminEnrollment[]; close: () => void; saved: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const busy = useRef(false);
+  const [eligible, setEligible] = useState<EligibleTournamentMember[]>([]);
+  const [eligibleLoading, setEligibleLoading] = useState(true);
+  const [eligibleError, setEligibleError] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    if (!draft.id) { setEligibleLoading(false); return; }
+    setEligibleLoading(true); setEligibleError(false);
+    void eligibleTournamentMembers(draft.id, controller.signal).then(data => { if (!controller.signal.aborted) setEligible(data); }).catch(() => { if (!controller.signal.aborted) setEligibleError(true); }).finally(() => { if (!controller.signal.aborted) setEligibleLoading(false); });
+    return () => controller.abort();
+  }, [draft.id]);
   const [choices, setChoices] = useState<Choice[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -40,7 +50,7 @@ export default function AdminEnrollmentDialog({ draft, rows, close, saved }: { d
       <div className="ctq-enrollment-summary"><strong>{draft.title}</strong><small>{team ? "Equipos" : expected === 2 ? "Dobles" : "Individual"} · {draft.category} · {choices.length} de {expected} participantes</small></div>
       <fieldset disabled={saving}>
         {Array.from({ length: Math.min(expected, choices.length + 1) }, (_, index) => <div key={index} className="ctq-player-slot">
-          <TournamentPlayerSelect label={expected === 1 ? 'Jugador' : 'Jugador ' + (index + 1)} value={choices[index]} disabled={saving} allowed={team ? composition?.allowedCategories ?? [...memberCategories] : draft.category ? [draft.category] : []} excluded={[...occupied.map(p => p.email?.toLowerCase()).filter(Boolean), ...choices.filter((_, i) => i !== index).map(c => c.member.email.toLowerCase())]} onChange={choice => { setChoices(old => { const next = [...old]; next[index] = choice; return next; }); setAccepted(false); setError(''); }} />
+          <TournamentPlayerSelect members={eligible} loading={eligibleLoading} error={eligibleError} label={expected === 1 ? 'Jugador' : 'Jugador ' + (index + 1)} value={choices[index]} disabled={saving} allowed={team ? composition?.allowedCategories ?? [...memberCategories] : draft.category ? [draft.category] : []} excluded={[...occupied.map(p => p.email?.toLowerCase()).filter(Boolean), ...choices.filter((_, i) => i !== index).map(c => c.member.email.toLowerCase())]} onChange={choice => { setChoices(old => { const next = [...old]; next[index] = choice; return next; }); setAccepted(false); setError(''); }} />
           {choices[index]?.categories.length > 1 && <label>Categoría<select className="ctq-visible-select" value={choices[index].category} onChange={e => setChoices(old => old.map((c,i) => i === index ? { ...c, category: e.target.value } : c))}>{choices[index].categories.map(cat => <option key={cat}>{cat}</option>)}</select></label>}
         </div>)}
         {team && <><label>Nombre del equipo<input maxLength={160} value={teamName} onChange={e => setTeamName(e.target.value)} /></label><label>Capitán<select className="ctq-visible-select" value={captain} onChange={e => setCaptain(e.target.value)}><option value="">Seleccionar</option>{choices.map(c => <option key={c.member.email} value={c.member.email}>{c.member.namePlayer}</option>)}</select></label></>}

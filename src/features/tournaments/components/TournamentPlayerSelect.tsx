@@ -1,16 +1,13 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { searchEnrollmentMembers, enrollmentCategories, type EnrollmentMember } from '../services/tournamentApi';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { type EligibleTournamentMember, type EnrollmentMember } from '../services/tournamentApi';
 export type PlayerChoice = { member: EnrollmentMember; categories: string[]; category: string };
-export default function TournamentPlayerSelect({ label, value, excluded, allowed, onChange, disabled }: { label: string; value?: PlayerChoice; excluded: string[]; allowed: string[]; onChange: (choice: PlayerChoice) => void; disabled: boolean }) {
+export default function TournamentPlayerSelect({ label, value, excluded, allowed, onChange, disabled, members, loading, error }: { label: string; value?: PlayerChoice; excluded: string[]; allowed: string[]; onChange: (choice: PlayerChoice) => void; disabled: boolean; members: EligibleTournamentMember[]; loading: boolean; error: boolean }) {
   const id = useId();
   const picker = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [open,setOpen] = useState(false);
   const [query,setQuery] = useState('');
-  const [results,setResults] = useState<PlayerChoice[]>([]);
-  const [loading,setLoading] = useState(false);
-  const [error,setError] = useState(false);
   useLayoutEffect(() => {
     if (!open) return;
     const position = () => {
@@ -41,30 +38,11 @@ export default function TournamentPlayerSelect({ label, value, excluded, allowed
       window.removeEventListener('scroll', position, true);
     };
   }, [open]);
-  const allowedKey = JSON.stringify(allowed);
-  const excludedKey = JSON.stringify(excluded);
-  useEffect(() => {
-    if (!open) return;
-    const controller = new AbortController();
-    setLoading(true); setResults([]); setError(false);
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        try {
-          const permitted: string[] = JSON.parse(allowedKey);
-          const blocked: string[] = JSON.parse(excludedKey);
-          const members = await searchEnrollmentMembers(query.trim(), controller.signal);
-          const candidates = members.filter(m => !blocked.includes(m.email.toLowerCase()));
-          const choices = await Promise.all(candidates.map(async member => {
-            const categories = (await enrollmentCategories(member.email, controller.signal)).filter(c => permitted.includes(c));
-            return { member, categories, category: categories[0] };
-          }));
-          if (!controller.signal.aborted) setResults(choices.filter(c => c.categories.length && /^\+?[0-9][0-9 ()-]{6,24}$/.test(c.member.cellular?.trim() ?? '')));
-        } catch { if (!controller.signal.aborted) setError(true); }
-        finally { if (!controller.signal.aborted) setLoading(false); }
-      })();
-    }, 300);
-    return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [open, query, allowedKey, excludedKey]);
+  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const term = normalize(query.trim());
+  const results = members.filter(member => !excluded.includes(member.email.toLowerCase()) && normalize(member.namePlayer + ' ' + member.email).includes(term))
+    .map(member => { const categories = member.categories.filter(c => allowed.includes(c)); return { member, categories, category: categories[0] }; })
+    .filter(choice => choice.categories.length > 0);
   const initials = (name: string) => name.trim().split(/\s+/).slice(0,2).map(word => word[0]).join('').toUpperCase();
   return <div ref={picker} className="ctq-player-picker">
     <label htmlFor={id}>{label}</label>
@@ -74,9 +52,9 @@ export default function TournamentPlayerSelect({ label, value, excluded, allowed
     </button>
     {open && <div ref={panel} id={id+'-panel'} className="ctq-player-panel" onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); document.getElementById(id)?.focus(); } }}>
       <input autoFocus aria-label="Buscar jugador" placeholder="Buscar por nombre o correo" value={query} onChange={e => setQuery(e.target.value)} />
-      <small>Jugadores elegibles · busca para ver más resultados</small>
+      <small>{results.length} jugadores elegibles</small>
       {loading && <p role="status">Consultando jugadores…</p>}
-      {error && <p role="alert">No se pudieron consultar los jugadores. Cierra y vuelve a abrir el selector.</p>}
+      {error && <p role="alert">No se pudieron consultar los jugadores. Cierra y vuelve a abrir el modal.</p>}
       {!loading && !error && !results.length && <p>No se encontraron jugadores elegibles.</p>}
       <div className="ctq-player-results">{results.map(choice => <button type="button" key={choice.member._id} className="ctq-player-option" onClick={() => { onChange(choice); setOpen(false); document.getElementById(id)?.focus(); }}><span className="ctq-player-avatar">{initials(choice.member.namePlayer)}</span><span><strong>{choice.member.namePlayer}</strong><small>{choice.categories.join(' · ')}</small></span><span aria-hidden="true">{value?.member._id === choice.member._id ? '✓' : '+'}</span></button>)}</div>
     </div>}

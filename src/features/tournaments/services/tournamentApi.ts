@@ -174,3 +174,9 @@ export async function createAdminEnrollment(id: string, payload: { participants:
   const { data } = await axios.post<{ id: string; status: string }>(`${import.meta.env.VITE_API_URL}/tournaments/admin/${id}/enrollments`, payload, { headers: enrollmentHeaders() });
   if (!data.id || !['ACTIVE','WAITLISTED'].includes(data.status)) throw Error('Inscripción no confirmada. Actualiza el listado antes de reintentar.');
 }
+
+export type EligibleTournamentMember = EnrollmentMember & { categories: string[] };
+export async function eligibleTournamentMembers(id: string, signal: AbortSignal) {
+  const { data } = await axios.get<EligibleTournamentMember[]>(`${import.meta.env.VITE_API_URL}/tournaments/admin/${id}/eligible-members`, { headers: enrollmentHeaders(), signal });
+  return data;
+}
