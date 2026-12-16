@@ -40,7 +40,7 @@ export default function TournamentCreateForm({ initial, onCreate, onCancel, acti
           teamComposition: teams ? composition : undefined, teamFormat: teams ? teamFormat : undefined, doubles: mode === 'doubles' || undefined });
       });
     }}>
-      <h2>{initial ? 'Editar configuración' : 'Nuevo campeonato'}</h2>
+      <h2>{initial ? 'Configuración del campeonato' : 'Nuevo campeonato'}</h2>
       <p className="ctq-create-intro">Configura las características y reglas de la competición.</p>
       <section className="ctq-create-section" aria-labelledby="ctq-general-heading">
       <h3 id="ctq-general-heading">Información general</h3>
@@ -95,8 +95,8 @@ export default function TournamentCreateForm({ initial, onCreate, onCancel, acti
       </section>
       <TournamentRegistrationFields value={registration} onChange={setRegistration} publicTournament={visibility === 'PUBLIC'} />
       <div className="ctq-tournaments-actions">
-        <button type="button" disabled={creating} onClick={onCancel}>Cancelar</button>
-        <button className="ap-primary" type="submit" disabled={creating} aria-busy={creating}>{creating ? <LoadingSpinner size={20} label="Creando campeonato" /> : <FontAwesomeIcon icon={faCheck} />} {creating ? "Creando campeonato..." : initial ? "Guardar configuración" : "Crear campeonato"}</button>
+        <button type="button" disabled={creating} onClick={onCancel}>{initial ? 'Descartar cambios' : 'Cancelar'}</button>
+        <button className="ap-primary" type="submit" disabled={creating} aria-busy={creating}>{creating ? <LoadingSpinner size={20} label={initial ? "Guardando configuración" : "Creando campeonato"} /> : <FontAwesomeIcon icon={faCheck} />} {creating ? (initial ? "Guardando configuración..." : "Creando campeonato...") : initial ? "Guardar configuración" : "Crear campeonato"}</button>
       </div>
     </form>;
 }

@@ -33,6 +33,7 @@ const blank = (): Player => ({ name: '', category: '' });
 export default function AdminTournaments() {
   const creatingRef = useRef(false);
   const [editingConfig, setEditingConfig] = useState(false);
+  const [configVersion, setConfigVersion] = useState(0);
   const [creating, setCreating] = useState(false);
   const savingRef = useRef(false);
   const unavailable = useRef(new Set<string>());
@@ -221,7 +222,7 @@ export default function AdminTournaments() {
         }} />
       <div className="ap-tabs ctq-tournaments-tabs" role="group" aria-label="Vistas del campeonato">
         <button type="button" disabled={pending || participantSaving || editingConfig} aria-pressed={view === 'summary'} onClick={() => setView('summary')}>Resumen</button>
-        <button type="button" disabled={pending || participantSaving || editingConfig} aria-pressed={view === 'config'} onClick={() => setView('config')}>Configuración</button>
+        <button type="button" disabled={pending || participantSaving || editingConfig} aria-pressed={view === 'config'} onClick={() => { setView('config'); setEditingConfig(!draft.published && !draft.drawn && !draft.participantsFinalizedAt && !draft.registrationClosedAt && catalogAvailable.current && !!draft.id && !unavailable.current.has(draft.id)); }}>Configuración</button>
         <button type="button" disabled={pending || participantSaving || editingConfig} aria-pressed={view === 'registration'} onClick={() => setView('registration')}>Inscripciones</button>
         <button type="button" disabled={editingConfig} aria-pressed={view === 'players'} onClick={() => setView('players')}>{draft.modality === 'TEAMS' || draft.teamFormat ? 'Equipos' : draft.modality === 'DOUBLES' || draft.doubles ? 'Parejas' : 'Jugadores'}</button>
         <button type="button" disabled={pending || participantSaving || editingConfig || !draft.slots.length} aria-pressed={view === 'matches'} onClick={() => setView('matches')}>{draft.drawn ? 'Cuadro' : draft.teamFormat ? 'Series' : 'Partidos'}</button>
@@ -234,8 +235,8 @@ export default function AdminTournaments() {
           <div><dt>Pagos pendientes</dt><dd>{registrationSummary?.id === draft.id ? registrationSummary?.pending : '—'}</dd></div>
           <div><dt>Lista de espera</dt><dd>{registrationSummary?.id === draft.id ? registrationSummary?.waiting : '—'}</dd></div>
         </dl>
-        <p>{draft.drawn ? 'Cuadro sorteado.' : draft.participantsFinalizedAt ? 'Nómina definitiva disponible.' : draft.registrationClosedAt ? 'Resuelve los pagos pendientes antes de finalizar la nómina.' : draft.published ? 'Administra las inscripciones del campeonato.' : 'Completa la configuración antes de habilitar inscripciones.'}</p>
-        <button type="button" className="ap-primary" onClick={() => setView(draft.participantsFinalizedAt ? 'players' : draft.published ? 'registration' : 'config')}>Continuar administración</button>
+        <div className="ctq-detail-next"><p>{draft.drawn ? 'Cuadro sorteado.' : draft.participantsFinalizedAt ? 'Nómina definitiva disponible.' : draft.registrationClosedAt ? 'Resuelve los pagos pendientes antes de finalizar la nómina.' : draft.published ? 'Administra las inscripciones del campeonato.' : 'Completa la configuración antes de habilitar inscripciones.'}</p>
+        <button type="button" className="ap-primary" onClick={() => { setView(draft.participantsFinalizedAt ? 'players' : draft.published ? 'registration' : 'config'); if (!draft.published && !draft.drawn && !draft.participantsFinalizedAt && !draft.registrationClosedAt && catalogAvailable.current && draft.id && !unavailable.current.has(draft.id)) setEditingConfig(true); }}>{draft.participantsFinalizedAt ? 'Consultar participantes' : draft.published ? 'Administrar inscripciones' : 'Completar configuración'}</button></div>
       </section>}
       {view === 'config' && !editingConfig && <section className="ctq-create-section" aria-label="Configuración">
         <h3>Configuración del campeonato</h3>
@@ -261,7 +262,7 @@ export default function AdminTournaments() {
         catch { void Swal.fire({ icon: 'warning', title: 'Publicación no confirmada', text: 'Vuelve a ingresar al módulo para consultar el estado.' }); }
         finally { savingRef.current = false; setSaving(false); }
       }}>Habilitar inscripciones</button>}
-      {view === 'config' && editingConfig && <TournamentCreateForm key={draft.id} initial={draft} onCreate={next => void createChampionship(next)} onCancel={() => setEditingConfig(false)} action={action} creating={creating} />}
+      {view === 'config' && editingConfig && <TournamentCreateForm key={`${draft.id}:${configVersion}`} initial={draft} onCreate={next => void createChampionship(next)} onCancel={() => { setConfigVersion(v => v + 1); setEditingConfig(false); setView('summary'); }} action={action} creating={creating} />}
       {view === 'registration' && !draft.drawn && draft.published && <section className="ctq-create-section" aria-label="Inscripciones">
         <h3>Inscripciones</h3>
         <p>Capacidad máxima: {draft.capacity}</p>

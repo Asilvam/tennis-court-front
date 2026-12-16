@@ -279,3 +279,20 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
 .ctq-detail-menu summary { cursor: pointer; padding: .5rem; }
 .ctq-detail-menu[open] { display: grid; gap: .5rem; }
 .ctq-tournaments-tabs { flex-wrap: wrap; }
+
+/* Compact detail header and administrative summary */
+.ctq-detail-layout { grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px 16px; padding-bottom: 12px; }
+.ctq-detail-layout .ctq-detail-back { grid-column: 1 / -1; }
+.ctq-detail-layout .ctq-detail-title { flex-wrap: wrap; }
+.ctq-detail-layout .ctq-detail-title .ctq-tournaments-status { margin-left: 4px; }
+.ctq-detail-layout .ctq-detail-actions { justify-content: flex-end; }
+.ctq-detail-menu { position: relative; }
+.ctq-detail-menu summary { display: grid; place-items: center; min-width: 44px; min-height: 44px; list-style: none; border: 1px solid var(--ctq-border-soft); border-radius: 6px; }
+.ctq-detail-menu summary::-webkit-details-marker { display: none; }
+.ctq-detail-menu[open] > button { position: absolute; right: 0; top: 100%; z-index: 5; white-space: nowrap; background: #192f48; border: 1px solid var(--ctq-border-soft); }
+.ctq-detail-metrics > div { border-color: var(--ctq-border-soft,#324560); background: rgba(125,211,252,.045); padding: 1rem; }
+.ctq-detail-metrics dt { color: var(--ctq-text-muted); }
+.ctq-detail-metrics dd { font-size: 1.65rem; line-height: 1.2; }
+.ctq-detail-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border: 1px solid var(--ctq-border-soft); border-radius: 8px; }
+.ctq-detail-next p { flex: 1 1 220px; margin: 0; }
+@media(max-width:540px) { .ctq-detail-layout { grid-template-columns: minmax(0,1fr) auto; } .ctq-detail-actions > button { flex: 1 1 100%; } .ctq-detail-next > button { width:100%; } }
