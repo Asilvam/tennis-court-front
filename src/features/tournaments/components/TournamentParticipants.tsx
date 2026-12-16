@@ -8,7 +8,8 @@ import type { Draft } from '../types';
 const categories = tournamentCategories.map(value => ({ value, label: value }));
 
 export default function TournamentParticipants({ draft, save, action, played, replacing, onRename, onReplace }: { draft: Draft; save: (next: Draft) => void; action: (run: () => void) => void; played: Set<number | null | undefined>; replacing: boolean; onRename: (index: number, player: Player) => void; onReplace: (index: number) => void }) {
-  const entries = entriesInRegistrationOrder(draft.slots);
+  const locked = Boolean(draft.participantsFinalizedAt);
+  const entries = entriesInRegistrationOrder(draft.slots).filter(({ player }) => !locked || Boolean(player.name.trim()));
   const complete = (player: Player) => draft.teamFormat
     ? Boolean(player.name.trim()) && player.roster?.length === draft.teamFormat.rosterSize && player.roster.every(member => member.name.trim() && member.category.trim())
     : draft.doubles
@@ -19,6 +20,7 @@ export default function TournamentParticipants({ draft, save, action, played, re
   const unit = draft.teamFormat ? 'equipos' : draft.doubles ? 'parejas' : 'jugadores';
   const slotName = (index: number) => participantLabel(draft, index);
   const update = (index: number, patch: Partial<Player>) => {
+    if (locked) return;
     if (draft) action(() => {
       const slots = patch.name !== undefined && !patch.name.trim() ? assignSeed(draft.slots, index) : draft.slots;
       save({ ...draft, slots: slots.map((p, i) => i === index ? { ...p, ...patch } : p) });
@@ -42,24 +44,24 @@ export default function TournamentParticipants({ draft, save, action, played, re
   return <div className="ctq-participants">
         <section className="ctq-participant-summary" aria-label="Resumen de participantes">
           <h3>Participantes · {unit}</h3>
-          <dl><div><dt>Cupos totales</dt><dd>{total}</dd></div><div><dt>Completados</dt><dd>{completed}</dd></div><div><dt>Por completar</dt><dd>{total - completed}</dd></div></dl>
+          <dl><div><dt>Cupos totales</dt><dd>{total}</dd></div><div><dt>Completados</dt><dd>{completed}</dd></div><div><dt>{locked ? 'BYE' : 'Por completar'}</dt><dd>{total - completed}</dd></div></dl>
           <progress aria-label="Cupos con datos completos" max={Math.max(total, 1)} value={completed} />
-          <p role="status">{completed} de {total} cupos con datos completos. No equivale a una inscripción confirmada.</p>
+          <p role="status">{locked ? `${completed} inscripciones confirmadas · ${total - completed} BYE` : `${completed} de ${total} cupos con datos completos. No equivale a una inscripción confirmada.`}</p>
         </section>
         {draft.teamFormat && <section aria-label="Equipos">
           {entries.map(({ player: team, index }) => <details className="ctq-tournaments-team" key={index}>
             <summary>{slotName(index)} <span className="ctq-participant-state">{complete(team) ? 'Completo' : 'Por completar'}</span> <small>{team.roster?.filter(member => member.name.trim() && member.category.trim()).length ?? 0}/{draft.teamFormat!.rosterSize}{team.seed ? ` · Cabeza de serie ${team.seed}` : ''}</small></summary>
             {!draft.drawn && <div className="ctq-tournaments-fields ctq-tournaments-team-settings">
-              <label>Equipo<input value={team.name} onBlur={event => update(index, { name: formatDisplayName(event.target.value) })} onChange={event => update(index, { name: event.target.value })} /></label>
+              <label>Equipo<input readOnly={locked} value={team.name} onBlur={event => update(index, { name: formatDisplayName(event.target.value) })} onChange={event => update(index, { name: event.target.value })} /></label>
               {seedPicker(index)}
             </div>}
             {team.roster?.map((member, memberIndex) => <div className="ctq-tournaments-fields ctq-tournaments-team-settings" key={memberIndex}>
-              <label>Jugador {memberIndex + 1}<input readOnly={draft.drawn} value={member.name} onBlur={event => !draft.drawn && update(index, {
+              <label>Jugador {memberIndex + 1}<input readOnly={draft.drawn || locked} value={member.name} onBlur={event => !draft.drawn && update(index, {
                 roster: team.roster!.map((person, i) => i === memberIndex ? { ...person, name: formatDisplayName(event.target.value) } : person),
               })} onChange={event => update(index, {
                 roster: team.roster!.map((person, i) => i === memberIndex ? { ...person, name: event.target.value } : person),
               })} /></label>
-              {draft.drawn ? <label>Categoría<input readOnly value={member.category} /></label>
+              {draft.drawn || locked ? <label>Categoría<input readOnly value={member.category} /></label>
                 : <PickerField label="Categoría" options={categories} value={member.category} onChange={category => update(index, {
                   roster: team.roster!.map((person, i) => i === memberIndex ? { ...person, category } : person),
                 })} />}
@@ -78,7 +80,7 @@ export default function TournamentParticipants({ draft, save, action, played, re
                 const setName = (name: string) => update(index, {
                   roster: pair.roster!.map((member, j) => i === j ? { ...member, name } : member),
                 });
-                return draft.drawn ? <strong key={i}>{player.name}</strong> :
+                return draft.drawn || locked ? <strong key={i}>{player.name}</strong> :
                   <input key={i} aria-label={`Jugador ${i + 1}, pareja ${row + 1}`}
                     placeholder="Cupo disponible" value={player.name}
                     onFocus={event => event.currentTarget.select()}
@@ -96,7 +98,7 @@ export default function TournamentParticipants({ draft, save, action, played, re
           {entries.map(({ player, index }, row) => <div key={index} className={`ctq-tournaments-player ${draft.drawn ? 'is-drawn' : ''}`}>
             <span>{row + 1}</span>
             {draft.drawn ? <div><strong>{slotName(index)}</strong>{player.seed && <><br /><small>Cabeza de serie {player.seed}</small></>}</div> : <>
-              <input aria-label={`Nombre, cupo ${index + 1}`} placeholder="Nombre" value={player.name} onBlur={event => update(index, { name: formatDisplayName(event.target.value) })} onChange={event => update(index, { name: event.target.value })} />
+              <input readOnly={locked} aria-label={`Nombre, cupo ${index + 1}`} placeholder="Nombre" value={player.name} onBlur={event => update(index, { name: formatDisplayName(event.target.value) })} onChange={event => update(index, { name: event.target.value })} />
               {seedPicker(index, true)}
             </>}
             {draft.drawn && player.name && <div className="ctq-tournaments-player-actions">

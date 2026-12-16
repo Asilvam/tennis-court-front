@@ -251,7 +251,7 @@ export function draw(format: Format, slots: Player[], groups: number, random = M
       start = end;
     }
     const unseeded = shuffle(players.filter(p => p.seed === undefined), random);
-    const first = shuffle(result.flatMap((p, i) => !p && result[i ^ 1] ? [i] : []), random);
+    const first = shuffle(Array.from({ length: result.length }, (_, i) => i).filter(i => !result[i] && result[i ^ 1]), random);
     const emptyPairs = shuffle(Array.from({ length: result.length / 2 }, (_, i) => 2 * i)
       .filter(i => !result[i] && !result[i + 1]), random);
     [...emptyPairs, ...first, ...emptyPairs.map(i => i + 1)].forEach((i, index) => {
