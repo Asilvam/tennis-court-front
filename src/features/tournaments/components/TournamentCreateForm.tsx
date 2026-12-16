@@ -70,12 +70,12 @@ export default function TournamentCreateForm({ onCreate, onCancel, action }: { o
       <div className="ctq-tournaments-fields">
         <PickerField label="Juegos por set" value={String(scoring.gamesPerSet)}
           options={[4, 6, 9].map(value => ({ value: String(value), label: String(value) }))}
-          onChange={value => setScoring(current => ({ ...current, gamesPerSet: Number(value) as ScoringConfig['gamesPerSet'] }))} />
+          onChange={value => setScoring(current => ({ ...current, gamesPerSet: Number(value) as ScoringConfig['gamesPerSet'], tieBreakPoints: Number(value) === 9 ? 10 : current.tieBreakPoints }))} />
         <PickerField label="Formato del partido" value={String(scoring.bestOf)}
           options={[1, 3, 5].map(value => ({ value: String(value), label: 'Mejor de ' + value }))}
           onChange={value => setScoring(current => ({ ...current, bestOf: Number(value) as ScoringConfig['bestOf'], decidingSet: Number(value) === 1 ? 'FULL_SET' : current.decidingSet }))} />
-        <PickerField label="Puntos del tie-break" value={String(scoring.tieBreakPoints)}
-          options={[7, 10].map(value => ({ value: String(value), label: String(value) }))}
+        <PickerField label={`Desempate en ${scoring.gamesPerSet === 6 ? 6 : scoring.gamesPerSet - 1}-${scoring.gamesPerSet === 6 ? 6 : scoring.gamesPerSet - 1}`} value={String(scoring.tieBreakPoints)}
+          options={[7, 10].map(value => ({ value: String(value), label: value === 10 ? 'Super tie-break a 10' : 'Tie-break a 7' }))}
           onChange={value => setScoring(current => ({ ...current, tieBreakPoints: Number(value) as ScoringConfig['tieBreakPoints'] }))} />
         {scoring.bestOf > 1 && <PickerField label="Set decisivo" value={scoring.decidingSet}
           options={[{ value: 'FULL_SET', label: 'Set completo' }, { value: 'SUPER_TIEBREAK', label: 'Super tie-break a 10' }]}

@@ -36,7 +36,7 @@ export default function ResultDialog({ item: draft, id, game: gameIndex, close, 
   const columns = Array.from({ length: bestOf }, (_, i) => i).filter(i => i < bestOf - 1 || bestOf === 1 || deciding).flatMap(i => {
     const superTie = bestOf > 1 && i === bestOf - 1 && (config ? config.decidingSet === 'SUPER_TIEBREAK' : sheet.superTie);
     return [{ i, tie: false, label: superTie ? 'Super TB' : 'Set ' + (i+1) },
-      ...(!superTie && needsTie(sheet.sets[i], config) ? [{ i, tie: true, label: 'TB ' + (i+1) }] : [])];
+      ...(!superTie && needsTie(sheet.sets[i], config) ? [{ i, tie: true, label: (config?.tieBreakPoints === 10 ? 'STB ' : 'TB ') + (i+1) }] : [])];
   });
   return <dialog ref={ref} className="ctq-name-dialog ctq-result" aria-label="Resultado" onCancel={close}>
     <header><span className="score-heading-icon"><FontAwesomeIcon icon={existing ? faPen : faListOl}/></span><h3>{existing ? 'Editar resultado' : 'Ingresar resultado'}</h3></header>
