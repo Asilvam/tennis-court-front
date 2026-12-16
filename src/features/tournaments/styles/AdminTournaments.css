@@ -270,3 +270,12 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
 .ctq-participant-save { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:12px 0; }
 .ctq-participant-save span { flex:1 1 220px; }
 .ctq-participant-save button { min-height:44px; }
+
+/* Administrative detail navigation and summary */
+.ctq-detail-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin: 1rem 0; }
+.ctq-detail-metrics > div { border: 1px solid currentColor; border-radius: .5rem; padding: .75rem; min-width: 0; }
+.ctq-detail-metrics dt { font-size: .875rem; }
+.ctq-detail-metrics dd { margin: .35rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.ctq-detail-menu summary { cursor: pointer; padding: .5rem; }
+.ctq-detail-menu[open] { display: grid; gap: .5rem; }
+.ctq-tournaments-tabs { flex-wrap: wrap; }
