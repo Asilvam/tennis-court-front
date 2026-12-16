@@ -325,3 +325,15 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
 /* Configuration dates use a single calendar control. */
 .ctq-tournaments .ctq-schedule-date-configuration .react-datepicker__input-container input { padding-right: 48px; cursor: pointer; }
 .ctq-tournaments .ctq-schedule-date-configuration .react-datepicker__calendar-icon { box-sizing: border-box; right: 0; width: 44px; height: 44px; padding: 14px; }
+
+.ctq-enrollment-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:16px 0; }
+.ctq-tournaments .ctq-enrollment-toolbar h4 { flex:1 1 180px; margin:0; text-align:left; font-size:1rem; }
+.ctq-tournaments .ctq-enrollment-toolbar button { width:auto; min-height:44px; }
+.ctq-enrollment-empty { text-align:center; padding:32px 12px; border:1px solid var(--ctq-border-soft,#324560); border-radius:8px; }
+.ctq-tournaments .ctq-enrollment-close { display:block; margin:16px 0 0 auto; width:auto; }
+.ctq-enrollment-dialog fieldset { border:0; padding:0; display:grid; gap:12px; min-width:0; }
+.ctq-enrollment-dialog select { background:#192d49; color:#fff; padding:10px; border:1px solid #425670; border-radius:6px; width:100%; }
+.ctq-enrollment-dialog .ctq-enrollment-member { text-align:left; min-height:44px; }
+.ctq-enrollment-choice { display:grid; gap:8px; padding:12px; border:1px solid #425670; border-radius:6px; }
+.ctq-enrollment-dialog .ctq-enrollment-accept { display:flex; align-items:center; }
+.ctq-enrollment-dialog .ctq-enrollment-accept input { width:auto; }

@@ -147,7 +147,7 @@ export async function validateTournamentDeletion(id: string): Promise<void> {
 
 export type AdminEnrollment = {
   _id: string; status: 'ACTIVE' | 'WAITLISTED' | 'CANCELLED' | 'EXPIRED';
-  participants: { name: string }[]; teamName?: string;
+  participants: { name: string; email: string; memberId?: string }[]; teamName?: string;
   payment: { amount: number; status: string; method?: string; bankReference?: string; paymentId?: string; preferenceId?: string };
 };
 
@@ -157,4 +157,20 @@ export async function listAdminEnrollments(id: string, signal?: AbortSignal): Pr
     { headers: { Authorization: `Bearer ${getTokenFromLocalStorage()}` }, signal });
   if (!Array.isArray(data)) throw Error('Listado de inscripciones inválido.');
   return data;
+}
+
+export type EnrollmentMember = { _id: string; namePlayer: string; email: string; cellular: string; statePlayer: boolean };
+export type EnrollmentParticipant = { name: string; email: string; cellular: string; category: string };
+const enrollmentHeaders = () => ({ Authorization: `Bearer ${getTokenFromLocalStorage()}` });
+export async function searchEnrollmentMembers(search: string, signal: AbortSignal) {
+  const { data } = await axios.get<{ items: EnrollmentMember[] }>(`${import.meta.env.VITE_API_URL}/admin-directory/members`, { params: { search, page: 1, pageSize: 25 }, headers: enrollmentHeaders(), signal });
+  return data.items.filter(member => member.statePlayer);
+}
+export async function enrollmentCategories(email: string, signal: AbortSignal) {
+  const { data } = await axios.get<{ player: { active: boolean }; categories: { category: string; isActive: boolean }[] }>(`${import.meta.env.VITE_API_URL}/player-category-points/${encodeURIComponent(email)}/editor`, { headers: enrollmentHeaders(), signal });
+  return data.player.active ? data.categories.filter(row => row.isActive).map(row => row.category) : [];
+}
+export async function createAdminEnrollment(id: string, payload: { participants: EnrollmentParticipant[]; rulesAccepted: true; paymentMethod?: 'BANK_TRANSFER' | 'MERCADO_PAGO'; teamName?: string; captainEmail?: string }) {
+  const { data } = await axios.post<{ id: string; status: string }>(`${import.meta.env.VITE_API_URL}/tournaments/admin/${id}/enrollments`, payload, { headers: enrollmentHeaders() });
+  if (!data.id || !['ACTIVE','WAITLISTED'].includes(data.status)) throw Error('Inscripción no confirmada. Actualiza el listado antes de reintentar.');
 }

@@ -1,3 +1,4 @@
+import AdminEnrollmentDialog, { registrationAvailable } from './components/AdminEnrollmentDialog';
 import { DateTime } from 'luxon';
 import { participantLabel } from './domain/participantLabel';
 import { protectedParticipants, validateResultTarget } from './domain/championshipAdministration';
@@ -67,6 +68,7 @@ export default function AdminTournaments() {
   const [enrollmentRows, setEnrollmentRows] = useState<{ id: string; rows: AdminEnrollment[] } | null>(null);
   const [enrollmentError, setEnrollmentError] = useState(false);
   const [enrollmentLoading, setEnrollmentLoading] = useState(false);
+  const [showEnrollment, setShowEnrollment] = useState(false);
   const [enrollmentRefresh, setEnrollmentRefresh] = useState(0);
   const enrollmentId = screen === 'detail' && draft?.published ? draft.id : undefined;
   const enrollmentCapacity = draft?.capacity ?? 0;
@@ -328,22 +330,24 @@ export default function AdminTournaments() {
       {view === 'config' && editingConfig && <TournamentCreateForm key={`${draft.id}:${configVersion}`} initial={draft} onChanges={setConfigChanged} onCreate={next => void createChampionship(next)} onCancel={() => { setConfigVersion(v => v + 1); setEditingConfig(false); setView('summary'); }} action={action} creating={creating} />}
       {view === 'registration' && !draft.drawn && draft.published && <section className="ctq-create-section" aria-label="Inscripciones">
         <h3>Inscripciones</h3>
-        <p>Capacidad máxima: {draft.capacity}</p>
+        <p>Período: {displayDate(draft.registration?.opensAt)} — {displayDate(draft.registration?.closesAt)}</p>
         {draft.registrationClosedAt && <p>{draft.participantsFinalizedAt ? 'Nómina definitiva cerrada.' : 'Inscripciones cerradas. Continúa la resolución de pagos y lista de espera.'}</p>}
-        {registrationSummary && registrationSummary.id === draft.id && <dl aria-live="polite"><dt>Confirmados</dt><dd>{registrationSummary.confirmed}</dd><dt>Pendientes de pago</dt><dd>{registrationSummary.pending}</dd><dt>Cupos disponibles</dt><dd>{registrationSummary.available}</dd><dt>Lista de espera</dt><dd>{registrationSummary.waiting}</dd></dl>}
-        <div className="ctq-tournaments-actions">
+        {registrationSummary && registrationSummary.id === draft.id && <dl className="ctq-detail-metrics" aria-live="polite"><div><dt>Cupos disponibles</dt><dd>{registrationSummary.available}</dd></div><div><dt>Confirmados</dt><dd>{registrationSummary.confirmed}</dd></div><div><dt>Pagos pendientes</dt><dd>{registrationSummary.pending}</dd></div><div><dt>Lista de espera</dt><dd>{registrationSummary.waiting}</dd></div></dl>}
+        <div className="ctq-enrollment-toolbar">
           <h4>Listado de inscritos</h4>
-          <button type="button" disabled={enrollmentLoading || saving} onClick={() => setEnrollmentRefresh(value => value + 1)}>Actualizar listado</button>
+          <button className="ap-primary" type="button" disabled={!registrationAvailable(draft) || enrollmentLoading || enrollmentError || enrollmentRows?.id !== draft.id || saving} onClick={() => setShowEnrollment(true)}>Inscribir {draft.teamFormat ? "equipo" : draft.doubles ? "pareja" : "jugador"}</button>
+          <button type="button" disabled={enrollmentLoading || saving} onClick={() => setEnrollmentRefresh(value => value + 1)}>Actualizar</button>
         </div>
         {enrollmentLoading && <p role="status">Consultando inscripciones…</p>}
         {enrollmentError && <p role="alert">No se pudieron consultar las inscripciones. Intenta actualizar el listado.</p>}
-        {enrollmentRows?.id === draft.id && (enrollmentRows.rows.length === 0 ? <p role="status">Todavía no hay inscritos.</p> :
+        {enrollmentRows?.id === draft.id && (enrollmentRows.rows.length === 0 ? <p className="ctq-enrollment-empty" role="status">Todavía no hay inscritos.</p> :
           <div style={{ overflowX: 'auto' }}><table className="ap-table"><thead><tr><th>Participantes</th><th>Pago</th><th>Estado</th></tr></thead><tbody>
             {enrollmentRows.rows.map(row => <tr key={row._id}><td>{row.teamName ? row.teamName + ' · ' : ''}{row.participants.map(player => player.name).join(', ')}</td>
               <td>{({ PENDING: 'Pendiente', CONFIRMED: 'Confirmado', REVIEW_REQUIRED: 'En revisión', REVERSED: 'Revertido' } as Record<string, string>)[row.payment.status] ?? row.payment.status}</td>
               <td>{{ ACTIVE: 'Activa', WAITLISTED: 'Lista de espera', CANCELLED: 'Cancelada', EXPIRED: 'Expirada' }[row.status]}</td></tr>)}
           </tbody></table></div>)}
-        {!draft.participantsFinalizedAt && <button type="button" disabled={enrollmentLoading || enrollmentError || pending || participantSaving || !draft.id || unavailable.current.has(draft.id)} onClick={async () => {
+        {showEnrollment && enrollmentRows?.id === draft.id && <AdminEnrollmentDialog draft={draft} rows={enrollmentRows.rows} close={() => setShowEnrollment(false)} saved={() => { setShowEnrollment(false); setEnrollmentRefresh(value => value + 1); }} />}
+        {!draft.participantsFinalizedAt && <button className="ctq-enrollment-close" type="button" disabled={enrollmentLoading || enrollmentError || pending || participantSaving || !draft.id || unavailable.current.has(draft.id)} onClick={async () => {
           if (!draft.id || savingRef.current || !catalogAvailable.current) return;
           savingRef.current = true;
           try {
