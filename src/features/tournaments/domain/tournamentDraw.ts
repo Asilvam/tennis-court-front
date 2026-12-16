@@ -1,4 +1,4 @@
-export type Player = { name: string; category: string; seed?: number; roster?: { name: string; category: string }[]; registrationOrder?: number };
+export type Player = { enrollmentId?: string; name: string; category: string; seed?: number; roster?: { name: string; category: string }[]; registrationOrder?: number };
 export type Format = 'rr' | 'elimination';
 export const tournamentDefaults: { format: Format; size: number; groups: number } = { format: 'elimination', size: 8, groups: 1 };
 export type Replacement = 'Alterno' | 'LL';
@@ -153,6 +153,7 @@ export function restoreDoublesNames<T extends { doubles?: boolean; drawn: boolea
 export function drawDoubles(format: Format, slots: Player[], groups: number, category: string, random = Math.random): Player[] {
   const used = new Set<string>();
   const pairs = slots.map((pair, i) => {
+    if (!key(pair.name) && !pair.enrollmentId && !pair.roster?.some(player => key(player.name))) return pair;
     if (pair.roster?.length !== 2 || pair.roster.some(player => !key(player.name)))
       throw Error(`Completa los dos jugadores de la pareja ${i + 1}.`);
     for (const player of pair.roster) {
