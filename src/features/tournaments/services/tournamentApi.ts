@@ -51,3 +51,13 @@ export async function deleteTournament(id: string): Promise<void> {
   );
   if (data.deleted !== true) throw Error('No se confirmó la eliminación.');
 }
+
+export async function renameTournament(id: string, title: string): Promise<string> {
+  if (!/^[a-f0-9]{24}$/i.test(id)) throw Error('Identificador inválido.');
+  const { data } = await axios.patch<{ title: string }>(
+    `${import.meta.env.VITE_API_URL}/tournaments/admin/${id}/title`, { title },
+    { headers: { Authorization: `Bearer ${getTokenFromLocalStorage()}` } },
+  );
+  if (typeof data.title !== 'string' || !data.title.trim()) throw Error('No se confirmó el nombre. Consulta el servidor antes de reintentar.');
+  return data.title;
+}

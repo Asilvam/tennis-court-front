@@ -2,6 +2,7 @@ import { participantLabel } from './domain/participantLabel';
 import { protectedParticipants, validateResultTarget } from './domain/championshipAdministration';
 import { drawChampionship, hasFreePasses, validateDrawRequest } from './domain/championshipDraw';
 import { tournamentStatus } from './domain/tournamentStatus';
+import TournamentNameDialog from './components/TournamentNameDialog';
 import TournamentDetailHeader from './components/TournamentDetailHeader';
 import TournamentReplacementDialog, { type Replacement } from './components/TournamentReplacementDialog';
 import TournamentList from './components/TournamentList';
@@ -9,7 +10,7 @@ import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import ResultDialog from './components/ResultDialog';
 import { useEffect, useRef, useState } from 'react';
-import { createTournament, deleteTournament, listTournaments } from './services/tournamentApi';
+import { createTournament, deleteTournament, listTournaments, renameTournament } from './services/tournamentApi';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { loadSportState, saveSportState } from './services/sportStateApi';
 import Swal from 'sweetalert2';
@@ -50,6 +51,7 @@ export default function AdminTournaments() {
   const [origin, setOrigin] = useState<string>();
   const [screen, setScreen] = useState<'list' | 'new' | 'detail'>('list');
   const [view, setView] = useState<'players' | 'matches'>('players');
+  const [renameTitle, setRenameTitle] = useState(false);
   const [replacement, setReplacement] = useState<Replacement | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -182,7 +184,7 @@ export default function AdminTournaments() {
     {screen === 'list' ? <TournamentList catalog={statusCatalog} finishedTab={finishedTab} setFinishedTab={setFinishedTab} onNew={() => resetForm(true)} onOpen={item => action(() => {
       save(item); setReplacement(null); setView(item.drawn ? 'matches' : 'players'); setScreen('detail');
     })} /> : screen === 'new' ? <TournamentCreateForm creating={creating} onCreate={next => { void createChampionship(next); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
-      <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} onBack={() => { if (pending || savingRef.current) return; setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { void Swal.fire({ icon: 'info', title: 'Edición pendiente', text: 'La edición de configuración del servidor todavía no está habilitada.' }); }} onSchedule={() => { if (pending || savingRef.current) return; setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
+      <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} onBack={() => { if (pending || savingRef.current) return; setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { if (!pending && !savingRef.current && catalogAvailable.current && draft.id && !unavailable.current.has(draft.id)) setRenameTitle(true); }} onSchedule={() => { if (pending || savingRef.current) return; setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
           if (pending || savingRef.current || creatingRef.current) return;
           if (!draft.id || !catalogAvailable.current || unavailable.current.has(draft.id)) {
             void Swal.fire({ icon: 'warning', title: 'Servidor no disponible', text: 'Recarga el módulo antes de eliminar.' }); return;
@@ -224,6 +226,15 @@ export default function AdminTournaments() {
             {results[match.id] && <strong>{slotName(results[match.id].winner)} · {results[match.id].score}</strong>}
           </li>)}</ol>
         </section>}
+      {renameTitle && <TournamentNameDialog title="Editar nombre del campeonato" initial={draft.title} preserveCase maxLength={160} close={() => setRenameTitle(false)} save={async title => {
+        if (!draft.id || savingRef.current || pending) throw Error('No se puede editar en este momento.');
+        savingRef.current = true;
+        try {
+          const confirmed = await renameTournament(draft.id, title);
+          const next = { ...draft, title: confirmed };
+          keep(next); save(next); setRenameTitle(false);
+        } finally { savingRef.current = false; }
+      }} />}
       {replacement && <TournamentReplacementDialog draft={draft} initial={replacement} played={played} save={persistChampionship} close={() => setReplacement(null)} />}
       {!!draft.changes.length && <section><h3>Reemplazos</h3><ul>{draft.changes.map((change, i) => <li key={i}>
         Cupo {change.slot} · {change.outgoing} → {change.incoming} ({change.kind}) · {change.reason}
