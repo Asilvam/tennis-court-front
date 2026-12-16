@@ -1,7 +1,8 @@
 import type { ScoringConfig } from '../domain/tennisScore';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck } from '@fortawesome/free-solid-svg-icons';
+import Swal from 'sweetalert2';
 import PickerField from './PickerField';
 import ScheduleDate from './ScheduleDate';
 import TournamentRegistrationFields from './TournamentRegistrationFields';
@@ -10,7 +11,7 @@ import { configurationErrors } from '../domain/tournamentValidation';
 import type { Draft, RegistrationConfig, TeamComposition } from '../types';
 import { formatDisplayName, tournamentCategories, tournamentDefaults, type Format, type TeamFormat } from '../domain/tournamentDraw';
 
-export default function TournamentCreateForm({ initial, onCreate, onCancel, action, creating = false }: { initial?: Draft; creating?: boolean; onCreate: (draft: Draft) => void; onCancel: () => void; action: (run: () => void) => void }) {
+export default function TournamentCreateForm({ initial, onCreate, onCancel, action, onChanges, creating = false }: { initial?: Draft; onChanges?: (changed: boolean) => void; creating?: boolean; onCreate: (draft: Draft) => void; onCancel: () => void; action: (run: () => void) => void }) {
   const [title, setTitle] = useState(initial?.title ?? '');
   const [format, setFormat] = useState(initial?.format ?? tournamentDefaults.format);
   const [size, setSize] = useState(initial?.capacity ?? tournamentDefaults.size);
@@ -24,14 +25,26 @@ export default function TournamentCreateForm({ initial, onCreate, onCancel, acti
   const [endsAt, setEndsAt] = useState(initial?.endsAt?.slice(0,10) ?? '');
   const [composition, setComposition] = useState<TeamComposition>(initial?.teamComposition ?? { mode: 'MIXED', allowedCategories: [] });
   const teams = mode === 'teams';
+  const next: Draft = { ...initial, title: formatDisplayName(title), format, capacity: size, groups: 1, qualifiers: 0, bestNext: false,
+    slots: [], drawn: false, changes: [], scoring, category, visibility, registration: { ...registration, allowExternal: visibility === 'PUBLIC', externalFee: visibility === 'PUBLIC' ? registration.externalFee : 0, paymentMethods: registration.enabled && (registration.memberFee > 0 || visibility === 'PUBLIC' && registration.externalFee > 0) ? registration.paymentMethods : [] }, startsAt: startsAt || undefined, endsAt: endsAt || undefined,
+    teamComposition: teams ? composition : undefined, teamFormat: teams ? teamFormat : undefined, doubles: mode === 'doubles' || undefined, modality: teams ? 'TEAMS' : mode === 'doubles' ? 'DOUBLES' : 'SINGLES' };
+  const signature = JSON.stringify(next, (_key, value: unknown) => value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) : value);
+  const [original] = useState(signature);
+  const hasChanges = !!initial && signature !== original;
+  const errors = configurationErrors(next);
+  useEffect(() => { onChanges?.(hasChanges); return () => onChanges?.(false); }, [hasChanges, onChanges]);
+  const cancel = async () => {
+    if (hasChanges) {
+      const result = await Swal.fire({ icon: 'warning', title: '¿Descartar cambios?', text: 'Los cambios sin guardar se perderán.', showCancelButton: true, confirmButtonText: 'Descartar cambios', cancelButtonText: 'Continuar editando', focusCancel: true });
+      if (!result.isConfirmed) return;
+    }
+    onCancel();
+  };
   return <form className="ctq-tournaments-create" onSubmit={event => {
       event.preventDefault();
-      if (creating) return;
+      if (creating || (initial && !hasChanges)) return;
       action(() => {
-        const next: Draft = { ...initial, title: formatDisplayName(title), format, capacity: size, groups: 1, qualifiers: 0, bestNext: false,
-          slots: [], drawn: false, changes: [], scoring, category, visibility, registration: { ...registration, allowExternal: visibility === 'PUBLIC', externalFee: visibility === 'PUBLIC' ? registration.externalFee : 0, paymentMethods: registration.enabled && (registration.memberFee > 0 || visibility === 'PUBLIC' && registration.externalFee > 0) ? registration.paymentMethods : [] }, startsAt: startsAt || undefined, endsAt: endsAt || undefined,
-          teamComposition: teams ? composition : undefined, teamFormat: teams ? teamFormat : undefined, doubles: mode === 'doubles' || undefined, modality: teams ? 'TEAMS' : mode === 'doubles' ? 'DOUBLES' : 'SINGLES' };
-        const errors = configurationErrors(next);
         if (errors.length) throw Error(errors.join(' '));
         onCreate(next);
       });
@@ -91,8 +104,8 @@ export default function TournamentCreateForm({ initial, onCreate, onCancel, acti
       </section>
       <TournamentRegistrationFields value={registration} onChange={setRegistration} publicTournament={visibility === 'PUBLIC'} />
       <div className="ctq-tournaments-actions">
-        <button type="button" disabled={creating} onClick={onCancel}>{initial ? 'Descartar cambios' : 'Cancelar'}</button>
-        <button className="ap-primary" type="submit" disabled={creating} aria-busy={creating}><FontAwesomeIcon icon={faCheck} /> {creating ? (initial ? "Guardando configuración..." : "Creando campeonato...") : initial ? "Guardar configuración" : "Crear campeonato"}</button>
+        <button type="button" disabled={creating} onClick={() => void cancel()}>{initial ? hasChanges ? 'Descartar cambios' : 'Volver' : 'Cancelar'}</button>
+        <button className="ap-primary" type="submit" disabled={creating || (!!initial && (!hasChanges || errors.length > 0))} aria-busy={creating}><FontAwesomeIcon icon={faCheck} /> {creating ? (initial ? "Guardando configuración..." : "Creando campeonato...") : initial ? "Guardar configuración" : "Crear campeonato"}</button>
       </div>
     </form>;
 }

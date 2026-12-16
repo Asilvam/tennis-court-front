@@ -39,6 +39,7 @@ const blank = (): Player => ({ name: '', category: '' });
 export default function AdminTournaments() {
   const creatingRef = useRef(false);
   const [editingConfig, setEditingConfig] = useState(false);
+  const [configChanged, setConfigChanged] = useState(false);
   const [configVersion, setConfigVersion] = useState(0);
   const [creating, setCreating] = useState(false);
   const savingRef = useRef(false);
@@ -53,11 +54,11 @@ export default function AdminTournaments() {
   const [participantSaving, setParticipantSaving] = useState(false);
   const pending = participantEdit !== null;
   useEffect(() => {
-    if (!pending) return;
+    if (!pending && !configChanged) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [pending]);
+  }, [pending, configChanged]);
   const [draws, setDraws] = useState<Draft[]>([]);
   const [showSchedule, setShowSchedule] = useState(false);
   const [origin, setOrigin] = useState<string>();
@@ -219,7 +220,7 @@ export default function AdminTournaments() {
     {screen === 'list' ? <TournamentList catalog={statusCatalog} finishedTab={finishedTab} setFinishedTab={setFinishedTab} onNew={() => resetForm(true)} onOpen={item => action(() => {
       save(item); setReplacement(null); setView('summary'); setScreen('detail');
     })} /> : screen === 'new' ? <TournamentCreateForm creating={creating} onCreate={next => { void createChampionship(next); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
-      <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} blocked={editingConfig || pending || participantSaving || !catalogAvailable.current || !draft.id || unavailable.current.has(draft.id)} onBack={() => { if (pending || savingRef.current) return; setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { if (!pending && !savingRef.current && catalogAvailable.current && draft.id && !unavailable.current.has(draft.id)) setRenameTitle(true); }} onSchedule={() => { if (pending || savingRef.current) return; setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
+      <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} blocked={editingConfig || pending || participantSaving || !catalogAvailable.current || !draft.id || unavailable.current.has(draft.id)} onBack={async () => { if (pending || savingRef.current || creatingRef.current) return; if (configChanged) { const result = await Swal.fire({ icon: 'warning', title: '¿Descartar cambios?', text: 'Los cambios sin guardar se perderán.', showCancelButton: true, confirmButtonText: 'Descartar cambios', cancelButtonText: 'Continuar editando', focusCancel: true }); if (!result.isConfirmed) return; } setEditingConfig(false); setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { if (!pending && !savingRef.current && catalogAvailable.current && draft.id && !unavailable.current.has(draft.id)) setRenameTitle(true); }} onSchedule={() => { if (pending || savingRef.current) return; setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
           if (pending || savingRef.current || creatingRef.current) return;
           if (!draft.id || !catalogAvailable.current || unavailable.current.has(draft.id)) {
             void Swal.fire({ icon: 'warning', title: 'Servidor no disponible', text: 'Recarga el módulo antes de eliminar.' }); return;
@@ -296,7 +297,7 @@ export default function AdminTournaments() {
       </section>}
       {view === 'registration' && !draft.published && <section className="ctq-create-section"><h3>Inscripciones</h3><p>Configura las fechas, valores y medios de pago antes de publicar el campeonato.</p></section>}
       {view === 'registration' && !draft.published && !editingConfig && <button type="button" className="ap-primary" disabled={saving || pending || publicationErrors.length > 0 || !catalogAvailable.current} onClick={() => void publishCurrent()}>Publicar campeonato</button>}
-      {view === 'config' && editingConfig && <TournamentCreateForm key={`${draft.id}:${configVersion}`} initial={draft} onCreate={next => void createChampionship(next)} onCancel={() => { setConfigVersion(v => v + 1); setEditingConfig(false); setView('summary'); }} action={action} creating={creating} />}
+      {view === 'config' && editingConfig && <TournamentCreateForm key={`${draft.id}:${configVersion}`} initial={draft} onChanges={setConfigChanged} onCreate={next => void createChampionship(next)} onCancel={() => { setConfigVersion(v => v + 1); setEditingConfig(false); setView('summary'); }} action={action} creating={creating} />}
       {view === 'registration' && !draft.drawn && draft.published && <section className="ctq-create-section" aria-label="Inscripciones">
         <h3>Inscripciones</h3>
         <p>Capacidad máxima: {draft.capacity}</p>
