@@ -14,6 +14,7 @@ export type RegistrationConfig = {
 };
 export type TeamComposition = { mode: 'SINGLE' | 'MIXED' | 'QUOTA'; allowedCategories: string[]; quotas?: { category: string; count: number }[] };
 export type Draft = {
+  sportRevision?: number;
   teamComposition?: TeamComposition;
   visibility?: 'PUBLIC' | 'MEMBERS';
   registration?: RegistrationConfig;

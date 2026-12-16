@@ -11,6 +11,7 @@ import PickerField from './components/PickerField';
 import ResultDialog from './components/ResultDialog';
 import { useRef, useState } from 'react';
 import { createTournament } from './services/tournamentApi';
+import { saveSportState } from './services/sportStateApi';
 import Swal from 'sweetalert2';
 import { championshipList, matchRoundLabel, resolveMatches, tournamentCategories } from './domain/tournamentDraw';
 import type { Player } from './domain/tournamentDraw';
@@ -66,6 +67,12 @@ export default function AdminTournaments() {
       const created = await createTournament(next);
       if (draft) keep(draft);
       save(created); setView('players'); setScreen('detail');
+      try {
+        const state = await saveSportState(created.id!, 0, created);
+        save({ ...created, sportRevision: state.revision });
+      } catch {
+        void Swal.fire({ icon: 'warning', title: 'Campeonato creado', text: 'La configuración se guardó en el servidor, pero no se pudo confirmar el estado deportivo inicial. El borrador local se conserva.', confirmButtonText: 'Aceptar' });
+      }
     } catch (cause) {
       action(() => { throw cause; });
     } finally {
