@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { loadFinalizedRoster, type FinalizedEntry } from '../services/tournamentApi';
 import { LoadingSpinner } from '../../../components/LoadingSpinner';
+import SportConfiguration from './SportConfiguration';
 import type { Draft } from '../types';
 
-export default function FinalizedRoster({ id, modality }: { id: string; modality?: Draft['modality'] }) {
+export default function FinalizedRoster({ id, modality, format }: { id: string; modality?: Draft['modality']; format: Draft['format'] }) {
   const [rows, setRows] = useState<FinalizedEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -25,6 +26,6 @@ export default function FinalizedRoster({ id, modality }: { id: string; modality
         {modality !== 'SINGLES' && <strong>{entry.teamName || (modality === 'DOUBLES' ? 'Pareja ' : 'Inscripción ') + (index + 1)}</strong>}
         {entry.participants.map((player, position) => <div key={position}>{player.name} · {player.category}</div>)}
       </li>)}</ol>
-      <p>La configuración del cuadro deportivo se realizará en la siguiente etapa.</p></>}
+      <SportConfiguration count={rows.length} format={format} /></>}
   </section>;
 }
