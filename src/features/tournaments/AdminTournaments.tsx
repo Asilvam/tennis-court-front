@@ -10,7 +10,7 @@ import TournamentCreateForm from './components/TournamentCreateForm';
 import PickerField from './components/PickerField';
 import ResultDialog from './components/ResultDialog';
 import { useEffect, useRef, useState } from 'react';
-import { createTournament, listTournaments } from './services/tournamentApi';
+import { createTournament, deleteTournament, listTournaments } from './services/tournamentApi';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { loadSportState, saveSportState } from './services/sportStateApi';
 import Swal from 'sweetalert2';
@@ -200,14 +200,23 @@ export default function AdminTournaments() {
       save(item); setReplacement(null); setView(item.drawn ? 'matches' : 'players'); setScreen('detail');
     })} /> : screen === 'new' ? <TournamentCreateForm creating={creating} onCreate={next => { void createChampionship(next); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
       <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} onBack={() => { setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { if (draft.id && /^[a-f0-9]{24}$/i.test(draft.id)) { void Swal.fire({ icon: 'info', title: 'Edición pendiente', text: 'La edición de configuración del servidor todavía no está habilitada.' }); return; } setRenameTitle(true); }} onSchedule={() => { setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
-          if (draft.id && /^[a-f0-9]{24}$/i.test(draft.id)) { void Swal.fire({ icon: 'info', title: 'Eliminación pendiente', text: 'La eliminación de campeonatos registrados requiere una operación segura en el servidor.' }); return; }
-          const { isConfirmed } = await Swal.fire({ icon: 'warning', title: `¿Eliminar ${draft.title}?`, text: 'Se eliminarán sus inscritos, cuadro, resultados y programación. Si comparte programación, se conservarán los partidos y turnos de los demás campeonatos.', showCancelButton: true, confirmButtonText: 'Eliminar campeonato', cancelButtonText: 'Cancelar', focusCancel: true });
-          if (isConfirmed) action(() => {
+          if (savingRef.current || creatingRef.current) return;
+          const remote = !!draft.id && /^[a-f0-9]{24}$/i.test(draft.id);
+          if (remote && (!catalogAvailable.current || unavailable.current.has(draft.id!))) {
+            void Swal.fire({ icon: 'warning', title: 'Servidor no disponible', text: 'Recarga el módulo antes de eliminar.' }); return;
+          }
+          const { isConfirmed } = await Swal.fire({ icon: 'warning', title: `¿Eliminar ${draft.title}?`, text: remote ? 'Solo se pueden eliminar borradores sin actividad registrada.' : 'Se eliminará el borrador local y su programación.', showCancelButton: true, confirmButtonText: 'Eliminar campeonato', cancelButtonText: 'Cancelar', focusCancel: true });
+          if (!isConfirmed || savingRef.current || creatingRef.current) return;
+          savingRef.current = true; setSaving(true);
+          try {
+            if (remote) await deleteTournament(draft.id!);
             const next = draws.filter(item => (item.id ?? 'local') !== (draft.id ?? 'local'));
             deleteDrawSchedule(scheduleDraws, draft.id ?? 'local');
             saveDraws(next); setDraws(next);
             save(null); resetForm(!next.length);
-          });
+          } catch (cause) {
+            action(() => { throw cause; });
+          } finally { savingRef.current = false; setSaving(false); }
         }} onDraw={async () => {
           try { validateDrawRequest(draft); } catch (error) { action(() => { throw error; }); return; }
           if (hasFreePasses(draft)) {

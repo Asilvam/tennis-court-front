@@ -40,3 +40,12 @@ export async function listTournaments(signal?: AbortSignal): Promise<Draft[]> {
     return [{ ...config, ...state.data, id: _id, bestNext: bestNext > 0, sportRevision: state.revision }];
   });
 }
+
+export async function deleteTournament(id: string): Promise<void> {
+  if (!/^[a-f0-9]{24}$/i.test(id)) throw Error('Identificador inválido.');
+  const { data } = await axios.delete<{ deleted: boolean }>(
+    `${import.meta.env.VITE_API_URL}/tournaments/admin/${id}`,
+    { headers: { Authorization: `Bearer ${getTokenFromLocalStorage()}` } },
+  );
+  if (data.deleted !== true) throw Error('No se confirmó la eliminación.');
+}
