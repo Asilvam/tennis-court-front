@@ -372,3 +372,13 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
   overflow-y: auto;
 }
 .ctq-enrollment-dialog .ctq-player-panel > input { flex-shrink: 0; }
+
+/* Administrative enrollment list */
+.ctq-enrollment-table { min-width: 650px; }
+.ctq-enrollment-person { display: flex; align-items: center; gap: 10px; }
+.ctq-enrollment-avatar { flex: 0 0 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: #28475d; color: #83d5f5; font-weight: 600; }
+.ctq-enrollment-person small, .ctq-enrollment-price { display: block; opacity: .75; font-size: .8em; margin-top: 3px; }
+.ctq-enrollment-payment { font-weight: 600; white-space: nowrap; }
+.ctq-payment-confirmed { color: #80d6a3; }
+.ctq-payment-pending { color: #f4e64e; }
+.ctq-enrollment-table .ctq-enrollment-edit { width: 40px; min-width: 40px; height: 40px; padding: 0; color: #83d5f5; display: inline-grid; place-items: center; }

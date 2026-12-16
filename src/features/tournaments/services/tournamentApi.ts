@@ -147,7 +147,7 @@ export async function validateTournamentDeletion(id: string): Promise<void> {
 
 export type AdminEnrollment = {
   _id: string; status: 'ACTIVE' | 'WAITLISTED' | 'CANCELLED' | 'EXPIRED';
-  participants: { name: string; email: string; memberId?: string }[]; teamName?: string;
+  participants: { name: string; email: string; memberId?: string; category?: string }[]; teamName?: string;
   payment: { amount: number; status: string; method?: string; bankReference?: string; paymentId?: string; preferenceId?: string };
 };
 

@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faPen, faShuffle, faTrash } from '@fortawesome/free-solid-svg-icons';
 import type { Draft } from '../types';
 
-export default function TournamentDetailHeader({ draft, matchCount, status, finished, replacing, blocked, onBack, onRename, onDelete, onSchedule, onDraw }: { draft: Draft; matchCount: number; status: TournamentStatus; finished: boolean; replacing: boolean; blocked: boolean; onBack: () => void; onRename: () => void; onDelete: () => void; onSchedule: () => void; onDraw: () => void }) {
+export default function TournamentDetailHeader({ deleteBlocked, draft, matchCount, status, finished, replacing, blocked, onBack, onRename, onDelete, onSchedule, onDraw }: { deleteBlocked?: boolean; draft: Draft; matchCount: number; status: TournamentStatus; finished: boolean; replacing: boolean; blocked: boolean; onBack: () => void; onRename: () => void; onDelete: () => void; onSchedule: () => void; onDraw: () => void }) {
   return <header className="ctq-detail-bar ctq-detail-layout">
         <button type="button" className="ctq-detail-back" title="Volver al listado" aria-label="Volver al listado" disabled={blocked} onClick={onBack}>
           <FontAwesomeIcon icon={faArrowLeft} /> Campeonatos
@@ -12,7 +12,7 @@ export default function TournamentDetailHeader({ draft, matchCount, status, fini
         <div className="ctq-detail-actions">
         {draft.drawn && !finished && <button type="button" className="ap-primary" disabled={blocked || replacing} onClick={onSchedule}>{status === 'Programado' || status === 'En curso' ? 'Administrar programación' : 'Programar campeonato'}</button>}
         {!draft.drawn && !!draft.participantsFinalizedAt && !!draft.slots.length && <button className="ap-primary" disabled={blocked || replacing} type="button" onClick={onDraw}><FontAwesomeIcon icon={faShuffle} /> Sortear cuadro</button>}
-        {!draft.drawn && !draft.participantsFinalizedAt && <button type="button" className="ctq-detail-delete" disabled={blocked || replacing} onClick={onDelete}><FontAwesomeIcon icon={faTrash} /> Eliminar</button>}
+        {!draft.drawn && !draft.participantsFinalizedAt && <button type="button" className="ctq-detail-delete" disabled={blocked || replacing || deleteBlocked} onClick={onDelete}><FontAwesomeIcon icon={faTrash} /> Eliminar</button>}
         </div>
       </header>;
 }
