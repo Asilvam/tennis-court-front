@@ -7,6 +7,7 @@ import TournamentNameDialog from './components/TournamentNameDialog';
 import TournamentDetailHeader from './components/TournamentDetailHeader';
 import TournamentReplacementDialog, { type Replacement } from './components/TournamentReplacementDialog';
 import TournamentList from './components/TournamentList';
+import { positionsFromRoster } from './domain/sportConfiguration';
 import FinalizedRoster from './components/FinalizedRoster';
 import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
@@ -210,7 +211,7 @@ export default function AdminTournaments() {
           if (pending || savingRef.current || categoryEdit !== null) return;
           try { validateDrawRequest(draft); } catch (error) { action(() => { throw error; }); return; }
           if (hasFreePasses(draft)) {
-            const { isConfirmed } = await Swal.fire({ icon: 'question', title: '¿Sortear con pases libres?', text: 'Los cupos vacíos se convertirán en pases libres.', showCancelButton: true, confirmButtonText: 'Sortear cuadro', cancelButtonText: 'Cancelar' });
+            const { isConfirmed } = await Swal.fire({ icon: 'question', title: '¿Sortear con BYE?', text: 'Los cupos vacíos se convertirán en pases libres.', showCancelButton: true, confirmButtonText: 'Sortear cuadro', cancelButtonText: 'Cancelar' });
             if (!isConfirmed) return;
           }
           action(() => { persistChampionship(drawChampionship(draft)); setView('matches'); });
@@ -277,7 +278,12 @@ export default function AdminTournaments() {
         <button type="button" aria-pressed={view === 'players'} onClick={() => setView('players')}>{draft.teamFormat ? 'Equipos' : draft.doubles ? 'Parejas' : 'Jugadores'}</button>
         <button type="button" disabled={pending || participantSaving || !draft.slots.length} aria-pressed={view === 'matches'} onClick={() => setView('matches')}>{draft.drawn ? 'Cuadro' : draft.teamFormat ? 'Series' : 'Partidos'}</button>
       </div>
-        {view === 'players' && !draft.slots.length && draft.participantsFinalizedAt && draft.id && <FinalizedRoster key={draft.id} id={draft.id} modality={draft.modality} format={draft.format} />}
+        {view === 'players' && !draft.slots.length && draft.participantsFinalizedAt && draft.id && <FinalizedRoster key={draft.id} id={draft.id} modality={draft.modality} format={draft.format} onSave={(rows, groups, qualifiers, bestNext) => action(() => {
+          const modality = draft.modality ?? (draft.teamFormat ? 'TEAMS' : draft.doubles ? 'DOUBLES' : 'SINGLES');
+          if (modality === 'TEAMS' && !draft.teamFormat) throw Error('Falta recuperar la configuración de series del equipo.');
+          const config = positionsFromRoster(rows, modality, draft.category ?? '', draft.format, groups, qualifiers, bestNext, draft.teamFormat?.rosterSize);
+          void persistChampionship({ ...draft, groups: config.groups, qualifiers: config.qualifiers, bestNext: config.bestNext, slots: config.slots, doubles: modality === 'DOUBLES', pairNamesInitialized: modality === 'DOUBLES', teamSeedsInitialized: modality === 'TEAMS' });
+        })} />}
         {view === 'players' && !draft.slots.length && !draft.participantsFinalizedAt && <p>Capacidad máxima: {draft.capacity}. El cuadro se configurará después del cierre de inscripciones.</p>}
         {view === 'players' && !!draft.slots.length && <><div className="ctq-participant-save" aria-live="polite">{pending ? <><span>{participantSaving ? 'Guardando participantes…' : 'Cambios sin guardar. Guarda o descarta antes de salir o sortear.'}</span><button type="button" disabled={participantSaving} onClick={() => setParticipantEdit(null)}>Descartar cambios</button><button type="button" className="ap-primary" disabled={participantSaving} onClick={() => { if (participantEdit) void persistChampionship(participantEdit, true); }}>Guardar participantes</button></> : <span>Participantes guardados</span>}</div><fieldset className="ctq-participant-edit" disabled={participantSaving}><TournamentParticipants draft={participantEdit ?? draft} save={next => { if (!savingRef.current) setParticipantEdit(next); }} action={action} played={played} replacing={!!replacement} onRename={(index, player) => { setReplacement({ mode: 'rename', index, player, reason: '' }); }} onReplace={index => { setReplacement({ mode: 'alternate', index, player: blank(), reason: '' }); }} /></fieldset></>}
         {view === 'matches' && draft.drawn && <TournamentFixture {...draft} drawId={draft.id ?? 'local'} assignments={savedTurns(draft.id ?? 'local')}

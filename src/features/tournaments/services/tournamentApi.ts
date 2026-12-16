@@ -27,7 +27,7 @@ export async function createTournament(draft: Draft): Promise<Draft> {
   if (!/^[a-f0-9]{24}$/i.test(data._id)) throw Error('El servidor no devolvió un identificador válido.');
   if (!data.sportState?.data || data.sportState.revision !== 1 || data.sportState.schemaVersion !== 1)
     throw Error('No se confirmó el estado deportivo inicial. Recarga el listado antes de volver a crear.');
-  return { ...draft, ...data.sportState.data, id: data._id, published: false, sportRevision: data.sportState.revision };
+  return { ...draft, ...data.sportState.data, id: data._id, modality: tournamentPayload(draft).modality as Draft['modality'], published: false, sportRevision: data.sportState.revision };
 }
 
 export async function listTournaments(signal?: AbortSignal): Promise<Draft[]> {
@@ -39,7 +39,7 @@ export async function listTournaments(signal?: AbortSignal): Promise<Draft[]> {
     const state = row.sportState;
     if (!state?.data) throw Error('Existe un campeonato sin estado deportivo inicial. Se requiere revisión del servidor.');
     const { _id, bestNext, sportState: _sportState, ...config } = row;
-    return [{ ...config, ...state.data, id: _id, bestNext: bestNext > 0, sportRevision: state.revision }];
+    return [{ ...config, ...state.data, id: _id, bestNext: state.data.bestNext ?? bestNext > 0, sportRevision: state.revision }];
   });
 }
 

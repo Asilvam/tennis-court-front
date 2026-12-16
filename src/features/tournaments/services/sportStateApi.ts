@@ -5,7 +5,7 @@ import type { Draft } from '../types';
 const endpoint = `${import.meta.env.VITE_API_URL}/tournaments/admin`;
 const auth = () => ({ Authorization: `Bearer ${getTokenFromLocalStorage()}` });
 
-export type SportData = Pick<Draft, 'slots' | 'drawn' | 'changes' | 'results' | 'teamFormat' |
+export type SportData = Pick<Draft, 'groups' | 'qualifiers' | 'bestNext' | 'slots' | 'drawn' | 'changes' | 'results' | 'teamFormat' |
   'doubles' | 'pairNamesInitialized' | 'teamSeedsInitialized' | 'tieOrder' | 'decisions' | 'series' | 'suspended'>;
 
 export type SportState = {
@@ -19,7 +19,7 @@ export type SportState = {
 export function sportData(draft: Draft): SportData {
   const { slots, drawn, changes, results, teamFormat, doubles, pairNamesInitialized,
     teamSeedsInitialized, tieOrder, decisions, series, suspended } = draft;
-  return { slots, drawn, changes, results, teamFormat, doubles, pairNamesInitialized,
+  return { groups: draft.groups, qualifiers: draft.qualifiers ?? 0, bestNext: Boolean(draft.bestNext), slots, drawn, changes, results, teamFormat, doubles, pairNamesInitialized,
     teamSeedsInitialized, tieOrder, decisions, series, suspended };
 }
 

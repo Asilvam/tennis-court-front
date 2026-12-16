@@ -3,7 +3,7 @@ import { configureSport, groupOptions } from '../domain/sportConfiguration';
 import { finalPreview } from '../domain/roundRobin';
 import type { Draft } from '../types';
 
-export default function SportConfiguration({ count, format }: { count: number; format: Draft['format'] }) {
+export default function SportConfiguration({ count, format, onSave }: { count: number; format: Draft['format']; onSave: (groups: number, qualifiers: number, bestNext: boolean) => void }) {
   const [groups, setGroups] = useState(1);
   const [qualifiers, setQualifiers] = useState(0);
   const [bestNext, setBestNext] = useState(false);
@@ -25,8 +25,8 @@ export default function SportConfiguration({ count, format }: { count: number; f
       {qualifiers > 0 && <label><input type="checkbox" checked={bestNext} onChange={event => setBestNext(event.target.checked)} /> Mejores siguientes</label>}
     </div>}
     {error ? <p role="alert">{error}</p> : config && <div aria-live="polite">
-      {format === 'elimination' ? <p>Cuadro de {config.size} posiciones · {config.byes} pases libres</p> : <><p>{groups} grupos de {count / groups} · {count * (count / groups - 1) / 2} partidos de grupos</p><p>{finalPreview(groups, qualifiers, bestNext)}</p></>}
+      {format === 'elimination' ? <p>Cuadro de {config.size} posiciones · {config.byes} BYE</p> : <><p>{groups} grupos de {count / groups} · {count * (count / groups - 1) / 2} partidos de grupos</p><p>{finalPreview(groups, qualifiers, bestNext)}</p></>}
     </div>}
-    <p>Vista previa. La configuración todavía no se guarda.</p>
+    <button type="button" className="ap-primary" disabled={!config} onClick={() => onSave(groups, qualifiers, bestNext)}>Guardar configuración deportiva</button>
   </section>;
 }

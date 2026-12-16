@@ -4,7 +4,7 @@ import { LoadingSpinner } from '../../../components/LoadingSpinner';
 import SportConfiguration from './SportConfiguration';
 import type { Draft } from '../types';
 
-export default function FinalizedRoster({ id, modality, format }: { id: string; modality?: Draft['modality']; format: Draft['format'] }) {
+export default function FinalizedRoster({ id, modality, format, onSave }: { id: string; modality?: Draft['modality']; format: Draft['format']; onSave: (rows: FinalizedEntry[], groups: number, qualifiers: number, bestNext: boolean) => void }) {
   const [rows, setRows] = useState<FinalizedEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -26,6 +26,6 @@ export default function FinalizedRoster({ id, modality, format }: { id: string; 
         {modality !== 'SINGLES' && <strong>{entry.teamName || (modality === 'DOUBLES' ? 'Pareja ' : 'Inscripción ') + (index + 1)}</strong>}
         {entry.participants.map((player, position) => <div key={position}>{player.name} · {player.category}</div>)}
       </li>)}</ol>
-      <SportConfiguration count={rows.length} format={format} /></>}
+      <SportConfiguration count={rows.length} format={format} onSave={(groups, qualifiers, bestNext) => onSave(rows, groups, qualifiers, bestNext)} /></>}
   </section>;
 }

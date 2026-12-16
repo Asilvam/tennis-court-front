@@ -61,7 +61,7 @@ export function finalPreview(groups: number, count: number, bestNext = false) {
   const place = count === 2 ? 'tercero' : count === 1 ? 'segundo' : `${count+1}.º`;
   const bonus = extra === 1 ? 'el mejor ' + place : extra + ' mejores ' + place + (count <= 2 ? 's' : '');
   return (extra ? `${groups*count} directos + ${bonus} · ` : '') + `Eliminación simple · ${total} clasificados · ${stage}` +
-    (byes ? ` · ${byes} ${byes === 1 ? 'pase libre' : 'pases libres'}` : '');
+    (byes ? ` · ${byes} BYE` : '');
 }
 
 export function validateQualifiers(size: number, groups: number, count: number, bestNext = true) {
