@@ -50,7 +50,7 @@ export default function TournamentParticipants({ ranking, enrollments, draft, sa
         hideLabel={hideLabel} value={String(player.seed ?? 'none')}
         options={[{ value: 'none', label: '—' }, ...availableSeeds(draft.slots, index).map(seed => ({ value: String(seed), label: String(seed) }))]}
         onChange={value => updateSeed(value === 'none' ? undefined : Number(value))} />
-      {player.seed !== undefined && <button type="button" className="ctq-tournaments-seed-clear"
+      {!unified && player.seed !== undefined && <button type="button" className="ctq-tournaments-seed-clear"
         title="Quitar cabeza de serie" aria-label={`Quitar cabeza de serie del cupo ${index + 1}`} onClick={() => updateSeed()}>
         <FontAwesomeIcon icon={faXmark} />
       </button>}
@@ -59,7 +59,7 @@ export default function TournamentParticipants({ ranking, enrollments, draft, sa
   return <div className="ctq-participants">
         <section className="ctq-participant-summary" aria-label="Resumen de participantes">
           <h3>{unified ? 'Nómina definitiva' : `Participantes · ${unit}`}</h3>
-          <dl><div><dt>{locked ? 'Posiciones del cuadro' : 'Cupos totales'}</dt><dd>{total}</dd></div><div><dt>{locked ? 'Inscritos confirmados' : 'Completados'}</dt><dd>{completed}</dd></div><div><dt>{locked ? 'BYE' : 'Por completar'}</dt><dd>{total - completed}</dd></div></dl>
+          <dl>{unified ? <><div><dt>Inscripciones confirmadas</dt><dd>{completed}</dd></div><div><dt>Posiciones del cuadro</dt><dd>{total}</dd></div></> : <><div><dt>{locked ? 'Posiciones del cuadro' : 'Cupos totales'}</dt><dd>{total}</dd></div><div><dt>{locked ? 'Inscritos confirmados' : 'Completados'}</dt><dd>{completed}</dd></div></>}<div><dt>{locked ? 'BYE' : 'Por completar'}</dt><dd>{total - completed}</dd></div></dl>
           {!unified && <><progress aria-label={locked ? 'Posiciones ocupadas por inscritos' : 'Cupos con datos completos'} max={Math.max(total, 1)} value={completed} />
           <p role="status">{locked ? `${completed} inscripciones confirmadas · ${total - completed} BYE` : `${completed} de ${total} cupos con datos completos. No equivale a una inscripción confirmada.`}</p></>}
         </section>
@@ -116,12 +116,12 @@ export default function TournamentParticipants({ ranking, enrollments, draft, sa
           <p>La sugerencia reemplaza la siembra actual. Puedes modificarla y guardar los participantes antes del sorteo.</p>
         </section>}
         {unified && <section aria-label="Jugadores" className="ctq-sport-roster-table">
-          <table className="ap-table"><thead><tr><th>Jugador</th><th>Categoría</th><th>Ranking</th><th>Puntos</th><th>Cabeza de serie</th>{draft.drawn && <><th>Posición</th><th>Acciones</th></>}</tr></thead>
+          <table className="ap-table"><thead><tr><th>Jugador</th><th>Categoría</th><th>Ranking</th><th>Puntos</th><th className="ctq-roster-seed-column">Cabeza de serie</th>{draft.drawn && <><th>Posición</th><th>Acciones</th></>}</tr></thead>
           <tbody>{sortedEntries.map(({ player, index }) => {
             const rank = rankFor(player);
             return <tr key={index}><td><div className="ctq-enrollment-person"><span className="ctq-enrollment-avatar" aria-hidden="true">{player.name.trim().split(/\s+/).slice(0,2).map(word => word[0]).join('').toUpperCase()}</span><span>{player.name}</span></div></td>
               <td>{player.category || draft.category || '—'}</td><td>{rank ? '#' + rank.rank : ranking ? 'Sin ranking CTQ' : '—'}</td><td>{rank?.puntos.toLocaleString('es-CL') ?? '—'}</td>
-              <td>{draft.drawn ? player.seed ?? '—' : seedPicker(index, true)}</td>
+              <td className="ctq-roster-seed-column">{draft.drawn ? player.seed ?? '—' : seedPicker(index, true)}</td>
               {draft.drawn && <><td>{index + 1}</td><td><div className="ctq-tournaments-player-actions"><button type="button" className="ap-icon" aria-label={'Editar nombre de ' + player.name} disabled={replacing || played.has(index)} onClick={() => onRename(index, player)}><FontAwesomeIcon icon={faPen} /></button><button type="button" className="ap-icon" aria-label={'Reemplazar a ' + player.name} disabled={replacing || played.has(index)} onClick={() => onReplace(index)}><FontAwesomeIcon icon={faUserPen} /></button></div></td></>}
             </tr>;
           })}</tbody></table>

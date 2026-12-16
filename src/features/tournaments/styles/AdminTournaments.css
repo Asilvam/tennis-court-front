@@ -388,5 +388,14 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
 
 .ctq-seed-toolbar { display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap; }
 .ctq-seed-toolbar > div { width: min(220px, 100%); }
-.ctq-sport-roster-table { overflow-x:auto; }
-.ctq-sport-roster-table .ctq-tournaments-seed { min-width:100px; }
+.ctq-tournaments .ctq-sport-roster-table { overflow:visible; max-height:none; }
+.ctq-tournaments .ctq-sport-roster-table .ap-table { width:100%; max-height:none; overflow:visible; }
+.ctq-tournaments .ctq-sport-roster-table .ctq-roster-seed-column { width:150px; min-width:150px; white-space:nowrap; }
+.ctq-tournaments .ctq-sport-roster-table .ctq-tournaments-seed { display:block; width:100%; min-width:0; }
+.ctq-tournaments .ctq-sport-roster-table .react-select__control { display:flex !important; flex-wrap:nowrap !important; align-items:center; }
+.ctq-tournaments .ctq-sport-roster-table .react-select__value-container { flex:1 1 auto; min-width:0; }
+.ctq-tournaments .ctq-sport-roster-table .react-select__indicators { display:flex !important; flex:0 0 auto; align-items:center; }
+@media (max-width: 700px) {
+  .ctq-tournaments .ctq-sport-roster-table { overflow-x:auto; }
+  .ctq-tournaments .ctq-sport-roster-table .ap-table { min-width:620px; }
+}
