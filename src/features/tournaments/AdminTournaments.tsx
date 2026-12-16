@@ -14,7 +14,7 @@ import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import ResultDialog from './components/ResultDialog';
 import { useEffect, useRef, useState } from 'react';
-import { publishTournament, updateTournament, createTournament, deleteTournament, listTournaments, renameTournament, closeRegistration, finalizeParticipants } from './services/tournamentApi';
+import { publishTournament, updateTournament, createTournament, deleteTournament, validateTournamentDeletion, listTournaments, renameTournament, closeRegistration, finalizeParticipants } from './services/tournamentApi';
 import TournamentLoadingModal from './components/TournamentLoadingModal';
 import { loadSportState, saveSportState, sportData } from './services/sportStateApi';
 import Swal from 'sweetalert2';
@@ -224,10 +224,11 @@ export default function AdminTournaments() {
           if (!draft.id || !catalogAvailable.current || unavailable.current.has(draft.id)) {
             void Swal.fire({ icon: 'warning', title: 'Servidor no disponible', text: 'Recarga el módulo antes de eliminar.' }); return;
           }
-          const { isConfirmed } = await Swal.fire({ icon: 'warning', title: `¿Eliminar ${draft.title}?`, text: 'Solo se pueden eliminar borradores sin actividad registrada.', showCancelButton: true, confirmButtonText: 'Eliminar campeonato', cancelButtonText: 'Cancelar', focusCancel: true });
+          const { isConfirmed } = await Swal.fire({ icon: 'warning', title: `¿Eliminar ${draft.title}?`, text: 'La eliminación es definitiva e incluye las inscripciones canceladas sin historial financiero.', showCancelButton: true, confirmButtonText: 'Eliminar campeonato', cancelButtonText: 'Cancelar', focusCancel: true });
           if (!isConfirmed || savingRef.current || creatingRef.current) return;
           savingRef.current = true; setLoadingMessage('Eliminando campeonato…'); setSaving(true);
           try {
+            await validateTournamentDeletion(draft.id!);
             await deleteTournament(draft.id!);
             const next = draws.filter(item => (item.id ?? 'local') !== (draft.id ?? 'local'));
             deleteDrawSchedule(scheduleDraws, draft.id ?? 'local');

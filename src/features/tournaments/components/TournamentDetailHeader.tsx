@@ -12,7 +12,7 @@ export default function TournamentDetailHeader({ draft, matchCount, status, fini
         <div className="ctq-detail-actions">
         {draft.drawn && !finished && <button type="button" className="ap-primary" disabled={blocked || replacing} onClick={onSchedule}>{status === 'Programado' || status === 'En curso' ? 'Administrar programación' : 'Programar campeonato'}</button>}
         {!draft.drawn && !!draft.participantsFinalizedAt && !!draft.slots.length && <button className="ap-primary" disabled={blocked || replacing} type="button" onClick={onDraw}><FontAwesomeIcon icon={faShuffle} /> Sortear cuadro</button>}
-        {!draft.published && !draft.drawn && !draft.registrationClosedAt && !draft.participantsFinalizedAt && <details className="ctq-detail-menu"><summary aria-label="Más acciones" title="Más acciones"><FontAwesomeIcon icon={faEllipsisH} /></summary><button type="button" className="ctq-detail-delete" disabled={blocked || replacing} onClick={onDelete}><FontAwesomeIcon icon={faTrash} /> Eliminar borrador</button></details>}
+        {!draft.drawn && !draft.participantsFinalizedAt && <details className="ctq-detail-menu"><summary aria-label="Más acciones" title="Más acciones"><FontAwesomeIcon icon={faEllipsisH} /></summary><button type="button" className="ctq-detail-delete" disabled={blocked || replacing} onClick={onDelete}><FontAwesomeIcon icon={faTrash} /> Eliminar campeonato</button></details>}
         </div>
       </header>;
 }

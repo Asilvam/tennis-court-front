@@ -128,3 +128,19 @@ export async function publishTournament(draft: Draft): Promise<Draft> {
   if (data._id !== draft.id || data.published !== true) throw Error('Publicación no confirmada.');
   return { ...draft, published: true };
 }
+
+export async function validateTournamentDeletion(id: string): Promise<void> {
+  if (!/^[a-f0-9]{24}$/i.test(id)) throw Error('Identificador inválido.');
+  type Payment = { amount: number; status: string; method?: string; issues?: unknown[] } & Partial<Record<'preferenceId' | 'checkoutUrl' | 'checkoutStartedAt' | 'collectorId' | 'paymentId' | 'bankReference' | 'confirmedAt' | 'confirmedBy', unknown>>;
+  const { data } = await axios.get<{ status: string; payment: Payment }[]>(
+    `${import.meta.env.VITE_API_URL}/tournaments/admin/${id}/enrollments`,
+    { headers: { Authorization: `Bearer ${getTokenFromLocalStorage()}` } },
+  );
+  if (!Array.isArray(data) || data.some(entry => {
+    const p = entry.payment;
+    return entry.status !== 'CANCELLED' || !p ||
+      !(p.amount === 0 && p.status === 'CONFIRMED' || p.amount > 0 && p.status === 'PENDING' && p.method === 'BANK_TRANSFER') ||
+      Boolean(p.issues?.length) ||
+      ['preferenceId','checkoutUrl','checkoutStartedAt','collectorId','paymentId','bankReference','confirmedAt','confirmedBy'].some(key => key in p);
+  })) throw Error('Existen inscripciones no canceladas o con historial financiero.');
+}
