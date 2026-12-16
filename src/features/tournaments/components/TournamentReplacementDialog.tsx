@@ -16,6 +16,7 @@ export default function TournamentReplacementDialog({ draft, initial, played, sa
   return <>
       {replacement?.mode === 'rename' && <TournamentNameDialog title="Editar nombre del jugador" initial={draft.slots[replacement.index].name}
         close={() => close()} save={name => {
+          if (!draft.drawn || played.has(replacement.index)) throw Error('No se puede editar un participante que ya disputó un partido.');
           save({ ...draft, slots: renamePlayer(draft.slots, replacement.index, name) }); close();
         }} />}
       {replacement.mode === 'alternate' && <dialog ref={replacementDialog} className="modal-container ctq-tournaments-replacement" aria-labelledby="ctq-replacement-title"
@@ -24,6 +25,7 @@ export default function TournamentReplacementDialog({ draft, initial, played, sa
         event.preventDefault();
         try {
           const { index, player, reason } = replacement;
+          if (!draft.drawn || draft.doubles || draft.teamFormat) throw Error('El reemplazo individual requiere un cuadro de singles sorteado.');
           const kind = 'Alterno';
           if (!reason.trim()) throw Error('Indica el motivo del reemplazo.');
           const slots = replacePlayer(draft.slots, index, { ...player, name: formatDisplayName(player.name), category: draft.category ?? draft.slots[index].category }, kind, false, played.has(index));
@@ -40,7 +42,7 @@ export default function TournamentReplacementDialog({ draft, initial, played, sa
           <button type="button" className="close-button" aria-label="Cerrar" onClick={() => replacementDialog.current?.close()}><FontAwesomeIcon icon={faXmark} /></button>
         </header>
         <div className="modal-body-modern ctq-tournaments-fields">
-          <p className="ctq-replacement-note">El alterno ocupará el mismo cupo. El cambio y su motivo quedarán registrados.</p>
+          <p className="ctq-replacement-note">El alterno ocupará la misma posición del cuadro, conservando su siembra. La inscripción original y el motivo del cambio quedarán registrados.</p>
           <label>Nombre del alterno<input ref={replacementName} autoFocus required value={replacement.player.name} onChange={event => setReplacement({ ...replacement, player: { ...replacement.player, name: event.target.value } })} /></label>
           {replacement.mode === 'alternate' && <label>Motivo del reemplazo<input required value={replacement.reason} onChange={event => setReplacement({ ...replacement, reason: event.target.value })} /></label>}
           {replacementError && <p className="ctq-replacement-error" role="alert">{replacementError}</p>}

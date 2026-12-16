@@ -102,7 +102,7 @@ export default function TournamentParticipants({ draft, save, action, played, re
               {seedPicker(index, true)}
             </>}
             {draft.drawn && player.name && <div className="ctq-tournaments-player-actions">
-              <button type="button" className="ap-icon" title="Editar nombre" aria-label={`Editar nombre de ${player.name}`} disabled={replacing}
+              <button type="button" className="ap-icon" title="Editar nombre" aria-label={`Editar nombre de ${player.name}`} disabled={replacing || played.has(index)}
                 onClick={() => onRename(index, player)}>
                 <FontAwesomeIcon icon={faPen} />
               </button>

@@ -299,7 +299,6 @@ export function replacePlayer(slots: Player[], index: number, player: Player, ki
   if (kind === 'LL' && !qualifying) throw Error('Un LL requiere fase clasificatoria.');
   if (slots.some(p => key(p.name) === key(player.name))) throw Error('Ese jugador ya está en el cuadro.');
   return slots.map((p, i) => i === index ? {
-    name: player.name.trim(), category: player.category.trim(),
-    ...(p.registrationOrder === undefined ? {} : { registrationOrder: p.registrationOrder }),
+    ...p, name: player.name.trim(), category: player.category.trim(),
   } : p);
 }
