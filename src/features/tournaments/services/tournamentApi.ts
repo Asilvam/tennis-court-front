@@ -15,7 +15,7 @@ export function tournamentPayload(draft: Draft) {
     qualifiers, bestNext: draft.format === 'rr' && draft.bestNext ? extraPlaces(draft.groups, qualifiers) : 0,
     teamSize: draft.teamFormat?.rosterSize, teamComposition: draft.teamComposition,
     startsAt: draft.startsAt, endsAt: draft.endsAt,
-    registration: draft.registration, scoring: draft.scoring,
+    registration: { ...draft.registration, allowExternal: draft.visibility === 'PUBLIC', externalFee: draft.visibility === 'PUBLIC' ? draft.registration.externalFee : 0 }, scoring: draft.scoring,
   };
 }
 

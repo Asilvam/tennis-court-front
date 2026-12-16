@@ -48,7 +48,7 @@ export default function TournamentCreateForm({ onCreate, onCancel, action, creat
         onCreate({ title: formatDisplayName(title), format, groups: format === 'rr' ? groups : 1,
           qualifiers: format === 'rr' ? qualifiers : 0,
           bestNext: format === 'rr',
-          slots: entrants, drawn: false, changes: [], scoring, category, visibility, registration, startsAt: startsAt || undefined, endsAt: endsAt || undefined,
+          slots: entrants, drawn: false, changes: [], scoring, category, visibility, registration: { ...registration, allowExternal: visibility === 'PUBLIC', externalFee: visibility === 'PUBLIC' ? registration.externalFee : 0, paymentMethods: registration.enabled && (registration.memberFee > 0 || visibility === 'PUBLIC' && registration.externalFee > 0) ? registration.paymentMethods : [] }, startsAt: startsAt || undefined, endsAt: endsAt || undefined,
           pairNamesInitialized: mode === 'doubles' || undefined,
           teamComposition: teams ? composition : undefined, teamFormat: teams ? teamFormat : undefined, teamSeedsInitialized: teams || undefined, doubles: mode === 'doubles' || undefined });
       });
@@ -60,7 +60,7 @@ export default function TournamentCreateForm({ onCreate, onCancel, action, creat
       <div className="ctq-tournaments-fields">
         <label className="ctq-create-name">Nombre del campeonato<input required value={title} onBlur={() => setTitle(formatDisplayName(title))} onChange={event => setTitle(event.target.value)} /></label>
         <PickerField label="Categoría" value={category} options={tournamentCategories.map(value => ({ value, label: value }))} onChange={setCategory} />
-        <PickerField label="Visibilidad" value={visibility} options={[{ value: 'MEMBERS', label: 'Socios' }, { value: 'PUBLIC', label: 'Público' }]} onChange={value => { setVisibility(value as typeof visibility); if (value === 'MEMBERS') setRegistration(current => ({ ...current, allowExternal: false })); }} />
+        <PickerField label="Tipo de campeonato" value={visibility} options={[{ value: 'MEMBERS', label: 'Exclusivo para socios' }, { value: 'PUBLIC', label: 'Abierto al público' }]} onChange={value => { setVisibility(value as typeof visibility); setRegistration(current => ({ ...current, allowExternal: value === 'PUBLIC', externalFee: value === 'MEMBERS' ? 0 : current.externalFee })); }} />
         <PickerField label="Modalidad" value={mode}
           options={[{ value: 'individual', label: 'Individual' }, { value: 'doubles', label: 'Dobles' }, { value: 'teams', label: 'Por equipos' }]}
           onChange={value => { setMode(value as typeof mode); setQualifiers(undefined); }} />
