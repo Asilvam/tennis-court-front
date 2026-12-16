@@ -21,6 +21,6 @@ export default function ScheduleDate({ label, value, min, max, disabled = false,
       previousMonthAriaLabel="Mes anterior" nextMonthAriaLabel="Mes siguiente"
       previousMonthButtonLabel="Mes anterior" nextMonthButtonLabel="Mes siguiente"
       chooseDayAriaLabelPrefix="Elegir" disabledDayAriaLabelPrefix="No disponible"
-      placeholderText="dd-mm-aaaa" showIcon icon={<FontAwesomeIcon icon={faCalendarAlt} />} toggleCalendarOnIconClick />
+      placeholderText={configuration ? "Elegir fecha" : "dd-mm-aaaa"} showIcon icon={<FontAwesomeIcon icon={faCalendarAlt} />} toggleCalendarOnIconClick />
   </div>;
 }
