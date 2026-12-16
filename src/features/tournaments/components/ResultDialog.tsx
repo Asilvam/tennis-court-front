@@ -71,7 +71,6 @@ export default function ResultDialog({ item: draft, id, game: gameIndex, close, 
       } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo guardar.'); }
     }}>
       <strong>{draft.title} · {draft.teamFormat ? 'Serie' : 'Partido'} {id} {draft.teamFormat && seriesGames(draft.teamFormat)[gameIndex]}</strong>
-      {config && <div className="score-config"><strong>Reglas de puntuación</strong><p>Mejor de {config.bestOf} {config.bestOf === 1 ? 'set' : 'sets'} · {config.gamesPerSet} juegos por set · Tie-break a {config.tieBreakPoints} puntos</p>{config.bestOf > 1 && <p>{config.decidingSet === 'SUPER_TIEBREAK' ? 'Set decisivo: super tie-break' : 'Set decisivo: completo'}</p>}</div>}
       {existing && !existing.sheet && <p>Marcador anterior: {existing.score}</p>}
       {turn && <p>Turno en borrador · {turn.date.split('-').reverse().join('/')} · {turn.time.split('-')[0]} · {turn.court}</p>}
       <div className="score-options">{(['normal','ret','wo'] as const).map((ending,i) =>
