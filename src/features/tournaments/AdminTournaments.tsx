@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faPen } from '@fortawesome/free-solid-svg-icons';
+import { faPen, faTrash } from '@fortawesome/free-solid-svg-icons';
 import EnrollmentPaymentDialog from './components/EnrollmentPaymentDialog';
 import AdminEnrollmentDialog, { registrationAvailable } from './components/AdminEnrollmentDialog';
 import { DateTime } from 'luxon';
@@ -18,7 +18,7 @@ import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import ResultDialog from './components/ResultDialog';
 import { useEffect, useRef, useState } from 'react';
-import { publishTournament, updateTournament, createTournament, deleteTournament, validateTournamentDeletion, listTournaments, renameTournament, closeRegistration, finalizeParticipants, listAdminEnrollments, type AdminEnrollment } from './services/tournamentApi';
+import { cancelAdminEnrollment, publishTournament, updateTournament, createTournament, deleteTournament, validateTournamentDeletion, listTournaments, renameTournament, closeRegistration, finalizeParticipants, listAdminEnrollments, type AdminEnrollment } from './services/tournamentApi';
 import TournamentLoadingModal from './components/TournamentLoadingModal';
 import { loadSportState, saveSportState, sportData } from './services/sportStateApi';
 import Swal from 'sweetalert2';
@@ -348,7 +348,25 @@ export default function AdminTournaments() {
             {enrollmentRows.rows.map(row => <tr key={row._id}><td><div className="ctq-enrollment-person"><span className="ctq-enrollment-avatar" aria-hidden="true">{(row.teamName || row.participants[0]?.name || '?').trim().split(/\s+/).slice(0,2).map(word => word[0]).join('').toUpperCase()}</span><div>{row.teamName ? row.teamName + ' · ' : ''}{row.participants.map(player => player.name).join(', ')}<small>{[...new Set(row.participants.map(player => player.category).filter(Boolean))].map(category => 'Categoría ' + category).join(' · ')}</small></div></div></td>
               <td><span className={'ctq-enrollment-payment ctq-payment-' + row.payment.status.toLowerCase()}>{({ PENDING: 'Pendiente', CONFIRMED: 'Pagado', REVIEW_REQUIRED: 'En revisión', REVERSED: 'Revertido' } as Record<string, string>)[row.payment.status] ?? row.payment.status}</span><small className="ctq-enrollment-price">{new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(row.payment.amount)}</small></td>
               <td>{row.payment.method === 'BANK_TRANSFER' ? 'Transferencia' : row.payment.method === 'MERCADO_PAGO' ? 'Mercado Pago' : '—'}</td>
-              <td>{{ ACTIVE: 'Activa', WAITLISTED: 'Lista de espera', CANCELLED: 'Cancelada', EXPIRED: 'Expirada' }[row.status]}</td><td><button className="ctq-enrollment-edit" aria-label="Gestionar pago" title="Gestionar pago" type="button" disabled={enrollmentLoading || saving || !!draft.participantsFinalizedAt || row.status !== 'ACTIVE' || row.payment.amount <= 0 || !['PENDING','CONFIRMED'].includes(row.payment.status)} onClick={() => setPaymentEdit(row)}><FontAwesomeIcon icon={faPen} /></button></td></tr>)}
+              <td>{{ ACTIVE: 'Activa', WAITLISTED: 'Lista de espera', CANCELLED: 'Cancelada', EXPIRED: 'Expirada' }[row.status]}</td><td><div className="ctq-enrollment-actions"><button className="ctq-enrollment-edit" aria-label="Gestionar pago" title="Gestionar pago" type="button" disabled={enrollmentLoading || saving || !!draft.participantsFinalizedAt || row.status !== 'ACTIVE' || row.payment.amount <= 0 || !['PENDING','CONFIRMED'].includes(row.payment.status)} onClick={() => setPaymentEdit(row)}><FontAwesomeIcon icon={faPen} /></button><button className="ctq-enrollment-edit ctq-enrollment-cancel" type="button" title="Cancelar inscripción" aria-label={'Cancelar inscripción de ' + row.participants.map(p => p.name).join(', ')} disabled={draft.drawn || enrollmentLoading || saving || pending || !['ACTIVE','WAITLISTED'].includes(row.status)} onClick={async () => {
+                if (!draft.id || draft.drawn || savingRef.current || !['ACTIVE','WAITLISTED'].includes(row.status)) return;
+                const answer = await Swal.fire({ icon: 'warning', title: '¿Cancelar inscripción?', text: 'Se liberará el cupo si corresponde. No se realizará una devolución automática.' + (draft.participantsFinalizedAt ? ' La nómina definitiva se reabrirá.' : ''), showCancelButton: true, confirmButtonText: 'Cancelar inscripción', cancelButtonText: 'Volver', focusCancel: true });
+                if (!answer.isConfirmed || savingRef.current) return;
+                savingRef.current = true; setSaving(true); setLoadingMessage('Cancelando inscripción…');
+                try {
+                  const result = await cancelAdminEnrollment(draft.id, row._id);
+                  if (result.reopened || draft.participantsFinalizedAt) {
+                    const state = await loadSportState(draft.id);
+                    if (!state.data) throw Error('No se pudo recuperar la nómina.');
+                    const next = { ...draft, ...state.data, participantsFinalizedAt: undefined, sportRevision: state.revision };
+                    keep(next); save(next);
+                  }
+                } catch (cause) {
+                  setSaving(false);
+                  unavailable.current.add(draft.id);
+                  await Swal.fire({ icon: 'warning', title: 'Revisa la cancelación', text: (cause instanceof Error ? cause.message : 'No se confirmó la operación.') + ' Vuelve a ingresar al módulo para recuperar el estado vigente.' });
+                } finally { savingRef.current = false; setSaving(false); setEnrollmentRefresh(value => value + 1); }
+              }}><FontAwesomeIcon icon={faTrash} /></button></div></td></tr>)}
           </tbody></table></div>)}
         {paymentEdit && draft.id && <EnrollmentPaymentDialog key={paymentEdit._id} tournamentId={draft.id} row={paymentEdit} close={() => setPaymentEdit(null)} saved={() => { setPaymentEdit(null); setEnrollmentRefresh(value => value + 1); }} />}
         {showEnrollment && enrollmentRows?.id === draft.id && <AdminEnrollmentDialog draft={draft} rows={enrollmentRows.rows} close={() => setShowEnrollment(false)} saved={() => { setShowEnrollment(false); setEnrollmentRefresh(value => value + 1); }} />}

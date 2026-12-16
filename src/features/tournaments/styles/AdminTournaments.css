@@ -382,3 +382,6 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
 .ctq-payment-confirmed { color: #80d6a3; }
 .ctq-payment-pending { color: #f4e64e; }
 .ctq-enrollment-table .ctq-enrollment-edit { width: 40px; min-width: 40px; height: 40px; padding: 0; color: #83d5f5; display: inline-grid; place-items: center; }
+
+.ctq-enrollment-actions { display: flex; gap: 6px; align-items: center; }
+.ctq-enrollment-table .ctq-enrollment-cancel { color: #f3a5a5; }

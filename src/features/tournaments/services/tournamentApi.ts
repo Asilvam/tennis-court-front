@@ -187,3 +187,10 @@ export async function editEnrollmentPayment(id: string, enrollmentId: string, pa
   const { data } = await axios.patch<EditablePayment>(`${import.meta.env.VITE_API_URL}/tournaments/admin/${id}/enrollments/${enrollmentId}/payment`, payment, { headers: enrollmentHeaders() });
   if (data.status !== payment.status || data.method !== payment.method) throw Error('Cambio no confirmado.');
 }
+
+export async function cancelAdminEnrollment(id: string, enrollmentId: string) {
+  if (![id, enrollmentId].every(value => /^[a-f0-9]{24}$/i.test(value))) throw Error('Identificador inválido.');
+  const { data } = await axios.post<{ status: string; reopened?: boolean }>(`${import.meta.env.VITE_API_URL}/tournaments/admin/${id}/enrollments/${enrollmentId}/cancel`, { reason: 'Cancelación administrativa' }, { headers: enrollmentHeaders() });
+  if (data.status !== 'CANCELLED') throw Error('Cancelación no confirmada.');
+  return data;
+}
