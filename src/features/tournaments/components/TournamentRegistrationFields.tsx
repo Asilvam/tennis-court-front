@@ -7,7 +7,7 @@ export default function TournamentRegistrationFields({ value, onChange, publicTo
   return <section className="ctq-create-section" aria-labelledby="ctq-registration-heading">
     <h3 id="ctq-registration-heading">Inscripciones</h3>
     <label className="ctq-create-check"><input type="checkbox" checked={value.enabled} onChange={event => change({ enabled: event.target.checked })} /> Habilitar inscripciones</label>
-    {value.enabled && <div className="ctq-tournaments-fields">
+    {<div className="ctq-tournaments-fields">
       <label>Apertura<input type="date" value={value.opensAt ?? ''} onChange={event => change({ opensAt: event.target.value || undefined })} /></label>
       <label>Cierre<input type="date" value={value.closesAt ?? ''} onChange={event => change({ closesAt: event.target.value || undefined })} /></label>
       <label>Valor por socio (CLP)<input type="number" min="0" step="1" required value={value.memberFee} onChange={event => change({ memberFee: Number(event.target.value) })} /></label>

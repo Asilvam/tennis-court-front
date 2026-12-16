@@ -108,3 +108,13 @@ export async function loadFinalizedRoster(id: string, signal?: AbortSignal): Pro
   ) || new Set(data.roster.map(entry => entry.enrollmentId)).size !== data.roster.length) throw Error('Nómina definitiva inválida.');
   return data.roster;
 }
+
+export async function updateTournament(draft: Draft): Promise<Draft> {
+  if (!draft.id || !/^[a-f0-9]{24}$/i.test(draft.id)) throw Error('Identificador inválido.');
+  const { data } = await axios.put<{ _id: string; sportState: SportState }>(
+    `${import.meta.env.VITE_API_URL}/tournaments/admin/${draft.id}`, tournamentPayload(draft),
+    { headers: { Authorization: `Bearer ${getTokenFromLocalStorage()}` } },
+  );
+  if (data._id !== draft.id || !data.sportState?.data) throw Error('Configuración no confirmada.');
+  return { ...draft, ...data.sportState.data, modality: tournamentPayload(draft).modality as Draft['modality'], sportRevision: data.sportState.revision };
+}

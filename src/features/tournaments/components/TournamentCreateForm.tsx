@@ -10,19 +10,19 @@ import { validateTeamComposition } from '../domain/teamComposition';
 import type { Draft, RegistrationConfig, TeamComposition } from '../types';
 import { formatDisplayName, tournamentCategories, tournamentDefaults, type Format, type TeamFormat } from '../domain/tournamentDraw';
 
-export default function TournamentCreateForm({ onCreate, onCancel, action, creating = false }: { creating?: boolean; onCreate: (draft: Draft) => void; onCancel: () => void; action: (run: () => void) => void }) {
-  const [title, setTitle] = useState('');
-  const [format, setFormat] = useState(tournamentDefaults.format);
-  const [size, setSize] = useState(tournamentDefaults.size);
-  const [mode, setMode] = useState<'individual' | 'doubles' | 'teams'>('individual');
-  const [teamFormat, setTeamFormat] = useState<TeamFormat>({ rosterSize: 4, singles: 2, doubles: 1 });
-  const [scoring, setScoring] = useState<ScoringConfig>({ gamesPerSet: 6, bestOf: 3, tieBreakPoints: 7, decidingSet: 'FULL_SET', noAd: false });
-  const [category, setCategory] = useState('');
-  const [visibility, setVisibility] = useState<'PUBLIC' | 'MEMBERS'>('MEMBERS');
-  const [registration, setRegistration] = useState<RegistrationConfig>({ enabled: false, allowExternal: false, memberFee: 0, externalFee: 0, paymentMethods: [] });
-  const [startsAt, setStartsAt] = useState('');
-  const [endsAt, setEndsAt] = useState('');
-  const [composition, setComposition] = useState<TeamComposition>({ mode: 'MIXED', allowedCategories: [] });
+export default function TournamentCreateForm({ initial, onCreate, onCancel, action, creating = false }: { initial?: Draft; creating?: boolean; onCreate: (draft: Draft) => void; onCancel: () => void; action: (run: () => void) => void }) {
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const [format, setFormat] = useState(initial?.format ?? tournamentDefaults.format);
+  const [size, setSize] = useState(initial?.capacity ?? tournamentDefaults.size);
+  const [mode, setMode] = useState<'individual' | 'doubles' | 'teams'>(initial?.modality === 'TEAMS' ? 'teams' : initial?.modality === 'DOUBLES' ? 'doubles' : 'individual');
+  const [teamFormat, setTeamFormat] = useState<TeamFormat>(initial?.teamFormat ?? { rosterSize: 4, singles: 2, doubles: 1 });
+  const [scoring, setScoring] = useState<ScoringConfig>(initial?.scoring ?? { gamesPerSet: 6, bestOf: 3, tieBreakPoints: 7, decidingSet: 'FULL_SET', noAd: false });
+  const [category, setCategory] = useState(initial?.category ?? '');
+  const [visibility, setVisibility] = useState<'PUBLIC' | 'MEMBERS'>(initial?.visibility ?? 'MEMBERS');
+  const [registration, setRegistration] = useState<RegistrationConfig>(initial?.registration ? { ...initial.registration, opensAt: initial.registration.opensAt?.slice(0,10), closesAt: initial.registration.closesAt?.slice(0,10) } : { enabled: false, allowExternal: false, memberFee: 0, externalFee: 0, paymentMethods: [] });
+  const [startsAt, setStartsAt] = useState(initial?.startsAt?.slice(0,10) ?? '');
+  const [endsAt, setEndsAt] = useState(initial?.endsAt?.slice(0,10) ?? '');
+  const [composition, setComposition] = useState<TeamComposition>(initial?.teamComposition ?? { mode: 'MIXED', allowedCategories: [] });
   const teams = mode === 'teams';
   return <form className="ctq-tournaments-create" onSubmit={event => {
       event.preventDefault();
@@ -35,12 +35,12 @@ export default function TournamentCreateForm({ onCreate, onCancel, action, creat
         if (registration.enabled && registration.opensAt && registration.closesAt && registration.opensAt >= registration.closesAt) throw Error('Revisa las fechas de inscripción.');
         if (registration.enabled && (registration.memberFee > 0 || registration.allowExternal && registration.externalFee > 0) && !registration.paymentMethods.length) throw Error('Selecciona un medio de pago.');
         if (teams) validateTeamComposition(composition, teamFormat.rosterSize);
-        onCreate({ title: formatDisplayName(title), format, capacity: size, groups: 1, qualifiers: 0, bestNext: false,
+        onCreate({ ...initial, title: formatDisplayName(title), format, capacity: size, groups: 1, qualifiers: 0, bestNext: false,
           slots: [], drawn: false, changes: [], scoring, category, visibility, registration: { ...registration, allowExternal: visibility === 'PUBLIC', externalFee: visibility === 'PUBLIC' ? registration.externalFee : 0, paymentMethods: registration.enabled && (registration.memberFee > 0 || visibility === 'PUBLIC' && registration.externalFee > 0) ? registration.paymentMethods : [] }, startsAt: startsAt || undefined, endsAt: endsAt || undefined,
           teamComposition: teams ? composition : undefined, teamFormat: teams ? teamFormat : undefined, doubles: mode === 'doubles' || undefined });
       });
     }}>
-      <h2>Nuevo campeonato</h2>
+      <h2>{initial ? 'Editar configuración' : 'Nuevo campeonato'}</h2>
       <p className="ctq-create-intro">Configura las características y reglas de la competición.</p>
       <section className="ctq-create-section" aria-labelledby="ctq-general-heading">
       <h3 id="ctq-general-heading">Información general</h3>
@@ -96,7 +96,7 @@ export default function TournamentCreateForm({ onCreate, onCancel, action, creat
       <TournamentRegistrationFields value={registration} onChange={setRegistration} publicTournament={visibility === 'PUBLIC'} />
       <div className="ctq-tournaments-actions">
         <button type="button" disabled={creating} onClick={onCancel}>Cancelar</button>
-        <button className="ap-primary" type="submit" disabled={creating} aria-busy={creating}>{creating ? <LoadingSpinner size={20} label="Creando campeonato" /> : <FontAwesomeIcon icon={faCheck} />} {creating ? "Creando campeonato..." : "Crear campeonato"}</button>
+        <button className="ap-primary" type="submit" disabled={creating} aria-busy={creating}>{creating ? <LoadingSpinner size={20} label="Creando campeonato" /> : <FontAwesomeIcon icon={faCheck} />} {creating ? "Creando campeonato..." : initial ? "Guardar configuración" : "Crear campeonato"}</button>
       </div>
     </form>;
 }

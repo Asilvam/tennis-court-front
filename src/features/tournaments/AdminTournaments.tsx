@@ -13,7 +13,7 @@ import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import ResultDialog from './components/ResultDialog';
 import { useEffect, useRef, useState } from 'react';
-import { createTournament, deleteTournament, listTournaments, renameTournament, changeTournamentCategory, closeRegistration, finalizeParticipants } from './services/tournamentApi';
+import { updateTournament, createTournament, deleteTournament, listTournaments, renameTournament, changeTournamentCategory, closeRegistration, finalizeParticipants } from './services/tournamentApi';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { loadSportState, saveSportState, sportData } from './services/sportStateApi';
 import Swal from 'sweetalert2';
@@ -33,6 +33,7 @@ const blank = (): Player => ({ name: '', category: '' });
 
 export default function AdminTournaments() {
   const creatingRef = useRef(false);
+  const [editingConfig, setEditingConfig] = useState(false);
   const [creating, setCreating] = useState(false);
   const savingRef = useRef(false);
   const unavailable = useRef(new Set<string>());
@@ -91,7 +92,8 @@ export default function AdminTournaments() {
     creatingRef.current = true;
     setCreating(true);
     try {
-      const created = await createTournament(next);
+      const created = await (editingConfig ? updateTournament(next) : createTournament(next));
+      setEditingConfig(false);
       keep(created);
       setCategoryEdit(null);
       save(created);
@@ -193,6 +195,8 @@ export default function AdminTournaments() {
     {screen === 'list' ? <TournamentList catalog={statusCatalog} finishedTab={finishedTab} setFinishedTab={setFinishedTab} onNew={() => resetForm(true)} onOpen={item => action(() => {
       save(item); setCategoryEdit(null); setReplacement(null); setView(item.drawn ? 'matches' : 'players'); setScreen('detail');
     })} /> : screen === 'new' ? <TournamentCreateForm creating={creating} onCreate={next => { void createChampionship(next); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
+      {!draft.published && !draft.drawn && !draft.participantsFinalizedAt && <button type="button" className="ap-primary" disabled={pending || saving || editingConfig} onClick={() => setEditingConfig(true)}>Editar configuración</button>}
+      {editingConfig && <TournamentCreateForm key={draft.id} initial={draft} onCreate={next => void createChampionship(next)} onCancel={() => setEditingConfig(false)} action={action} creating={creating} />}
       <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} blocked={pending || participantSaving || !!categoryEdit || !catalogAvailable.current || !draft.id || unavailable.current.has(draft.id)} onBack={() => { if (pending || savingRef.current) return; setCategoryEdit(null); setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { if (!pending && !savingRef.current && catalogAvailable.current && draft.id && !unavailable.current.has(draft.id)) setRenameTitle(true); }} onSchedule={() => { if (pending || savingRef.current) return; setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
           if (pending || savingRef.current || creatingRef.current) return;
           if (!draft.id || !catalogAvailable.current || unavailable.current.has(draft.id)) {
