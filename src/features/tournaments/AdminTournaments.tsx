@@ -92,22 +92,10 @@ export default function AdminTournaments() {
       const created = await createTournament(next);
       if (draft) keep(draft);
       save(created);
-      try {
-        const state = await saveSportState(created.id!, 0, created);
-        save({ ...created, sportRevision: state.revision });
-      } catch {
-        try {
-          const state = await loadSportState(created.id!);
-          if (state.data) save({ ...created, ...state.data, sportRevision: state.revision });
-          else throw new Error('Inicialización pendiente');
-        } catch {
-          unavailable.current.add(created.id!);
-          void Swal.fire({ icon: 'warning', title: 'Campeonato creado', text: 'La configuración se guardó en el servidor, pero no se pudo confirmar el estado deportivo inicial. El borrador local se conserva.', confirmButtonText: 'Aceptar' });
-        }
-      }
       setView('players'); setScreen('detail');
     } catch (cause) {
-      action(() => { throw cause; });
+      catalogAvailable.current = false;
+      await Swal.fire({ icon: 'warning', title: 'Creación no confirmada', text: (cause instanceof Error ? cause.message + ' ' : '') + 'Vuelve a ingresar al módulo para consultar el servidor antes de intentar crear nuevamente.' });
     } finally {
       creatingRef.current = false;
       setCreating(false);

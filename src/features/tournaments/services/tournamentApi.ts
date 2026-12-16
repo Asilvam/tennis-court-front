@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { getTokenFromLocalStorage } from '../../../utils/tokenUtils';
 import { extraPlaces } from '../domain/roundRobin';
-import type { SportState } from './sportStateApi';
+import { sportData, type SportState } from './sportStateApi';
 import type { Draft } from '../types';
 
 export function tournamentPayload(draft: Draft) {
@@ -20,12 +20,14 @@ export function tournamentPayload(draft: Draft) {
 }
 
 export async function createTournament(draft: Draft): Promise<Draft> {
-  const { data } = await axios.post<{ _id: string }>(
-    `${import.meta.env.VITE_API_URL}/tournaments/admin`, tournamentPayload(draft),
+  const { data } = await axios.post<{ _id: string; sportState: SportState }>(
+    `${import.meta.env.VITE_API_URL}/tournaments/admin`, { ...tournamentPayload(draft), initialSportData: sportData(draft) },
     { headers: { Authorization: `Bearer ${getTokenFromLocalStorage()}` } },
   );
   if (!/^[a-f0-9]{24}$/i.test(data._id)) throw Error('El servidor no devolvió un identificador válido.');
-  return { ...draft, id: data._id };
+  if (!data.sportState?.data || data.sportState.revision !== 1 || data.sportState.schemaVersion !== 1)
+    throw Error('No se confirmó el estado deportivo inicial. Recarga el listado antes de volver a crear.');
+  return { ...draft, ...data.sportState.data, id: data._id, sportRevision: data.sportState.revision };
 }
 
 export async function listTournaments(signal?: AbortSignal): Promise<Draft[]> {
