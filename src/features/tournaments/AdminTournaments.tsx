@@ -1,3 +1,4 @@
+import EnrollmentPaymentDialog from './components/EnrollmentPaymentDialog';
 import AdminEnrollmentDialog, { registrationAvailable } from './components/AdminEnrollmentDialog';
 import { DateTime } from 'luxon';
 import { participantLabel } from './domain/participantLabel';
@@ -69,6 +70,7 @@ export default function AdminTournaments() {
   const [enrollmentError, setEnrollmentError] = useState(false);
   const [enrollmentLoading, setEnrollmentLoading] = useState(false);
   const [showEnrollment, setShowEnrollment] = useState(false);
+  const [paymentEdit, setPaymentEdit] = useState<AdminEnrollment | null>(null);
   const [enrollmentRefresh, setEnrollmentRefresh] = useState(0);
   const enrollmentId = screen === 'detail' && draft?.published ? draft.id : undefined;
   const enrollmentCapacity = draft?.capacity ?? 0;
@@ -341,11 +343,13 @@ export default function AdminTournaments() {
         {enrollmentLoading && <p role="status">Consultando inscripciones…</p>}
         {enrollmentError && <p role="alert">No se pudieron consultar las inscripciones. Intenta actualizar el listado.</p>}
         {enrollmentRows?.id === draft.id && (enrollmentRows.rows.length === 0 ? <p className="ctq-enrollment-empty" role="status">Todavía no hay inscritos.</p> :
-          <div style={{ overflowX: 'auto' }}><table className="ap-table"><thead><tr><th>Participantes</th><th>Pago</th><th>Estado</th></tr></thead><tbody>
+          <div style={{ overflowX: 'auto' }}><table className="ap-table"><thead><tr><th>Participantes</th><th>Pago</th><th>Medio de pago</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
             {enrollmentRows.rows.map(row => <tr key={row._id}><td>{row.teamName ? row.teamName + ' · ' : ''}{row.participants.map(player => player.name).join(', ')}</td>
-              <td>{({ PENDING: 'Pendiente', CONFIRMED: 'Confirmado', REVIEW_REQUIRED: 'En revisión', REVERSED: 'Revertido' } as Record<string, string>)[row.payment.status] ?? row.payment.status}</td>
-              <td>{{ ACTIVE: 'Activa', WAITLISTED: 'Lista de espera', CANCELLED: 'Cancelada', EXPIRED: 'Expirada' }[row.status]}</td></tr>)}
+              <td>{({ PENDING: 'Pendiente', CONFIRMED: 'Pagado', REVIEW_REQUIRED: 'En revisión', REVERSED: 'Revertido' } as Record<string, string>)[row.payment.status] ?? row.payment.status}</td>
+              <td>{row.payment.method === 'BANK_TRANSFER' ? 'Transferencia' : row.payment.method === 'MERCADO_PAGO' ? 'Mercado Pago' : '—'}</td>
+              <td>{{ ACTIVE: 'Activa', WAITLISTED: 'Lista de espera', CANCELLED: 'Cancelada', EXPIRED: 'Expirada' }[row.status]}</td><td><button type="button" disabled={enrollmentLoading || saving || !!draft.participantsFinalizedAt || row.status !== 'ACTIVE' || row.payment.amount <= 0 || !['PENDING','CONFIRMED'].includes(row.payment.status)} onClick={() => setPaymentEdit(row)}>Gestionar pago</button></td></tr>)}
           </tbody></table></div>)}
+        {paymentEdit && draft.id && <EnrollmentPaymentDialog key={paymentEdit._id} tournamentId={draft.id} row={paymentEdit} close={() => setPaymentEdit(null)} saved={() => { setPaymentEdit(null); setEnrollmentRefresh(value => value + 1); }} />}
         {showEnrollment && enrollmentRows?.id === draft.id && <AdminEnrollmentDialog draft={draft} rows={enrollmentRows.rows} close={() => setShowEnrollment(false)} saved={() => { setShowEnrollment(false); setEnrollmentRefresh(value => value + 1); }} />}
         {!draft.participantsFinalizedAt && <button className="ctq-enrollment-close" type="button" disabled={enrollmentLoading || enrollmentError || pending || participantSaving || !draft.id || unavailable.current.has(draft.id)} onClick={async () => {
           if (!draft.id || savingRef.current || !catalogAvailable.current) return;

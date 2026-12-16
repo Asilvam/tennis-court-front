@@ -180,3 +180,10 @@ export async function eligibleTournamentMembers(id: string, signal: AbortSignal)
   const { data } = await axios.get<EligibleTournamentMember[]>(`${import.meta.env.VITE_API_URL}/tournaments/admin/${id}/eligible-members`, { headers: enrollmentHeaders(), signal });
   return data;
 }
+
+export type EditablePayment = { status: 'PENDING' | 'CONFIRMED'; method: 'BANK_TRANSFER' | 'MERCADO_PAGO' };
+export async function editEnrollmentPayment(id: string, enrollmentId: string, payment: EditablePayment) {
+  if (![id, enrollmentId].every(value => /^[a-f0-9]{24}$/i.test(value))) throw Error('Identificador inválido.');
+  const { data } = await axios.patch<EditablePayment>(`${import.meta.env.VITE_API_URL}/tournaments/admin/${id}/enrollments/${enrollmentId}/payment`, payment, { headers: enrollmentHeaders() });
+  if (data.status !== payment.status || data.method !== payment.method) throw Error('Cambio no confirmado.');
+}
