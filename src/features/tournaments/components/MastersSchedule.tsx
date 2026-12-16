@@ -86,9 +86,9 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
     if (!from || !to) { setCalendarStatus('Define las fechas oficiales de todos los campeonatos seleccionados.'); return; }
     const start = DateTime.fromISO(from < today ? today : from, { zone });
     const end = DateTime.fromISO(to, { zone });
-    const today = DateTime.now().setZone(zone).startOf('day');
+    const todayStart = DateTime.fromISO(today, { zone });
     const days = end.diff(start, 'days').days;
-    if (!start.isValid || !end.isValid || end < today || days < 0 || days > 30) {
+    if (!start.isValid || !end.isValid || end < todayStart || days < 0 || days > 30) {
       setCalendarStatus('El calendario permite consultar hasta 31 días futuros. Revisa las fechas oficiales o programa los campeonatos por separado.');
       return;
     }
