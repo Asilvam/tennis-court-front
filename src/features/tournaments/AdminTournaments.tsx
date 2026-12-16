@@ -11,6 +11,7 @@ import PickerField from './components/PickerField';
 import ResultDialog from './components/ResultDialog';
 import { useRef, useState } from 'react';
 import { createTournament } from './services/tournamentApi';
+import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { saveSportState } from './services/sportStateApi';
 import Swal from 'sweetalert2';
 import { championshipList, matchRoundLabel, resolveMatches, tournamentCategories } from './domain/tournamentDraw';
@@ -33,6 +34,8 @@ const categories = tournamentCategories.map(value => ({ value, label: value }));
 export default function AdminTournaments() {
   const creatingRef = useRef(false);
   const [creating, setCreating] = useState(false);
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState(restore);
   const [draws, setDraws] = useState(storedDraws);
   const [showSchedule, setShowSchedule] = useState(false);
@@ -66,13 +69,14 @@ export default function AdminTournaments() {
     try {
       const created = await createTournament(next);
       if (draft) keep(draft);
-      save(created); setView('players'); setScreen('detail');
+      save(created);
       try {
         const state = await saveSportState(created.id!, 0, created);
         save({ ...created, sportRevision: state.revision });
       } catch {
         void Swal.fire({ icon: 'warning', title: 'Campeonato creado', text: 'La configuración se guardó en el servidor, pero no se pudo confirmar el estado deportivo inicial. El borrador local se conserva.', confirmButtonText: 'Aceptar' });
       }
+      setView('players'); setScreen('detail');
     } catch (cause) {
       action(() => { throw cause; });
     } finally {
@@ -96,8 +100,23 @@ export default function AdminTournaments() {
   const plans = restorePrograms(scheduleDraws).plans;
   const statusCatalog = catalog.map(row => ({ ...row, status: tournamentStatus(row.item, plans) }));
   const persistChampionship = (next: Draft) => {
-    if (draft && (draft.id ?? 'local') === (next.id ?? 'local')) save(next);
-    else keep(next);
+    if (savingRef.current || creatingRef.current) return;
+    const apply = (value: Draft) => {
+      if (draft && (draft.id ?? 'local') === (value.id ?? 'local')) save(value);
+      else keep(value);
+    };
+    if (!next.id || !/^[a-f0-9]{24}$/i.test(next.id)) { apply(next); return; }
+    if (next.sportRevision === undefined) {
+      void Swal.fire({ icon: 'warning', title: 'Estado deportivo pendiente', text: 'Debes recuperar el estado del servidor antes de modificar este campeonato.' });
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    void saveSportState(next.id, next.sportRevision, next).then(state => {
+      apply({ ...next, sportRevision: state.revision });
+    }).catch(() => {
+      void Swal.fire({ icon: 'error', title: 'No se confirmó el guardado', text: 'Se conserva el último estado local confirmado. Revisa el estado del servidor antes de reintentar.' });
+    }).finally(() => { savingRef.current = false; setSaving(false); });
   };
   const recordDecision = (item: Draft, decision: TieDecision) => {
     const next = { ...item, decisions:[...(item.decisions ?? []),decision] };
@@ -115,6 +134,7 @@ export default function AdminTournaments() {
     }
     edit({ item, id, game });
   };
+  if (saving) return <main className="admin-membership-payments ctq-tournaments" aria-busy="true"><LoadingSpinner label="Guardando campeonato" /></main>;
   return <main className="admin-membership-payments ctq-tournaments">
     <header className="ap-header"><h1>Campeonatos CTQ</h1></header>
     <div className="ap-tabs ctq-tournaments-tabs" role="group" aria-label="Administración de campeonatos">
@@ -154,7 +174,7 @@ export default function AdminTournaments() {
             const { isConfirmed } = await Swal.fire({ icon: 'question', title: '¿Sortear con pases libres?', text: 'Los cupos vacíos se convertirán en pases libres.', showCancelButton: true, confirmButtonText: 'Sortear cuadro', cancelButtonText: 'Cancelar' });
             if (!isConfirmed) return;
           }
-          action(() => { save(drawChampionship(draft)); setView('matches'); });
+          action(() => { persistChampionship(drawChampionship(draft)); setView('matches'); });
         }} />
       {!draft.teamFormat && !draft.drawn && <div className="ctq-tournaments-singles-category">
         <PickerField label="Categoría del cuadro" options={categories} value={draft.category ?? ''}
@@ -164,7 +184,7 @@ export default function AdminTournaments() {
         <button type="button" aria-pressed={view === 'players'} onClick={() => setView('players')}>{draft.teamFormat ? 'Equipos' : draft.doubles ? 'Parejas' : 'Jugadores'}</button>
         <button type="button" aria-pressed={view === 'matches'} onClick={() => setView('matches')}>{draft.drawn ? 'Cuadro' : draft.teamFormat ? 'Series' : 'Partidos'}</button>
       </div>
-        {view === 'players' && <TournamentParticipants draft={draft} save={save} action={action} played={played} replacing={!!replacement} onRename={(index, player) => { setReplacement({ mode: 'rename', index, player, reason: '' }); }} onReplace={index => { setReplacement({ mode: 'alternate', index, player: blank(), reason: '' }); }} />}
+        {view === 'players' && <TournamentParticipants draft={draft} save={persistChampionship} action={action} played={played} replacing={!!replacement} onRename={(index, player) => { setReplacement({ mode: 'rename', index, player, reason: '' }); }} onReplace={index => { setReplacement({ mode: 'alternate', index, player: blank(), reason: '' }); }} />}
         {view === 'matches' && draft.drawn && <TournamentFixture {...draft} drawId={draft.id ?? 'local'} assignments={savedTurns(draft.id ?? 'local')}
           onDecision={decision => recordDecision(draft,decision)}
           onResult={(id, game) => void openResult(draft, id, game)} />}
@@ -178,7 +198,7 @@ export default function AdminTournaments() {
         </section>}
       {renameTitle && <TournamentNameDialog title="Editar nombre del campeonato" initial={draft.title} close={() => setRenameTitle(false)}
         save={title => { save({ ...draft, title }); setRenameTitle(false); }} />}
-      {replacement && <TournamentReplacementDialog draft={draft} initial={replacement} played={played} save={save} close={() => setReplacement(null)} />}
+      {replacement && <TournamentReplacementDialog draft={draft} initial={replacement} played={played} save={persistChampionship} close={() => setReplacement(null)} />}
       {!!draft.changes.length && <section><h3>Reemplazos</h3><ul>{draft.changes.map((change, i) => <li key={i}>
         Cupo {change.slot} · {change.outgoing} → {change.incoming} ({change.kind}) · {change.reason}
       </li>)}</ul></section>}
