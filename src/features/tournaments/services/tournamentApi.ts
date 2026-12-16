@@ -93,3 +93,18 @@ export async function finalizeParticipants(id: string) {
     throw Error('Cierre definitivo inválido.');
   return data;
 }
+
+export type FinalizedEntry = { enrollmentId: string; teamName?: string; participants: { name: string; category: string }[] };
+
+export async function loadFinalizedRoster(id: string, signal?: AbortSignal): Promise<FinalizedEntry[]> {
+  if (!/^[a-f0-9]{24}$/i.test(id)) throw Error('Identificador inválido.');
+  const { data } = await axios.get<{ finalizedAt: string; roster: FinalizedEntry[] }>(
+    `${import.meta.env.VITE_API_URL}/tournaments/admin/${id}/registration/finalized-roster`,
+    { signal, headers: { Authorization: `Bearer ${getTokenFromLocalStorage()}` } },
+  );
+  if (!Array.isArray(data.roster) || data.roster.length < 2 || !data.roster.every(entry =>
+    /^[a-f0-9]{24}$/i.test(entry.enrollmentId) && Array.isArray(entry.participants) && entry.participants.length > 0 &&
+    entry.participants.every(player => typeof player.name === 'string' && !!player.name.trim() && typeof player.category === 'string')
+  ) || new Set(data.roster.map(entry => entry.enrollmentId)).size !== data.roster.length) throw Error('Nómina definitiva inválida.');
+  return data.roster;
+}
