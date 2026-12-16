@@ -11,7 +11,7 @@ import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import ResultDialog from './components/ResultDialog';
 import { useEffect, useRef, useState } from 'react';
-import { createTournament, deleteTournament, listTournaments, renameTournament, changeTournamentCategory } from './services/tournamentApi';
+import { createTournament, deleteTournament, listTournaments, renameTournament, changeTournamentCategory, closeRegistration } from './services/tournamentApi';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { loadSportState, saveSportState } from './services/sportStateApi';
 import Swal from 'sweetalert2';
@@ -213,6 +213,29 @@ export default function AdminTournaments() {
           }
           action(() => { persistChampionship(drawChampionship(draft)); setView('matches'); });
         }} />
+      {!draft.drawn && draft.published && <section className="ctq-create-section" aria-label="Inscripciones">
+        <h3>Inscripciones</h3>
+        <p>Capacidad máxima: {draft.capacity}</p>
+        {draft.registrationClosedAt && <p>Inscripciones cerradas. Los pagos pendientes deben resolverse antes de configurar el cuadro.</p>}
+        <button type="button" disabled={pending || participantSaving || !draft.id || unavailable.current.has(draft.id)} onClick={async () => {
+          if (!draft.id || savingRef.current || !catalogAvailable.current) return;
+          savingRef.current = true;
+          try {
+            if (!draft.registrationClosedAt) {
+              const answer = await Swal.fire({ icon: 'warning', title: '¿Cerrar inscripciones?', text: 'No se admitirán nuevas inscripciones ni promociones de lista de espera. Los pagos pendientes se conservan.', showCancelButton: true, confirmButtonText: 'Cerrar inscripciones', cancelButtonText: 'Cancelar', focusCancel: true });
+              if (!answer.isConfirmed) return;
+            }
+            setSaving(true);
+            const summary = await closeRegistration(draft.id);
+            const next = { ...draft, registrationClosedAt: summary.closedAt, registration: draft.registration ? { ...draft.registration, enabled: false } : undefined };
+            keep(next); save(next);
+            await Swal.fire({ icon: 'info', title: 'Inscripciones cerradas', text: 'Confirmadas: ' + summary.confirmed + ' · Pendientes: ' + summary.pending + ' · Lista de espera: ' + summary.waiting });
+          } catch {
+            unavailable.current.add(draft.id);
+            await Swal.fire({ icon: 'warning', title: 'Cierre no confirmado', text: 'Vuelve a ingresar al módulo para recuperar el estado del servidor antes de reintentar.' });
+          } finally { savingRef.current = false; setSaving(false); }
+        }}>{draft.registrationClosedAt ? 'Consultar resumen actualizado' : 'Cerrar inscripciones'}</button>
+      </section>}
       {!draft.drawn && draft.published === false && <section className="ctq-participant-save" aria-label="Categoría del campeonato">
         {categoryEdit === null ? <button type="button" disabled={pending || participantSaving || !!replacement} onClick={() => setCategoryEdit(draft.category ?? '')}>Editar categoría</button> : <>
           <PickerField label="Categoría del campeonato" value={categoryEdit} options={tournamentCategories.map(value => ({ value, label: value }))} onChange={setCategoryEdit} />

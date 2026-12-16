@@ -71,3 +71,14 @@ export async function changeTournamentCategory(id: string, category: string): Pr
   if (data.category !== category) throw Error('No se confirmó la categoría.');
   return data.category;
 }
+
+export async function closeRegistration(id: string) {
+  if (!/^[a-f0-9]{24}$/i.test(id)) throw Error('Identificador inválido.');
+  const { data } = await axios.post<{ closedAt: string; confirmed: number; pending: number; waiting: number }>(
+    `${import.meta.env.VITE_API_URL}/tournaments/admin/${id}/registration/close`, {},
+    { headers: { Authorization: `Bearer ${getTokenFromLocalStorage()}` } },
+  );
+  if (!data.closedAt || !Number.isFinite(Date.parse(data.closedAt)) || ![data.confirmed, data.pending, data.waiting].every(value => Number.isSafeInteger(value) && value >= 0))
+    throw Error('Resumen de cierre inválido.');
+  return data;
+}
