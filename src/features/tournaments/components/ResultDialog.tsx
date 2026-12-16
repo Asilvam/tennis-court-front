@@ -18,18 +18,25 @@ export default function ResultDialog({ item: draft, id, game: gameIndex, close, 
   const match = resolveMatches(matches, draft.slots, results).find(m => m.id === id)!;
   const existing = draft.teamFormat ? draft.series?.[id]?.[gameIndex] : results[id];
   const key = id + ':' + gameIndex;
-  const [sheet, setSheet] = useState<ScoreSheet>(() => existing?.sheet ?? draft.suspended?.[key] ?? blankScore());
+  const config = draft.scoring;
+  const bestOf = config?.bestOf ?? 3;
+  const [sheet, setSheet] = useState<ScoreSheet>(() => {
+    const saved = existing?.sheet ?? draft.suspended?.[key];
+    const empty = blankScore(config);
+    return saved ? { ...saved, sets: empty.sets.map((pair, i) => saved.sets[i] ?? pair),
+      breaks: empty.breaks.map((pair, i) => saved.breaks[i] ?? pair) } : empty;
+  });
   const suspended = { ...draft.suspended };
   delete suspended[key];
   const drawId = draft.id ?? 'local';
   const turn = savedTurns(drawId)[`${drawId}:${id}:${gameIndex}`];
-  const { result: outcome, deciding, error: issue } = evaluateScore(sheet);
+  const { result: outcome, deciding, error: issue } = evaluateScore(sheet, config);
   const names = match.participants.map(slot => draft.slots[slot!].name);
   const update = (patch: Partial<ScoreSheet>) => { setError(''); setSheet({ ...sheet, ...patch }); };
-  const columns = [0,1,...(deciding ? [2] : [])].flatMap(i => {
-    const superTie = i === 2 && sheet.superTie;
+  const columns = Array.from({ length: bestOf }, (_, i) => i).filter(i => i < bestOf - 1 || bestOf === 1 || deciding).flatMap(i => {
+    const superTie = bestOf > 1 && i === bestOf - 1 && (config ? config.decidingSet === 'SUPER_TIEBREAK' : sheet.superTie);
     return [{ i, tie: false, label: superTie ? 'Super TB' : 'Set ' + (i+1) },
-      ...(!superTie && needsTie(sheet.sets[i]) ? [{ i, tie: true, label: 'TB ' + (i+1) }] : [])];
+      ...(!superTie && needsTie(sheet.sets[i], config) ? [{ i, tie: true, label: 'TB ' + (i+1) }] : [])];
   });
   return <dialog ref={ref} className="ctq-name-dialog ctq-result" aria-label="Resultado" onCancel={close}>
     <header><span className="score-heading-icon"><FontAwesomeIcon icon={existing ? faPen : faListOl}/></span><h3>{existing ? 'Editar resultado' : 'Ingresar resultado'}</h3></header>
@@ -70,7 +77,7 @@ export default function ResultDialog({ item: draft, id, game: gameIndex, close, 
         <button type="button" key={ending} aria-pressed={sheet.ending === ending} onClick={() => update({ ending, loser: '' })}>
           {['Partido completo','Retiro','W.O.'][i]}</button>)}</div>
       {sheet.ending !== 'wo' && <>
-        {deciding && <div className="score-options">{[false,true].map(superTie =>
+        {deciding && !config && <div className="score-options">{[false,true].map(superTie =>
           <button type="button" key={String(superTie)} aria-pressed={sheet.superTie === superTie} onClick={() => {
             if (superTie === sheet.superTie) return;
             update({ superTie, sets: [sheet.sets[0],sheet.sets[1],['','']], breaks: [sheet.breaks[0],sheet.breaks[1],['','']] });
@@ -83,8 +90,8 @@ export default function ResultDialog({ item: draft, id, game: gameIndex, close, 
                 if (!/^\d*$/.test(value)) return;
                 const next = structuredClone(sheet);
                 (tie ? next.breaks : next.sets)[i][side] = value;
-                if (!tie && !needsTie(next.sets[i])) next.breaks[i] = ['',''];
-                if (i < 2 && !evaluateScore(next).deciding) {
+                if (!tie && !needsTie(next.sets[i], config)) next.breaks[i] = ['',''];
+                if (!config && i < 2 && !evaluateScore(next).deciding) {
                   next.sets[2] = ['','']; next.breaks[2] = ['','']; next.superTie = false;
                 }
                 update(next);
@@ -95,7 +102,7 @@ export default function ResultDialog({ item: draft, id, game: gameIndex, close, 
           aria-pressed={sheet.loser === String(i)} onClick={() => update({ loser: i ? '1' : '0' })}>{name}</button>)}</div></>}
       <p role="status">{outcome ? 'Ganador: ' + names[outcome.side] + ' · ' + outcome.score : issue}</p>
       {error && <p role="alert">{error}</p>}
-      {!existing && !(match.group !== undefined && finalsStarted(draft)) && sheet.ending === 'normal' && !outcome && <button type="button" disabled={!partialScore(sheet)}
+      {!existing && !(match.group !== undefined && finalsStarted(draft)) && sheet.ending === 'normal' && !outcome && <button type="button" disabled={!partialScore(sheet, config)}
         onClick={() => { try { commit({ ...draft, suspended: { ...suspended, [key]: sheet } }); } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo guardar.'); } }}>Suspender y guardar parcial</button>}
       <footer><button type="button" onClick={close}>Cancelar</button><button disabled={!outcome} className="ap-primary">Guardar resultado</button></footer>
     </form>
