@@ -71,6 +71,7 @@ export default function ResultDialog({ item: draft, id, game: gameIndex, close, 
       } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo guardar.'); }
     }}>
       <strong>{draft.title} · {draft.teamFormat ? 'Serie' : 'Partido'} {id} {draft.teamFormat && seriesGames(draft.teamFormat)[gameIndex]}</strong>
+      {config && <div className="score-config"><strong>Reglas de puntuación</strong><p>Mejor de {config.bestOf} {config.bestOf === 1 ? 'set' : 'sets'} · {config.gamesPerSet} juegos por set · Tie-break a {config.tieBreakPoints} puntos</p>{config.bestOf > 1 && <p>{config.decidingSet === 'SUPER_TIEBREAK' ? 'Set decisivo: super tie-break' : 'Set decisivo: completo'}</p>}</div>}
       {existing && !existing.sheet && <p>Marcador anterior: {existing.score}</p>}
       {turn && <p>Turno en borrador · {turn.date.split('-').reverse().join('/')} · {turn.time.split('-')[0]} · {turn.court}</p>}
       <div className="score-options">{(['normal','ret','wo'] as const).map((ending,i) =>
@@ -82,7 +83,7 @@ export default function ResultDialog({ item: draft, id, game: gameIndex, close, 
             if (superTie === sheet.superTie) return;
             update({ superTie, sets: [sheet.sets[0],sheet.sets[1],['','']], breaks: [sheet.breaks[0],sheet.breaks[1],['','']] });
           }}>{superTie ? 'Super tie-break' : 'Tercer set'}</button>)}</div>}
-        <div className="score-scroll"><table><thead><tr><th>{draft.teamFormat ? 'Equipos' : draft.doubles ? 'Parejas' : 'Jugadores'}</th>{columns.map(c => <th key={c.label}>{c.label}</th>)}</tr></thead>
+        <div className="score-scroll" tabIndex={0} role="region" aria-label="Marcador por sets"><table><thead><tr><th>{draft.teamFormat ? 'Equipos' : draft.doubles ? 'Parejas' : 'Jugadores'}</th>{columns.map(c => <th key={c.label}>{c.label}</th>)}</tr></thead>
           <tbody>{names.map((name, side) => <tr key={side}><th scope="row">{name}</th>
             {columns.map(({i,tie,label}) => <td key={label}><input aria-label={name + ' · ' + label} inputMode="numeric" placeholder="–" maxLength={3}
               value={(tie ? sheet.breaks : sheet.sets)[i][side]} onChange={event => {
@@ -100,7 +101,7 @@ export default function ResultDialog({ item: draft, id, game: gameIndex, close, 
       {sheet.ending !== 'normal' && <><p>{sheet.ending === 'wo' ? '¿Quién no se presentó?' : '¿Quién se retiró?'}</p>
         <div className="score-options">{names.map((name,i) => <button type="button" key={i}
           aria-pressed={sheet.loser === String(i)} onClick={() => update({ loser: i ? '1' : '0' })}>{name}</button>)}</div></>}
-      <p role="status">{outcome ? 'Ganador: ' + names[outcome.side] + ' · ' + outcome.score : issue}</p>
+      <p className={outcome ? 'score-outcome' : 'score-feedback'} role="status">{outcome ? 'Ganador: ' + names[outcome.side] + ' · ' + outcome.score : issue}</p>
       {error && <p role="alert">{error}</p>}
       {!existing && !(match.group !== undefined && finalsStarted(draft)) && sheet.ending === 'normal' && !outcome && <button type="button" disabled={!partialScore(sheet, config)}
         onClick={() => { try { commit({ ...draft, suspended: { ...suspended, [key]: sheet } }); } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo guardar.'); } }}>Suspender y guardar parcial</button>}

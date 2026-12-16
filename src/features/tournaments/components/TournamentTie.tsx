@@ -33,18 +33,18 @@ export default function TournamentTie({ tie, slots, team, doubles, groups, save,
       <strong>{name} · {range}</strong>
       {tie.places > 0 && <p>{tie.places === 1 ? '1 cupo en disputa' : tie.places + ' cupos en disputa'}</p>}
       <div className="score-options">
-        <button type="button" aria-pressed={manual} onClick={() => setMethod('manual')}>Manual</button>
-        <button type="button" aria-pressed={!manual} onClick={() => setMethod('random')}><FontAwesomeIcon icon={faShuffle}/> Sorteo automático</button>
+        <button type="button" aria-pressed={manual} onClick={() => { setMethod('manual'); setError(''); }}>Manual</button>
+        <button type="button" aria-pressed={!manual} onClick={() => { setMethod('random'); setError(''); }}><FontAwesomeIcon icon={faShuffle}/> Sorteo automático</button>
       </div>
-      <table><thead><tr>
+      <div className="score-scroll" tabIndex={0} role="region" aria-label="Comparación de participantes empatados"><table><thead><tr>
         <th>{team ? 'Equipo' : doubles ? 'Pareja' : 'Jugador'}</th><th>PG</th>
         <th>{team ? 'Dif. partidos' : 'Dif. sets'}</th>{!team && <th>Dif. juegos</th>}
       </tr></thead><tbody>{tie.rows.map(row => <tr key={row.slot}>
         <th scope="row">{slots[row.slot].name}{tie.group === null && <small>Grupo {Math.floor(row.slot*groups/slots.length)+1}</small>}</th>
         <td>{row.won}</td><td>{row.sets-row.lostSets}</td>{!team && <td>{row.games-row.lostGames}</td>}
-      </tr>)}</tbody></table>
+      </tr>)}</tbody></table></div>
       {manual ? <>
-        <p>Orden de clasificación</p>
+        <p>Selecciona los participantes en el orden de clasificación. Puedes volver a pulsar para quitar una selección.</p>
         <div className="tie-order">{tie.rows.map(({slot}) => {
           const index = order.indexOf(slot);
           return <button type="button" key={slot} aria-pressed={index >= 0}

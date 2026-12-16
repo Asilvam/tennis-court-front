@@ -258,3 +258,10 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
 .ctq-replacement-note,.ctq-replacement-error { grid-column:1 / -1; }
 .ctq-replacement-error { color:#ffaca8; }
 @media(max-width:540px) { .ctq-participant-summary { padding:12px; } .ctq-participant-summary dl { gap:8px; } .ctq-participant-summary dt { font-size:12px; } }
+
+.ctq-result .score-config { border:1px solid #324560; border-radius:6px; padding:12px; margin:12px 0; }
+.ctq-result .score-config p { color:#b6c3d3; font-size:13px; margin:4px 0; }
+.ctq-result .score-outcome { color:#a6dfff; font-weight:600; padding:10px 0; }
+.ctq-result .score-feedback { color:#b6c3d3; }
+.ctq-result [role=alert] { color:#ffaca8; }
+.ctq-result .score-options button { min-height:44px; }

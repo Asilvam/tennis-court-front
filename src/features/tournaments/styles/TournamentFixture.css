@@ -52,3 +52,10 @@
 .ctq-tie .score-options button { white-space:normal; height:auto; }
 .ctq-fixture .rr-rules p { overflow-wrap:anywhere; }
 @media(max-width:480px) { .ctq-tie .score-options { display:grid; grid-template-columns:1fr; } }
+
+.ctq-fixture .fixture-game-state { display:block; color:#a6dfff; font-size:12px; margin:4px 0; }
+.ctq-fixture .fixture-game-title { font-weight:600; }
+.ctq-fixture .fixture-legend { color:#b6c3d3; font-size:13px; }
+.ctq-fixture .fixture-pencil { position:static; display:inline-flex; align-items:center; gap:6px; width:auto; min-height:44px; height:auto; padding:6px 8px; white-space:normal; text-align:left; }
+.ctq-fixture .fixture-pencil span { font-size:12px; }
+.ctq-fixture-scroll:focus-visible { outline:2px solid #829bb4; outline-offset:2px; }

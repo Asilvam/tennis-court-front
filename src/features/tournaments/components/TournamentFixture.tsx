@@ -60,8 +60,8 @@ export default function TournamentFixture(props: {
       </details>}
       {tables.map(table => <section key={table.group} className="rr-table">
         <h4>Grupo {table.group+1} · {table.tied ? 'Desempate pendiente' : table.complete ? 'Finalizado' : 'En curso'}</h4>
-        <div className="ctq-fixture-scroll"><table><thead><tr>
-          <th>Pos.</th><th>{teamFormat ? 'Equipo' : props.doubles ? 'Pareja' : 'Jugador'}</th><th>PJ</th><th>PG</th><th>PP</th>
+        <div className="ctq-fixture-scroll" tabIndex={0} role="region" aria-label={`Posiciones del grupo ${table.group + 1}`}><table><thead><tr>
+          <th scope="col">Pos.</th><th>{teamFormat ? 'Equipo' : props.doubles ? 'Pareja' : 'Jugador'}</th><th title="Partidos jugados">PJ</th><th title="Partidos ganados">PG</th><th title="Partidos perdidos">PP</th>
           <th>{teamFormat ? 'Partidos' : 'Sets'}</th>{!teamFormat && <th>Juegos</th>}
         </tr></thead><tbody>{table.rows.map((row,i) => <tr key={row.slot}>
           <td>{i+1}</td><th scope="row">{slots[row.slot].name}
@@ -89,6 +89,7 @@ export default function TournamentFixture(props: {
       {qualifiers > 0 && <TournamentFixture {...props} finalOnly />}
       <h3>Partidos de grupo</h3>
     </>}
+    <p className="fixture-legend">PJ: jugados · PG: ganados · PP: perdidos</p>
     {preview && <p>Cruces provisionales hasta completar los grupos y resolver los desempates.</p>}
     <div className="ctq-fixture-scroll" tabIndex={0} aria-label="Cuadro de partidos">
       <div className={'ctq-fixture-columns' + (tree ? ' is-tree' : '')}>
@@ -107,21 +108,23 @@ export default function TournamentFixture(props: {
                   const t = assignments[`${drawId}:${m.id}:${i}`];
                   const score = teamFormat ? series?.[m.id]?.[i]?.score : results[m.id]?.score;
                   const partial = suspended?.[m.id + ':' + i];
+                  const state = score ? 'Finalizado' : partial ? 'Suspendido' : m.participants.some(p => p === null) ? 'Pase libre' : preview || !m.participants.every(p => typeof p === 'number') ? 'Por definir' : t ? 'Con turno asignado' : 'Pendiente';
                   const action = partial ? 'Reanudar partido' : score ? 'Editar resultado' : 'Ingresar resultado';
                   return <div key={i} className={game ? 'fixture-game' : undefined}>
-                    {game && <small>{game}</small>}
+                    {game && <small className="fixture-game-title">{game}</small>}
+                    <small className="fixture-game-state">{state}</small>
                     {t && <small>{t.date.split('-').reverse().slice(0,2).join('/')} · {t.time.split('-')[0]} · {t.court}</small>}
                     {score && <strong>{score}</strong>}
                     {partial && <small>Suspendido · {partialScore(partial)}</small>}
                     {!preview && onResult && m.participants.every(p => typeof p === 'number') &&
                       <button type="button" className="fixture-pencil" title={action}
                         aria-label={action + ' · ' + (game || 'Partido') + ' ' + m.id}
-                        onClick={() => onResult(m.id, i)}><FontAwesomeIcon icon={faPen} /></button>}
+                        onClick={() => onResult(m.id, i)}><FontAwesomeIcon icon={faPen} /><span>{action}</span></button>}
                   </div>;
                 })}
               </div></div>)}</div></div>;
         })}
-        {tree && <div className="ctq-fixture-column"><h4>Campeón</h4><div className="ctq-fixture-slots"><div className="ctq-fixture-cell"><div className="ctq-fixture-match champion">
+        {tree && final && <div className="ctq-fixture-column"><h4>Campeón</h4><div className="ctq-fixture-slots"><div className="ctq-fixture-cell"><div className="ctq-fixture-match champion">
           <FontAwesomeIcon icon={faTrophy}/> {typeof final.winner === 'number' ? slots[final.winner].name : `Ganador P${final.id}`}
         </div></div></div></div>}
       </div>
