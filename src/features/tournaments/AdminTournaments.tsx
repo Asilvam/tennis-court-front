@@ -2,6 +2,7 @@ import { participantLabel } from './domain/participantLabel';
 import { protectedParticipants, validateResultTarget } from './domain/championshipAdministration';
 import { drawChampionship, hasFreePasses, validateDrawRequest } from './domain/championshipDraw';
 import { tournamentStatus } from './domain/tournamentStatus';
+import PickerField from './components/PickerField';
 import TournamentNameDialog from './components/TournamentNameDialog';
 import TournamentDetailHeader from './components/TournamentDetailHeader';
 import TournamentReplacementDialog, { type Replacement } from './components/TournamentReplacementDialog';
@@ -10,11 +11,11 @@ import TournamentParticipants from './components/TournamentParticipants';
 import TournamentCreateForm from './components/TournamentCreateForm';
 import ResultDialog from './components/ResultDialog';
 import { useEffect, useRef, useState } from 'react';
-import { createTournament, deleteTournament, listTournaments, renameTournament } from './services/tournamentApi';
+import { createTournament, deleteTournament, listTournaments, renameTournament, changeTournamentCategory } from './services/tournamentApi';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { loadSportState, saveSportState } from './services/sportStateApi';
 import Swal from 'sweetalert2';
-import { championshipList, matchRoundLabel, resolveMatches } from './domain/tournamentDraw';
+import { championshipList, matchRoundLabel, resolveMatches, tournamentCategories } from './domain/tournamentDraw';
 import type { Player } from './domain/tournamentDraw';
 import { scheduleMatches } from './domain/tournamentSchedule';
 import MastersSchedule from './components/MastersSchedule';
@@ -51,6 +52,7 @@ export default function AdminTournaments() {
   const [origin, setOrigin] = useState<string>();
   const [screen, setScreen] = useState<'list' | 'new' | 'detail'>('list');
   const [view, setView] = useState<'players' | 'matches'>('players');
+  const [categoryEdit, setCategoryEdit] = useState<string | null>(null);
   const [renameTitle, setRenameTitle] = useState(false);
   const [replacement, setReplacement] = useState<Replacement | null>(null);
   useEffect(() => {
@@ -66,7 +68,7 @@ export default function AdminTournaments() {
     return () => controller.abort();
   }, []);
   const resetForm = (open: boolean) => {
-    setReplacement(null); setView('players'); setScreen(open ? 'new' : 'list');
+    setCategoryEdit(null); setReplacement(null); setView('players'); setScreen(open ? 'new' : 'list');
   };
   const save = (next: Draft | null) => {
     setDraft(next);
@@ -88,6 +90,7 @@ export default function AdminTournaments() {
     try {
       const created = await createTournament(next);
       keep(created);
+      setCategoryEdit(null);
       save(created);
       setView('players'); setScreen('detail');
     } catch (cause) {
@@ -182,9 +185,9 @@ export default function AdminTournaments() {
       return item && <TournamentFixture key={id} onDecision={decision => recordDecision(item,decision)} onResult={(id, game) => void openResult(item, id, game)} {...item} drawId={id} assignments={plan.assignments} />;
     }} draws={scheduleDraws} /> : <>
     {screen === 'list' ? <TournamentList catalog={statusCatalog} finishedTab={finishedTab} setFinishedTab={setFinishedTab} onNew={() => resetForm(true)} onOpen={item => action(() => {
-      save(item); setReplacement(null); setView(item.drawn ? 'matches' : 'players'); setScreen('detail');
+      save(item); setCategoryEdit(null); setReplacement(null); setView(item.drawn ? 'matches' : 'players'); setScreen('detail');
     })} /> : screen === 'new' ? <TournamentCreateForm creating={creating} onCreate={next => { void createChampionship(next); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
-      <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} onBack={() => { if (pending || savingRef.current) return; setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { if (!pending && !savingRef.current && catalogAvailable.current && draft.id && !unavailable.current.has(draft.id)) setRenameTitle(true); }} onSchedule={() => { if (pending || savingRef.current) return; setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
+      <TournamentDetailHeader draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} onBack={() => { if (pending || savingRef.current) return; setCategoryEdit(null); setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { if (!pending && !savingRef.current && catalogAvailable.current && draft.id && !unavailable.current.has(draft.id)) setRenameTitle(true); }} onSchedule={() => { if (pending || savingRef.current) return; setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
           if (pending || savingRef.current || creatingRef.current) return;
           if (!draft.id || !catalogAvailable.current || unavailable.current.has(draft.id)) {
             void Swal.fire({ icon: 'warning', title: 'Servidor no disponible', text: 'Recarga el módulo antes de eliminar.' }); return;
@@ -202,7 +205,7 @@ export default function AdminTournaments() {
             action(() => { throw cause; });
           } finally { savingRef.current = false; setSaving(false); }
         }} onDraw={async () => {
-          if (pending || savingRef.current) return;
+          if (pending || savingRef.current || categoryEdit !== null) return;
           try { validateDrawRequest(draft); } catch (error) { action(() => { throw error; }); return; }
           if (hasFreePasses(draft)) {
             const { isConfirmed } = await Swal.fire({ icon: 'question', title: '¿Sortear con pases libres?', text: 'Los cupos vacíos se convertirán en pases libres.', showCancelButton: true, confirmButtonText: 'Sortear cuadro', cancelButtonText: 'Cancelar' });
@@ -210,6 +213,25 @@ export default function AdminTournaments() {
           }
           action(() => { persistChampionship(drawChampionship(draft)); setView('matches'); });
         }} />
+      {!draft.drawn && draft.published === false && <section className="ctq-participant-save" aria-label="Categoría del campeonato">
+        {categoryEdit === null ? <button type="button" disabled={pending || participantSaving || !!replacement} onClick={() => setCategoryEdit(draft.category ?? '')}>Editar categoría</button> : <>
+          <PickerField label="Categoría del campeonato" value={categoryEdit} options={tournamentCategories.map(value => ({ value, label: value }))} onChange={setCategoryEdit} />
+          <button type="button" onClick={() => setCategoryEdit(null)}>Cancelar</button>
+          <button type="button" className="ap-primary" disabled={!categoryEdit || categoryEdit === draft.category || pending || participantSaving} onClick={async () => {
+            if (!draft.id || savingRef.current || pending || !catalogAvailable.current || unavailable.current.has(draft.id)) return;
+            savingRef.current = true; setSaving(true);
+            try {
+              const category = await changeTournamentCategory(draft.id, categoryEdit);
+              const next = { ...draft, category };
+              keep(next); save(next); setCategoryEdit(null);
+            } catch {
+              await Swal.fire({ icon: 'error', title: 'Categoría no confirmada', text: 'El servidor no confirmó el cambio. Solo se permiten borradores sin inscripciones, sorteo ni programación. Consulta el listado antes de reintentar.' });
+              setCategoryEdit(null);
+              unavailable.current.add(draft.id);
+            } finally { savingRef.current = false; setSaving(false); }
+          }}>Guardar categoría</button>
+        </>}
+      </section>}
       <div className="ap-tabs ctq-tournaments-tabs" role="group" aria-label="Vistas del campeonato">
         <button type="button" aria-pressed={view === 'players'} onClick={() => setView('players')}>{draft.teamFormat ? 'Equipos' : draft.doubles ? 'Parejas' : 'Jugadores'}</button>
         <button type="button" disabled={pending || participantSaving} aria-pressed={view === 'matches'} onClick={() => setView('matches')}>{draft.drawn ? 'Cuadro' : draft.teamFormat ? 'Series' : 'Partidos'}</button>

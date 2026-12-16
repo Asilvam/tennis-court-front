@@ -27,7 +27,7 @@ export async function createTournament(draft: Draft): Promise<Draft> {
   if (!/^[a-f0-9]{24}$/i.test(data._id)) throw Error('El servidor no devolvió un identificador válido.');
   if (!data.sportState?.data || data.sportState.revision !== 1 || data.sportState.schemaVersion !== 1)
     throw Error('No se confirmó el estado deportivo inicial. Recarga el listado antes de volver a crear.');
-  return { ...draft, ...data.sportState.data, id: data._id, sportRevision: data.sportState.revision };
+  return { ...draft, ...data.sportState.data, id: data._id, published: false, sportRevision: data.sportState.revision };
 }
 
 export async function listTournaments(signal?: AbortSignal): Promise<Draft[]> {
@@ -60,4 +60,14 @@ export async function renameTournament(id: string, title: string): Promise<strin
   );
   if (typeof data.title !== 'string' || !data.title.trim()) throw Error('No se confirmó el nombre. Consulta el servidor antes de reintentar.');
   return data.title;
+}
+
+export async function changeTournamentCategory(id: string, category: string): Promise<string> {
+  if (!/^[a-f0-9]{24}$/i.test(id)) throw Error('Identificador inválido.');
+  const { data } = await axios.patch<{ category: string }>(
+    `${import.meta.env.VITE_API_URL}/tournaments/admin/${id}/category`, { category },
+    { headers: { Authorization: `Bearer ${getTokenFromLocalStorage()}` } },
+  );
+  if (data.category !== category) throw Error('No se confirmó la categoría.');
+  return data.category;
 }
