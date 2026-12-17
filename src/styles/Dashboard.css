@@ -73,29 +73,37 @@
     cursor: not-allowed;
 }
 
-.date-input {
+.date-navigation .reservation-date {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
     background: transparent;
     border: none;
     color: var(--ctq-text);
     font-size: 0.98rem;
     font-weight: 600;
     text-align: center;
-    outline: none;
-    color-scheme: dark;
-    accent-color: var(--ctq-accent);
-    min-height: 38px;
+    min-height: 44px;
     padding: 0 6px;
     border-radius: 10px;
 }
 
-.date-input::-webkit-calendar-picker-indicator {
-    cursor: pointer;
-    filter: invert(92%) sepia(12%) saturate(355%) hue-rotate(176deg) brightness(102%) contrast(96%);
-    opacity: 0.92;
+.reservation-date svg { color: var(--ctq-accent); }
+.date-navigation button:focus-visible {
+    outline: 2px solid var(--ctq-accent);
+    outline-offset: -2px;
 }
-
-.date-input::-webkit-date-and-time-value {
-    text-align: center;
+.reservation-calendar .react-datepicker__day--today:not(.react-datepicker__day--selected) {
+    box-shadow: inset 0 0 0 1px var(--ctq-accent);
+}
+.reservation-calendar.mbf-calendar {
+    max-width: calc(100vw - 16px);
+    box-sizing: border-box;
+    box-shadow: 0 12px 30px rgba(4, 10, 22, .36);
+}
+.reservation-calendar.mbf-calendar :is(.react-datepicker__day-name, .react-datepicker__day) {
+    width: min(44px, calc((100vw - 18px) / 7));
 }
 
 /* Legend Bar */
