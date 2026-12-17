@@ -11,7 +11,6 @@ import Swal from 'sweetalert2';
 import TurnDialog from './TurnDialog';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faFolderOpen, faPlus, faDownload, faPen, faRotateRight, faTrash } from '@fortawesome/free-solid-svg-icons';
-import { restorePrograms, savePrograms } from '../services/programmingStorage';
 import { agendaDays, canCreateProgramming, otherProgrammingForDraw, removeProgramming, selectedTurns } from '../domain/mastersSchedule';
 import { matchesForProgramming, newProgramming, programmingLabel, proposeSchedule, scheduleIssue, selectProgrammingDraws, storeProgramming, unassignMatch } from '../domain/mastersSchedule';
 import type { OccupiedTurn, Programming, ScheduleDraw, ScheduleMatch, Turn } from '../domain/mastersSchedule';
@@ -29,8 +28,8 @@ const dateLabel = (date: string) => validCalendarDate(date) ? DateTime.fromISO(d
 
 
 
-export default function MastersSchedule({ origin, draws, renderFixture, onResult, onChangeDates }: { origin?: string; onChangeDates: (id: string, from: string, to: string) => Promise<{ startsAt: string; endsAt: string }>; onResult: (match: ScheduleMatch) => void; draws: ScheduleDraw[]; renderFixture: (id: string, plan: Programming) => import('react').ReactNode }) {
-  const [state, setState] = useState(() => ({ ...restorePrograms(draws), selected: '' }));
+export default function MastersSchedule({ origin, draws, renderFixture, onResult, onChangeDates, initialPlans, onSavePlans, onReload }: { origin?: string; onReload: () => void; initialPlans: Programming[]; onSavePlans: (plans: Programming[]) => Promise<Programming[]>; onChangeDates: (id: string, from: string, to: string) => Promise<{ startsAt: string; endsAt: string }>; onResult: (match: ScheduleMatch) => void; draws: ScheduleDraw[]; renderFixture: (id: string, plan: Programming) => import('react').ReactNode }) {
+  const [state, setState] = useState(() => ({ plans: initialPlans, selected: '' }));
   const storedPlan = state.plans.find(item => item.id === state.selected);
   const plan = storedPlan && synchronizeProgrammingDates(storedPlan, draws);
   const canCreate = canCreateProgramming(draws, state.plans);
@@ -51,19 +50,27 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
   const [dateEdit, setDateEdit] = useState<{ id: string; from: string; to: string } | null>(null);
   const [dateSaving, setDateSaving] = useState(false);
   const today = DateTime.now().setZone(zone).toISODate()!;
-  const save = useCallback((next: typeof state) => {
+  const savingPlan = useRef(false);
+  const [persisting, setPersisting] = useState(false);
+  const save = useCallback(async (next: typeof state) => {
+    if (savingPlan.current) return false;
+    savingPlan.current = true;
+    setPersisting(true);
     try {
-      savePrograms(next.plans);
-      setState(next);
+      const plans = await onSavePlans(savedPlans(next.plans));
+      const transient = next.plans.find(item => item.id === next.selected && !item.drawIds.length);
+      setState({ plans: transient ? [...plans, transient] : plans, selected: next.selected });
       return true;
-    }
-    catch { notify('No se pudo guardar el borrador en este navegador.'); }
+    } catch (error) { notify(error instanceof Error ? error.message : 'No se pudo guardar la programación.'); }
+    finally { savingPlan.current = false; setPersisting(false); }
     return false;
-  }, []);
-  const open = useCallback((selected: string, plans = state.plans) => {
-    if (!save({ plans, selected })) return;
+  }, [onSavePlans]);
+  const open = useCallback(async (selected: string, plans?: Programming[]) => {
+    if (savingPlan.current) return;
+    if (plans) { if (!await save({ plans, selected })) return; }
+    else setState(previous => ({ ...previous, selected }));
     setAvailable(null); setOccupied([]); setCourtOptions([]); setEditing(null); setPreview(''); setDateEdit(null); setMoving('');
-  }, [save, state.plans]);
+  }, [save]);
   const started = useRef(false);
   useEffect(() => {
     if (started.current || !origin) return;
@@ -71,12 +78,13 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
     const draft = newProgramming(crypto.randomUUID(), 'Nueva programación', DateTime.now().setZone(zone).toISODate()!);
     try {
       const next = startProgramming(draws, state.plans, draft, origin);
-      open(next.id, storeProgramming(state.plans, next));
+      if (state.plans.some(item => item.id === next.id)) void open(next.id);
+      else void open(next.id, storeProgramming(state.plans, next));
     } catch (error) { notify(error instanceof Error ? error.message : 'No se pudo abrir la programación.'); }
   }, [origin, state.plans, draws, open]);
-  const change = (patch: Partial<Programming>) => {
-    if (plan?.confirmed && patch.confirmed !== false) return false;
-    return plan && save({ ...state, plans: storeProgramming(state.plans, { ...plan, ...patch }) });
+  const change = async (patch: Partial<Programming>) => {
+    if (!plan || savingPlan.current || (plan.confirmed && patch.confirmed !== false)) return false;
+    return save({ ...state, plans: storeProgramming(state.plans, { ...plan, ...patch }) });
   };
   const from = plan?.from, to = plan?.to, planId = plan?.id;
   useEffect(() => {
@@ -167,7 +175,7 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
       affected.forEach(m => delete assignments[m.id]);
       const next = { ...revised, assignments, confirmed: false };
       setAvailable(null); setOccupied([]); setEditing(null); setMoving('');
-      if (!save({ ...state, plans: storeProgramming(state.plans, next) })) {
+      if (!await save({ ...state, plans: storeProgramming(state.plans, next) })) {
         notify('Las fechas oficiales se actualizaron, pero el borrador no se pudo guardar. Vuelve a abrirlo para revisar los turnos pendientes.');
       }
       setDateEdit(null); refresh(n => n + 1);
@@ -182,7 +190,7 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
       const result = await Swal.fire({ icon:'warning', title:'¿Liberar turnos fuera del período oficial?',
         text: `${removed} partidos volverán a quedar pendientes. Los turnos compatibles se conservan.`,
         showCancelButton:true, focusCancel:true, cancelButtonText:'Cancelar', confirmButtonText:'Liberar turnos' });
-      if (result.isConfirmed) change(next);
+      if (result.isConfirmed) await change(next);
     } catch (e) { notify((e as Error).message); }
   };
   const turns = selectedTurns(available ?? [], plan?.courts ?? [], plan?.times);
@@ -197,7 +205,7 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
         text:'Turnos fuera de la selección: ' + removed.length + '. Quedarán pendientes de programación. Se conservan los aceptados y jugados.',
         showCancelButton:true, focusCancel:true, cancelButtonText:'Cancelar', confirmButtonText:'Aplicar cambios',
       })).isConfirmed) return;
-      change(next);
+      await change(next);
     } catch (e) { notify((e as Error).message); }
   };
   const fixed = new Set(plan?.fixedMatchIds ?? []);
@@ -216,11 +224,11 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
           '. Los partidos jugados y los turnos aceptados se conservan.',
         showCancelButton:true, cancelButtonText:'Cancelar', confirmButtonText:'Regenerar propuesta', focusCancel:true,
       });
-      if (result.isConfirmed) change({assignments:next.assignments});
+      if (result.isConfirmed) await change({assignments:next.assignments});
       return;
     }
     const assignments = proposeSchedule(matches,turns,occupied,0,plan.assignments);
-    if (!change({assignments})) return;
+    if (!await change({assignments})) return;
     const pending = matches.filter(m => !m.score && !assignments[m.id]);
     if (pending.length) notify('Partidos sin turno compatible: ' + pending.length + '. Revisa las jornadas, canchas y horarios disponibles.');
   };
@@ -247,11 +255,12 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
     const choices = free.filter(t => !scheduleIssue(match, t, matches, plan.assignments, free, busyTurns, 0, true, true));
     return { free, fresh, choices };
   };
-  return <section className="ctq-masters" aria-label="Programación de campeonatos">
+  return <section className="ctq-masters" aria-label="Programación de campeonatos" aria-busy={persisting}>
     {!plan ? <>
     <div className="ctq-tournaments-bar">
       <div className="ctq-tournaments-summary"><h2>Programaciones vigentes</h2></div>
-      <button className="ap-primary" type="button" disabled={busy || !canCreate} onClick={() => {
+      <button type="button" disabled={persisting} onClick={onReload}><FontAwesomeIcon icon={faRotateRight} /> Recargar programación</button>
+      <button className="ap-primary" type="button" disabled={persisting || busy || !canCreate} onClick={() => {
         if (!canCreate) return;
         const draft = newProgramming(crypto.randomUUID(), 'Nueva programación', DateTime.now().setZone(zone).toISODate()!);
         setState({plans:[...state.plans,draft],selected:draft.id});
@@ -267,31 +276,31 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
           <p>{dateLabel(item.from)} al {dateLabel(item.to)} · {rows.filter(row => !row.score && !item.assignments[row.id]).length} por programar
             <span className="ctq-tournaments-status">{item.confirmed ? 'Confirmada' : 'Borrador'}</span></p>
         </div>
-        <button type="button" className="ap-icon" title="Abrir programación" aria-label={`Abrir ${name}`} onClick={() => open(item.id)}>
+        <button type="button" className="ap-icon" disabled={persisting} title="Abrir programación" aria-label={`Abrir ${name}`} onClick={() => open(item.id)}>
           <FontAwesomeIcon icon={faFolderOpen} />
         </button>
       </div></li>;
     })}</ol>
     </> : <div className="ctq-tournaments-bar ctq-detail-bar">
-      <button type="button" className="ap-icon" title="Volver al listado" aria-label="Volver al listado" disabled={dateSaving} onClick={() => setState({ plans:savedPlans(state.plans), selected: '' })}>
+      <button type="button" className="ap-icon" title="Volver al listado" aria-label="Volver al listado" disabled={persisting || dateSaving} onClick={() => setState({ plans:savedPlans(state.plans), selected: '' })}>
         <FontAwesomeIcon icon={faArrowLeft} />
       </button>
       <div className="ctq-tournaments-summary">
         <div className="ctq-detail-title"><h2>{programmingLabel(plan, draws)}</h2><span className="ctq-tournaments-status">{plan.confirmed ? "Confirmada" : "Borrador"}</span></div>
       </div>
-      {plan.confirmed && <button type="button" onClick={() => change({confirmed:false})}><FontAwesomeIcon icon={faPen} /> Editar programación</button>}
-      {!plan.confirmed && plan.drawIds.length > 0 && <button type="button" title="Eliminar borrador" aria-label="Eliminar borrador" disabled={busy || dateSaving} onClick={async () => {
+      {plan.confirmed && <button type="button" disabled={persisting} onClick={() => void change({confirmed:false})}><FontAwesomeIcon icon={faPen} /> Editar programación</button>}
+      {!plan.confirmed && plan.drawIds.length > 0 && <button type="button" title="Eliminar borrador" aria-label="Eliminar borrador" disabled={persisting || busy || dateSaving} onClick={async () => {
         const result = await Swal.fire({ icon: 'warning', title: '¿Eliminar este borrador?',
           text: `${programmingLabel(plan, draws)} (${dateLabel(plan.from)}): se perderán los turnos asignados en este borrador. Los campeonatos, resultados y reservas no cambian.`,
           showCancelButton: true, focusCancel: true, cancelButtonText: 'Cancelar', confirmButtonText: 'Eliminar borrador' });
         if (!result.isConfirmed) return;
         const next = removeProgramming(state.plans, plan.id);
-        open('', next.plans);
+        await open('', next.plans);
       }}><FontAwesomeIcon icon={faTrash} /></button>}
     </div>}
     {plan && <>
     {!plan.confirmed && <>
-    <fieldset className="ctq-masters-courts ctq-masters-draws" disabled={busy || dateSaving}>
+    <fieldset className="ctq-masters-courts ctq-masters-draws" disabled={persisting || busy || dateSaving}>
       <legend>Cuadros sorteados</legend>
       {!draws.length && <span>No hay cuadros sorteados.</span>}
       {draws.map(draw => {
@@ -308,7 +317,7 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
                 (!ids.length ? 'El borrador dejará de estar guardado. ' : '') + 'El campeonato y sus resultados se conservan.',
               showCancelButton:true, focusCancel:true, cancelButtonText:'Cancelar', confirmButtonText:'Quitar campeonato',
             })).isConfirmed) return;
-            change(next);
+            await change(next);
           } catch (e) { notify((e as Error).message); }
       }} /> {draw.label}</label>;
       })}
@@ -317,30 +326,30 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
     <div className="ctq-tournaments-fields ctq-masters-dates">
       <label>Desde (oficial)<input type="text" readOnly value={plan.drawIds.length ? dateLabel(plan.from) : 'Selecciona un campeonato'} /></label>
       <label>Hasta (oficial)<input type="text" readOnly value={plan.drawIds.length ? dateLabel(plan.to) : 'Selecciona un campeonato'} /></label>
-      <button type="button" onClick={() => refresh(n => n + 1)} disabled={busy || dateSaving || !plan.from || !plan.to || !plan.drawIds.length}><FontAwesomeIcon icon={faRotateRight} />{busy ? 'Validando…' : 'Validar disponibilidad'}</button>
+      <button type="button" onClick={() => refresh(n => n + 1)} disabled={persisting || busy || dateSaving || !plan.from || !plan.to || !plan.drawIds.length}><FontAwesomeIcon icon={faRotateRight} />{busy ? 'Validando…' : 'Validar disponibilidad'}</button>
     </div>
     {draws.filter(draw => plan.drawIds.includes(draw.id)).map(draw => {
       const range = programmingDates(draw);
       return <div className="ctq-tournaments-bar" key={draw.id}>
         <span>{draw.label} · {range ? dateLabel(range.from) + ' — ' + dateLabel(range.to) : 'Fechas oficiales sin definir'}</span>
-        {!draw.finished && <button type="button" disabled={busy || dateSaving} onClick={() => setDateEdit({ id: draw.id, from: range?.from ?? '', to: range?.to ?? '' })}>
+        {!draw.finished && <button type="button" disabled={persisting || busy || dateSaving} onClick={() => setDateEdit({ id: draw.id, from: range?.from ?? '', to: range?.to ?? '' })}>
           <FontAwesomeIcon icon={faPen} /> Editar fechas oficiales
         </button>}
       </div>;
     })}
     {dateEdit && plan.drawIds.includes(dateEdit.id) && <form className="ctq-tournaments-fields" onSubmit={event => { event.preventDefault(); void saveDates(); }}>
-      <label>Inicio oficial<input required type="date" value={dateEdit.from} disabled={dateSaving} onChange={event => setDateEdit({ ...dateEdit, from: event.target.value })} /></label>
-      <label>Término oficial<input required type="date" min={dateEdit.from || today} value={dateEdit.to} disabled={dateSaving} onChange={event => setDateEdit({ ...dateEdit, to: event.target.value })} /></label>
-      <button type="button" disabled={dateSaving} onClick={() => setDateEdit(null)}>Cancelar</button>
-      <button className="ap-primary" type="submit" disabled={dateSaving || busy}>{dateSaving ? 'Guardando…' : 'Guardar fechas oficiales'}</button>
+      <label>Inicio oficial<input required type="date" value={dateEdit.from} disabled={persisting || dateSaving} onChange={event => setDateEdit({ ...dateEdit, from: event.target.value })} /></label>
+      <label>Término oficial<input required type="date" min={dateEdit.from || today} value={dateEdit.to} disabled={persisting || dateSaving} onChange={event => setDateEdit({ ...dateEdit, to: event.target.value })} /></label>
+      <button type="button" disabled={persisting || dateSaving} onClick={() => setDateEdit(null)}>Cancelar</button>
+      <button className="ap-primary" type="submit" disabled={persisting || dateSaving || busy}>{dateSaving ? 'Guardando…' : 'Guardar fechas oficiales'}</button>
     </form>}
     {calendarStatus && <p role="status">{calendarStatus}</p>}
-    <fieldset className="ctq-masters-courts ctq-masters-choice" disabled={busy || dateSaving || needsReconcile || !plan.from || !plan.to}>
+    <fieldset className="ctq-masters-courts ctq-masters-choice" disabled={persisting || busy || dateSaving || needsReconcile || !plan.from || !plan.to}>
       <legend>Canchas a utilizar</legend>
       {[...new Set([...courtOptions, ...plan.courts])].map(court => <label key={court}><input type="checkbox" checked={plan.courts.includes(court)}
         onChange={() => void editFilters({ courts: plan.courts.includes(court) ? plan.courts.filter(value => value !== court) : [...plan.courts, court] })} /> {court}</label>)}
     </fieldset>
-    <fieldset className="ctq-masters-courts ctq-masters-choice" disabled={busy || dateSaving || needsReconcile || !plan.from || !plan.to}>
+    <fieldset className="ctq-masters-courts ctq-masters-choice" disabled={persisting || busy || dateSaving || needsReconcile || !plan.from || !plan.to}>
       <legend>Turnos a utilizar</legend>
       {available && !hours.length && <span>No hay horarios disponibles para estas fechas.</span>}
       {hours.map(time => <label key={time}><input type="checkbox" checked={plan.times?.includes(time) ?? false}
@@ -352,7 +361,7 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
     </section>
     {needsReconcile && <div role="alert">
       <p>{invalid.length} turnos están fuera de las fechas oficiales. Revisa el período antes de continuar.</p>
-      <button type="button" disabled={dateSaving || !plan.from || !plan.to} onClick={() => void reconcile()}>Revisar y liberar turnos incompatibles</button>
+      <button type="button" disabled={persisting || dateSaving || !plan.from || !plan.to} onClick={() => void reconcile()}>Revisar y liberar turnos incompatibles</button>
     </div>}
     {capacity && <div className="ctq-capacity" role="status">
       <span>Campeonatos <strong>{plan.drawIds.length}</strong></span>
@@ -372,20 +381,20 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
       <div className="ctq-masters-match-actions">
         {!plan.confirmed && <button className={!progress.complete ? 'ap-primary' : undefined} type="button"
           title="Asignar fechas y turnos a los partidos pendientes"
-          disabled={busy || dateSaving || needsReconcile || !turns.length || matches.every(m => m.score || plan.assignments[m.id])}
+          disabled={persisting || busy || dateSaving || needsReconcile || !turns.length || matches.every(m => m.score || plan.assignments[m.id])}
           onClick={() => void propose(false)}>Asignar partidos pendientes</button>}
-        {!plan.confirmed && canRegenerate && <button type="button" disabled={busy || dateSaving || needsReconcile || !turns.length}
+        {!plan.confirmed && canRegenerate && <button type="button" disabled={persisting || busy || dateSaving || needsReconcile || !turns.length}
           onClick={() => void propose(true)}><FontAwesomeIcon icon={faRotateRight} /> Regenerar propuesta</button>}
         {!plan.confirmed && <button className={progress.complete ? 'ap-primary' : undefined} type="button"
-          disabled={busy || dateSaving || needsReconcile || !canConfirmSchedule(plan,matches,available,occupied)}
+          disabled={persisting || busy || dateSaving || needsReconcile || !canConfirmSchedule(plan,matches,available,occupied)}
           onClick={async () => {
             const result = await Swal.fire({ icon:'question', title:'¿Confirmar programación?',
               text:'Se bloquearán las fechas, canchas y turnos. Podrás volver a editar la programación. No se publicarán reservas.',
               showCancelButton:true, cancelButtonText:'Cancelar', confirmButtonText:'Confirmar programación' });
-            if (result.isConfirmed && change({ confirmed:true })) setPreview('');
+            if (result.isConfirmed && await change({ confirmed:true })) setPreview('');
           }}>Confirmar programación</button>}
         <button type="button" className={plan.confirmed ? 'ap-primary' : undefined}
-          disabled={!plan.confirmed || needsReconcile} onClick={() => void Swal.fire({
+          disabled={persisting || !plan.confirmed || needsReconcile} onClick={() => void Swal.fire({
             icon: 'info', title: 'Publicar fixture y agendar',
             text: 'Aquí se integrará el backend para publicar el fixture y reservar las canchas. Por ahora no se publicó ni se agendó nada.',
             confirmButtonText: 'Aceptar',
@@ -401,13 +410,13 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
     {preview && plan.drawIds.includes(preview) && renderFixture(preview, plan)}
     {agendaDays(matches, plan.assignments).map(([day, rows]) => <section key={day}>
       <h3 className="ctq-tournaments-bar">{day ? DateTime.fromISO(day).setLocale('es-CL').toFormat('cccc d MMMM yyyy') : rows.every(m => m.score) ? 'Jugados sin turno' : 'Sin turno asignado'}
-        {!plan.confirmed && day && rows.some(m => !m.score) && <button type="button" disabled={busy || dateSaving || needsReconcile} onClick={() => {
+        {!plan.confirmed && day && rows.some(m => !m.score) && <button type="button" disabled={persisting || busy || dateSaving || needsReconcile} onClick={() => {
           setMoving(day); setAvailable(null); refresh(n => n+1);
         }}>Reprogramar jornada</button>}
       </h3>
       {moving === day && day && <MoveDialog {...{day, plan, matches, available, occupied, calendarStatus}}
-        close={() => setMoving('')} apply={next => {
-          if (save({ ...state, plans: storeProgramming(state.plans, next) })) {
+        close={() => setMoving('')} apply={async next => {
+          if (await save({ ...state, plans: storeProgramming(state.plans, next) })) {
             setEditing(null); setMoving('');
           }
         }} />}
@@ -429,22 +438,22 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
           {current && fixed.has(match.id) && <span className="ctq-tournaments-status">Aceptado</span>}
         </div>
         {!match.provisional && <div className="ctq-masters-match-actions">
-          <button type="button" title={match.score ? 'Editar resultado' : 'Ingresar resultado'} aria-label={(match.score ? 'Editar resultado: ' : 'Ingresar resultado: ') + match.label} onClick={() => onResult(match)}><FontAwesomeIcon icon={faPen} /></button>
+          <button type="button" title={match.score ? 'Editar resultado' : 'Ingresar resultado'} aria-label={(match.score ? 'Editar resultado: ' : 'Ingresar resultado: ') + match.label} disabled={persisting} onClick={() => onResult(match)}><FontAwesomeIcon icon={faPen} /></button>
         </div>}
         {!plan.confirmed && !match.score && <div className="ctq-masters-match-actions">
-          {current && <button type="button" disabled={busy || dateSaving || (!!dateConflict && !fixed.has(match.id))} onClick={() => {
+          {current && <button type="button" disabled={persisting || busy || dateSaving || (!!dateConflict && !fixed.has(match.id))} onClick={() => {
             const next = new Set(fixed);
             if (next.has(match.id)) next.delete(match.id); else next.add(match.id);
-            change({ fixedMatchIds: [...next] });
+            void change({ fixedMatchIds: [...next] });
           }}>{fixed.has(match.id) ? 'Quitar aceptación' : 'Aceptar turno'}</button>}
-          <button type="button" disabled={!available || busy || dateSaving || fixed.has(match.id)}
+          <button type="button" disabled={persisting || !available || busy || dateSaving || fixed.has(match.id)}
             onClick={() => setEditing(match.id)}>{current ? 'Ajustar turno' : 'Asignar turno'}</button>
         </div>}
         {editing === match.id && <TurnDialog match={match} current={current} from={[plan.from, match.officialDates?.from ?? '', today].sort().at(-1)!} to={match.officialDates?.to ?? plan.to}
           dateIssue={day => roundDateIssue(match, day, matches, plan.assignments)}
           load={async (date, signal) => (await checkDay(match, date, signal)).choices}
           close={() => setEditing(null)} apply={async next => {
-            if (!available || busy || fixed.has(match.id) || match.score) return 'No se puede modificar este partido.';
+            if (savingPlan.current || !available || busy || fixed.has(match.id) || match.score) return 'No se puede modificar este partido.';
             if (next) {
               const { free, fresh, choices } = await checkDay(match, next.date);
               setOccupied(fresh);
@@ -455,7 +464,7 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
             const assignments = next ? { ...plan.assignments, [match.id]: next }
               : unassignMatch(matches, plan.assignments, match.id, [...fixed]);
             const fixedMatchIds = next ? [...fixed, match.id] : [...fixed].filter(id => assignments[id]);
-            if (change({ assignments, fixedMatchIds })) setEditing(null);
+            if (await change({ assignments, fixedMatchIds })) setEditing(null);
             else return 'No se pudo guardar el turno.';
           }} />}
       </li>;

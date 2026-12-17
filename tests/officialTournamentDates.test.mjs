@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
   startProgramming, newProgramming, selectProgrammingDraws, matchesForProgramming, proposeSchedule,
   scheduleIssue, canConfirmSchedule, outsideOfficialDates, releaseOutsideDates, synchronizeProgrammingDates,
-  programmingDates, moveDay,
+  programmingDates, moveDay, turnsForDraw,
 } from '../src/features/tournaments/domain/mastersSchedule.ts';
 
 const game = id => ({ id, label: id, players: [id], after: [] });
@@ -57,4 +57,21 @@ test('expansion preserves assigned turns and enables later dates', () => {
   assert.deepEqual(next.assignments,p.assignments);
   assert.equal(next.to,'2026-12-27');
   assert.equal(scheduleIssue(matchesForProgramming(updated,['a'])[0],slot('2026-12-27'),[],{},[slot('2026-12-27')],[],0),null);
+});
+
+
+test('removing a draw preserves only the remaining draw history and assignments', () => {
+  const plan = selectProgrammingDraws(draft, [a,b], ['a','b'], []);
+  const before = {a:slot('2026-12-20'),b:slot('2026-12-23')};
+  const after = {a:slot('2026-12-21'),b:slot('2026-12-24')};
+  const stored = {...plan,assignments:after,fixedMatchIds:['a','b'],moves:[{reason:'Lluvia',before,after}]};
+  const remaining = selectProgrammingDraws(stored,[a,b],['b'],[]);
+  assert.deepEqual(remaining.assignments,{b:after.b});
+  assert.deepEqual(remaining.fixedMatchIds,['b']);
+  assert.deepEqual(remaining.moves,[{reason:'Lluvia',before:{b:before.b},after:{b:after.b}}]);
+});
+test('server catalog provides the turn without consulting browser storage', () => {
+  const plan = {...selectProgrammingDraws(draft,[a,b],['a','b'],[]),assignments:{a:slot('2026-12-20')}};
+  assert.deepEqual(turnsForDraw([plan],'a'),plan.assignments);
+  assert.deepEqual(turnsForDraw([plan],'unknown'),{});
 });

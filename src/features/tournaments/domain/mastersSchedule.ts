@@ -50,7 +50,13 @@ export function selectProgrammingDraws(plan: Programming, draws: ScheduleDraw[],
     throw Error('No se puede quitar un campeonato con partidos jugados y agendados.');
   return synchronizeProgrammingDates({ ...plan, drawIds: validIds,
     ...(plan.fixedMatchIds ? { fixedMatchIds: plan.fixedMatchIds.filter(id => matchIds.has(id)) } : {}),
-    assignments: Object.fromEntries(Object.entries(plan.assignments).filter(([id]) => matchIds.has(id))) }, draws);
+    assignments: Object.fromEntries(Object.entries(plan.assignments).filter(([id]) => matchIds.has(id))),
+    ...(plan.moves ? { moves: plan.moves.map(move => ({
+      ...move,
+      before: Object.fromEntries(Object.entries(move.before).filter(([id]) => matchIds.has(id))),
+      after: Object.fromEntries(Object.entries(move.after).filter(([id]) => matchIds.has(id))),
+    })).filter(move => Object.keys(move.before).length && Object.keys(move.after).length) } : {}),
+  }, draws);
 }
 
 export function canConfirmSchedule(plan: Programming, matches: ScheduleMatch[], available: Turn[] | null, occupied: OccupiedTurn[]) {
@@ -60,6 +66,10 @@ export function canConfirmSchedule(plan: Programming, matches: ScheduleMatch[], 
     if (!turn || turn.date < plan.from || turn.date > plan.to) return false;
     return !scheduleIssue(match, turn, matches, plan.assignments, available, occupied, 0, false, true);
   });
+}
+
+export function turnsForDraw(plans: Programming[], drawId: string): Assignments {
+  return plans.find(plan => plan.drawIds.includes(drawId))?.assignments ?? {};
 }
 
 export function savedPlans(plans: Programming[]) {

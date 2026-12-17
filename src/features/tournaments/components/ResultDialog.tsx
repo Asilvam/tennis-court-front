@@ -5,7 +5,7 @@ import type { Draft } from '../types';
 import { resolveMatches, saveMatchResult, seriesResult, seriesGames } from '../domain/tournamentDraw';
 import { championshipMatches, finalsStarted, invalidateTies } from '../domain/roundRobin';
 import { blankScore, scoreEntry, needsTie, partialScore, type ScoreSheet } from '../domain/tennisScore';
-import { savedTurns } from '../services/programmingStorage';
+import type { Turn } from '../domain/mastersSchedule';
 
 type Action = 'ret' | 'wo' | 'pause';
 const titles = { ret: 'Retiro', wo: 'Incomparecencia (W.O.)', pause: 'Suspender partido' };
@@ -48,8 +48,8 @@ export function ActionDialog({ action, names, sheet, partial, cancel, confirm }:
   </dialog>;
 }
 
-export default function ResultDialog({ item: draft, id, game: gameIndex, close, commit }: {
-  item: Draft; id: number; game: number; close: () => void; commit: (next: Draft) => void;
+export default function ResultDialog({ item: draft, id, game: gameIndex, close, commit, turn }: {
+  item: Draft; id: number; game: number; turn?: Turn; close: () => void; commit: (next: Draft) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
@@ -70,8 +70,6 @@ export default function ResultDialog({ item: draft, id, game: gameIndex, close, 
   });
   const suspended = { ...draft.suspended };
   delete suspended[key];
-  const drawId = draft.id ?? 'local';
-  const turn = savedTurns(drawId)[`${drawId}:${id}:${gameIndex}`];
   const { sheet, outcome, deciding, issue, enabledSets } = scoreEntry(editable, config);
   const wo = sheet.ending === 'wo';
   const names = match.participants.map(slot => draft.slots[slot!].name);

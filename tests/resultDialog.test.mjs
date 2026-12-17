@@ -11,24 +11,15 @@ const mod = { exports:{} };
 new Function('require','module','exports',bundle.outputFiles[0].text)(createRequire(import.meta.url),mod,mod.exports);
 const names = ['Ana / Luz','Paz / Sol'];
 const sheet = { ending:'normal', loser:'', sets:[['3','2'],['',''],['','']], breaks:[['',''],['',''],['','']] };
-const render = (score, results) => renderToStaticMarkup(createElement(mod.exports.default, { id:1, game:0,
+const render = (score, results, turn) => renderToStaticMarkup(createElement(mod.exports.default, { id:1, game:0, turn,
   item:{ format:'elimination', groups:1, doubles:true, slots:names.map(name=>({name})), results, suspended:{'1:0':score} } }));
 
 test('assigned turn shows date, start time and court without assuming draft status', () => {
-  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const turn = { date:'2027-01-22', time:'10:15-12:00', court:'Cancha 1' };
-  const plan = { drawIds:['local'], assignments:{ 'local:1:0':turn } };
-  Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:{
-    getItem: () => JSON.stringify({ plans:[plan] })
-  } });
-  try {
-    const html = render();
-    assert.ok(html.includes('22/01/2027 · 10:15 · Cancha 1'));
-    assert.doesNotMatch(html,/borrador/i);
-  } finally {
-    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
-    else delete globalThis.localStorage;
-  }
+  const html = render(undefined,undefined,turn);
+  assert.ok(html.includes('22/01/2027 · 10:15 · Cancha 1'));
+  assert.doesNotMatch(html,/borrador/i);
+  assert.doesNotMatch(render(),/22\/01\/2027/);
 });
 
 test('four actions stay above the scoreboard, pause requires a valid partial', () => {
