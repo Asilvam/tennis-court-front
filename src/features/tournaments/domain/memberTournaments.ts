@@ -1,4 +1,6 @@
 import type { RegistrationConfig } from '../types';
+import { registrationWindow, todayInChile, localDateTimeLabel } from './registrationDates.ts';
+export { todayInChile, registrationDateLabel } from './registrationDates.ts';
 
 export type PaymentMethod = 'MERCADO_PAGO' | 'BANK_TRANSFER';
 export type VisibleTournament = {
@@ -24,12 +26,10 @@ export function enrollmentFor(rows: MemberEnrollment[], id: string) {
   return matches.find(activeEnrollment) ?? matches[0];
 }
 export function registrationState(tournament: VisibleTournament, now = Date.now()) {
-  const r = tournament.registration;
-  const opens = Date.parse(r.opensAt ?? ''), closes = Date.parse(r.closesAt ?? '');
   if (tournament.registrationClosedAt || tournament.participantsFinalizedAt) return 'CLOSED';
-  if (!r.enabled || !Number.isFinite(opens) || !Number.isFinite(closes) || opens >= closes) return 'CLOSED';
-  if (now < opens) return 'UPCOMING';
-  if (now >= closes || !tournament.registrationAvailable) return 'CLOSED';
+  const phase = registrationWindow(tournament.registration, now);
+  if (phase !== 'OPEN') return phase;
+  if (!tournament.registrationAvailable) return 'CLOSED';
   return tournament.available > 0 ? 'OPEN' : 'WAITLIST';
 }
 export const registrationLabel = (state: ReturnType<typeof registrationState>) =>
@@ -40,11 +40,7 @@ export function dateLabel(value?: string, withTime = false) {
     const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
     return parts ? `${parts[3]}/${parts[2]}/${parts[1]}` : 'Sin definir';
   }
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('es-CL', {timeZone:'America/Santiago', dateStyle:'short', timeStyle:'short'}).format(date) : 'Sin definir';
-}
-export function todayInChile(now = new Date()) {
-  return new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+  return localDateTimeLabel(value);
 }
 export function highlightTournament(rows: VisibleTournament[], now = new Date()) {
   const current = rows.filter(row => row.endsAt && row.endsAt.slice(0,10) >= todayInChile(now));
@@ -53,6 +49,7 @@ export function highlightTournament(rows: VisibleTournament[], now = new Date())
 }
 export const currency = (amount: number) => new Intl.NumberFormat('es-CL', { style:'currency', currency:'CLP', maximumFractionDigits:0 }).format(amount);
 export const modalityLabel = (modality: VisibleTournament['modality']) => ({ SINGLES:'Singles', DOUBLES:'Dobles', TEAMS:'Equipos' })[modality];
+export const categoryLabel = (category: string) => category === 'Todo competidor' ? category : 'Categoría ' + category;
 export function categoriesFor(t: VisibleTournament, profile: MemberProfile) {
   return profile.categories.filter(c => t.category === 'Todo competidor' ? c !== 'Dobles' : c === t.category);
 }

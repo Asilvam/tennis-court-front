@@ -7,26 +7,45 @@
 .ctq-public-tournaments h3 { font-size:16px; }
 .ctq-public-tournaments p, .ctq-home-tournament p { color:var(--ctq-text-muted,#b4c8d9); line-height:1.55; margin:8px 0; overflow-wrap:anywhere; }
 .ctq-public-filters { display:flex; flex-wrap:wrap; gap:8px; padding:0 0 18px; background:transparent; box-shadow:none; height:auto; line-height:normal; }
-.ctq-public-filters button[aria-pressed='true'] { border-color:var(--ctq-accent,#8bd5f5); color:var(--ctq-accent,#8bd5f5); }
-.ctq-public-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:20px; align-items:start; }
+.ctq-public-filters button[aria-pressed='true'], .ctq-public-filters button[aria-pressed='true']:focus { border-color:var(--ctq-accent,#8bd5f5); color:var(--ctq-accent,#8bd5f5); background:rgba(125,211,252,.09); }
+.ctq-public-filters button[aria-pressed='false']:focus { background:transparent; }
+.ctq-public-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; align-items:start; }
 .ctq-public-card,.ctq-public-panel,.ctq-home-tournament { border:1px solid var(--ctq-border-soft,#334d68); border-radius:10px; background:rgba(15,36,59,.72); }
 .ctq-public-card { overflow:hidden; }
-.ctq-public-poster { background:#0d1e2e; min-height:150px; display:grid; place-items:center; overflow:hidden; }
-.ctq-public-poster img { width:100%; max-height:330px; object-fit:contain; display:block; }
-.ctq-public-poster img.ctq-public-poster-logo { width:116px; height:116px; border-radius:50%; margin:20px; object-fit:cover; }
-.ctq-public-card-body { display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:18px; }
-.ctq-public-card-body p { margin:0; }
-.ctq-public-card-body progress { width:100%; height:7px; margin:4px 0 12px; accent-color:var(--ctq-accent,#8bd5f5); }
-.ctq-public-status { color:var(--ctq-accent,#8bd5f5); font-size:13px; font-weight:600; display:block; margin:0 0 7px; }
+.ctq-public-card-link { display:grid; grid-template-columns:88px minmax(0,1fr) 22px; align-items:center; gap:16px; padding:14px 18px; color:inherit; text-decoration:none; min-width:0; }
+.ctq-public-card:hover, .ctq-home-tournament-link:hover { background:rgba(24,54,82,.94); border-color:var(--ctq-accent,#8bd5f5); }
+.ctq-public-card-link:focus-visible, .ctq-home-tournament-link:focus-visible, .ctq-public-poster a:focus-visible { outline:2px solid var(--ctq-accent,#8bd5f5); outline-offset:-3px; border-radius:8px; }
+.ctq-public-forward { font-size:29px; line-height:1; text-align:center; color:var(--ctq-accent,#8bd5f5); }
+.ctq-public-poster { background:#0d1e2e; height:88px; width:88px; border:1px solid var(--ctq-border-soft,#334d68); border-radius:8px; box-sizing:border-box; display:grid; place-items:center; overflow:hidden; }
+.ctq-public-poster img { display:block; width:100%; height:100%; object-fit:contain; }
+.ctq-public-poster a { display:block; width:100%; height:100%; }
+.ctq-public-poster img.ctq-public-poster-logo { width:66px; height:66px; border-radius:50%; object-fit:contain; }
+.ctq-public-card-body { min-width:0; display:grid; gap:4px; }
+.ctq-public-card-body h2 { margin:0; font-size:18px; }
+.ctq-public-card-body p { margin:0; font-size:14px; }
+.ctq-public-card-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; font-size:12px; color:var(--ctq-text-muted,#b4c8d9); }
+.ctq-public-status { color:var(--ctq-accent,#8bd5f5); font-size:13px; font-weight:600; display:block; }
+.ctq-public-card-meta .ctq-public-status { margin:0; }
+.ctq-public-personal-status { color:#80d6ac; font-weight:600; }
 .ctq-public-button { min-height:44px; display:inline-flex; justify-content:center; align-items:center; box-sizing:border-box; text-decoration:none; padding:10px 15px; border:1px solid var(--ctq-border-soft,#39546e); background:transparent; color:var(--ctq-text,#edf6ff); font:inherit; line-height:1.25; border-radius:6px; cursor:pointer; text-align:center; }
 .ctq-public-button:focus-visible { outline:2px solid var(--ctq-accent,#8bd5f5); outline-offset:2px; }
 .ctq-public-primary { background:#f7e64e; color:#10243a; border-color:#f7e64e; font-weight:600; }
 .ctq-public-button:disabled { opacity:.5; cursor:not-allowed; }
-.ctq-public-back { display:inline-block; color:var(--ctq-accent,#8bd5f5); margin-bottom:16px; padding:8px 0; }
-.ctq-public-detail { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); align-items:start; gap:22px; margin-bottom:20px; }
-.ctq-public-detail .ctq-public-poster { border:1px solid var(--ctq-border-soft,#334d68); border-radius:10px; }
+.ctq-public-back { display:inline-block; color:var(--ctq-accent,#8bd5f5); padding:8px 0; }
+.ctq-public-detail { display:flex; align-items:center; gap:18px; margin:4px 0 22px; }
+.ctq-public-detail-heading { min-width:0; flex:1; }
+.ctq-public-detail-heading h1 { margin:5px 0; }
+.ctq-public-detail-heading p { margin:4px 0; }
+.ctq-public-poster--detail { width:112px; height:112px; flex:none; }
+.ctq-public-poster--detail img.ctq-public-poster-logo { width:82px; height:82px; }
 .ctq-public-panel { margin:16px 0; padding:20px; }
 .ctq-public-panel .ctq-public-button { margin:8px 8px 0 0; }
+.ctq-public-enrollment--confirmed { border-color:rgba(128,214,172,.35); background:rgba(21,66,64,.45); }
+.ctq-public-enrollment--confirmed h2 { color:#80d6ac; display:flex; align-items:center; gap:9px; }
+.ctq-public-confirm-icon { border:1px solid currentColor; width:23px; height:23px; border-radius:50%; display:grid; place-items:center; font-size:15px; line-height:1; flex:none; }
+.ctq-public-enrollment ul { margin:8px 0 0; padding:0; list-style:none; }
+.ctq-public-enrollment .ctq-public-data { margin-bottom:0; }
+.ctq-public-information .ctq-public-data { margin:0; }
 .ctq-public-data { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:16px; margin:16px 0; }
 .ctq-public-data dt { color:var(--ctq-text-muted,#b4c8d9); font-size:13px; margin-bottom:4px; }
 .ctq-public-data dd { margin:0; overflow-wrap:anywhere; font-weight:500; }
@@ -39,15 +58,25 @@
 .ctq-public-form .ctq-public-choice span { padding-left:0; color:inherit; line-height:1.4; height:auto; }
 .ctq-public-form select,.ctq-public-form input[type=text] { display:block; width:100%; box-sizing:border-box; height:44px; border:1px solid var(--ctq-border-soft,#39546e); border-radius:6px; padding:8px 10px; background:#0d2237; color:#edf6ff; }
 .ctq-public-preline { white-space:pre-line; }
-.ctq-home-tournament { display:flex; align-items:center; text-align:left; gap:18px; width:100%; max-width:760px; box-sizing:border-box; padding:16px; margin:20px auto 0; }
-.ctq-home-tournament img { max-width:36%; max-height:180px; object-fit:contain; border-radius:5px; }
-.ctq-home-tournament > div { flex:1; min-width:0; }
+.ctq-home-tournament { display:flex; align-items:center; text-align:left; gap:14px; width:100%; box-sizing:border-box; padding:14px 18px; margin:14px 0 0; color:var(--ctq-text,#edf6ff); text-decoration:none; }
+.ctq-home-tournament img { width:76px; height:76px; object-fit:contain; border-radius:5px; flex:none; }
+.ctq-home-tournament-copy { flex:1; min-width:0; }
+.ctq-home-tournament h2 { font-size:18px; margin:4px 0; }
+.ctq-home-tournament p { font-size:14px; margin:0; }
 @media(max-width:600px) {
   .ctq-public-tournaments { padding:20px 16px 32px; }
-  .ctq-public-detail { grid-template-columns:minmax(0,1fr); }
+  .ctq-public-card-link { grid-template-columns:64px minmax(0,1fr) 15px; gap:10px; padding:12px; }
+  .ctq-public-poster { width:64px; height:64px; }
+  .ctq-public-poster img.ctq-public-poster-logo { width:49px; height:49px; }
+  .ctq-public-card-body h2 { font-size:16px; }
+  .ctq-public-card-body p { font-size:13px; }
+  .ctq-public-detail { gap:12px; }
+  .ctq-public-poster--detail { width:80px; height:80px; }
+  .ctq-public-poster--detail img.ctq-public-poster-logo { width:60px; height:60px; }
+  .ctq-public-detail-heading h1 { font-size:23px; }
   .ctq-public-panel { padding:16px; }
   .ctq-home-tournament { gap:12px; padding:12px; }
-  .ctq-home-tournament img { max-width:32%; }
+  .ctq-home-tournament img { width:58px; height:58px; }
   .ctq-home-tournament h2 { font-size:18px; }
 }
 

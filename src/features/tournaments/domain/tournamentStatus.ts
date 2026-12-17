@@ -1,3 +1,4 @@
+import { registrationWindow } from './registrationDates';
 import { programmingProgress } from './programmingProgress';
 import type { Draft } from '../types';
 import { championshipFinish } from './roundRobin';
@@ -12,9 +13,9 @@ export function tournamentStatus(draft: Draft, plans: Programming[]): Tournament
     if (draft.registrationClosedAt) return 'Inscripciones cerradas';
     if (!draft.published) return 'Borrador';
     if (!draft.registration?.enabled) return 'Publicado';
-    const now = Date.now();
-    if (draft.registration.closesAt && Date.parse(draft.registration.closesAt) <= now) return 'Inscripciones cerradas';
-    if (draft.registration.opensAt && Date.parse(draft.registration.opensAt) > now) return 'Inscripciones pendientes';
+    const phase = registrationWindow(draft.registration);
+    if (phase === 'CLOSED') return 'Inscripciones cerradas';
+    if (phase === 'UPCOMING') return 'Inscripciones pendientes';
     return 'Inscripciones';
   }
   if (championshipFinish(draft)) return 'Finalizado';

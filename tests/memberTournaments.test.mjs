@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {registrationState, enrollmentFor, categoriesFor, singleEnrollmentIssue, pendingCheckout, highlightTournament, enrollmentLabel, validTournamentReference} from '../src/features/tournaments/domain/memberTournaments.ts';
+import {registrationState, enrollmentFor, categoriesFor, singleEnrollmentIssue, pendingCheckout, highlightTournament, enrollmentLabel, validTournamentReference, registrationDateLabel, dateLabel} from '../src/features/tournaments/domain/memberTournaments.ts';
 const now = Date.parse('2027-01-10T12:00:00Z');
 const item = {_id:'aaaaaaaaaaaaaaaaaaaaaaaa', title:'Torneo', category:'3', modality:'SINGLES', visibility:'MEMBERS', capacity:16, occupied:8, available:8, waiting:0, confirmed:6, registrationAvailable:true, startsAt:'2027-01-22', endsAt:'2027-01-24', registration:{enabled:true,opensAt:'2027-01-04T12:00:00Z',closesAt:'2027-01-17T12:00:00Z',memberFee:10000,externalFee:0,paymentMethods:['BANK_TRANSFER']}};
 const profile={name:'Socio CTQ', email:'socio@example.com', cellular:'+56912345678',categories:['3'],canEnroll:true};
@@ -47,4 +47,20 @@ test('hero omits historical championships and prioritizes open registration',()=
  const future={...item,_id:'future',registrationAvailable:false};
  assert.equal(highlightTournament([old,future,item],new Date(now)),item);
  assert.equal(highlightTournament([old],new Date(now)),undefined);
+});
+
+test('calendar dates do not shift to the previous day in Chile; explicit payment times remain instants',()=>{
+ const dates={...item,registration:{...item.registration,opensAt:'2026-12-16T00:00:00.000Z',closesAt:'2026-12-31T00:00:00.000Z'}};
+ assert.equal(registrationDateLabel(dates.registration.opensAt),'16/12/2026');
+ assert.equal(registrationDateLabel(dates.registration.closesAt),'31/12/2026');
+ assert.equal(dateLabel('2026-12-16T00:00:00.000Z',true),'15/12/2026, 21:00');
+ assert.equal(registrationState(dates,Date.parse('2026-12-16T02:59:59Z')),'UPCOMING');
+ assert.equal(registrationState(dates,Date.parse('2026-12-16T03:00:00Z')),'OPEN');
+ assert.equal(registrationState(dates,Date.parse('2027-01-01T02:59:59Z')),'OPEN');
+ assert.equal(registrationState(dates,Date.parse('2027-01-01T03:00:00Z')),'CLOSED');
+ const winter={...dates,registration:{...dates.registration,opensAt:'2027-07-01',closesAt:'2027-07-04'}};
+ assert.equal(registrationState(winter,Date.parse('2027-07-01T03:59:59Z')),'UPCOMING');
+ assert.equal(registrationState(winter,Date.parse('2027-07-01T04:00:00Z')),'OPEN');
+ assert.equal(registrationState(winter,Date.parse('2027-07-05T03:59:59Z')),'OPEN');
+ assert.equal(registrationState(winter,Date.parse('2027-07-05T04:00:00Z')),'CLOSED');
 });

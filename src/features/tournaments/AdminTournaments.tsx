@@ -9,6 +9,7 @@ import { DateTime } from 'luxon';
 import { participantLabel } from './domain/participantLabel';
 import { protectedParticipants, validateResultTarget } from './domain/championshipAdministration';
 import { drawChampionship, hasFreePasses, validateDrawRequest } from './domain/championshipDraw';
+import { registrationDateLabel } from './domain/registrationDates';
 import { configurationErrors } from './domain/tournamentValidation';
 import { tournamentStatus } from './domain/tournamentStatus';
 import TournamentNameDialog from './components/TournamentNameDialog';
@@ -385,7 +386,7 @@ export default function AdminTournaments() {
           <h4>Información del campeonato</h4>
           <dl>
             <div><dt>Campeonato</dt><dd>{displayDate(draft.startsAt)} — {displayDate(draft.endsAt)}</dd></div>
-            <div><dt>Inscripciones</dt><dd>{displayDate(draft.registration?.opensAt)} — {displayDate(draft.registration?.closesAt)}</dd></div>
+            <div><dt>Inscripciones</dt><dd>{registrationDateLabel(draft.registration?.opensAt)} — {registrationDateLabel(draft.registration?.closesAt)}</dd></div>
             <div><dt>Valor por socio</dt><dd>{draft.registration ? new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(draft.registration.memberFee) : 'Sin definir'}</dd></div>
             {draft.visibility === 'PUBLIC' && <div><dt>Valor por externo</dt><dd>{draft.registration ? new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(draft.registration.externalFee) : 'Sin definir'}</dd></div>}
             <div><dt>Medios de pago</dt><dd>{draft.registration?.paymentMethods.map(method => method === 'MERCADO_PAGO' ? 'Mercado Pago' : 'Transferencia bancaria').join(' · ') || 'Sin medios configurados'}</dd></div>
@@ -424,7 +425,7 @@ export default function AdminTournaments() {
       {view === 'registration' && !draft.published && !editingConfig && <button type="button" className="ap-primary" disabled={saving || pending || publicationErrors.length > 0 || !catalogAvailable.current} onClick={() => void publishCurrent()}>Publicar campeonato</button>}
       {view === 'config' && editingConfig && <TournamentCreateForm key={`${draft.id}:${configVersion}`} initial={draft} onChanges={setConfigChanged} onCreate={next => void createChampionship(next)} onCancel={() => { setConfigVersion(v => v + 1); setEditingConfig(false); setView('summary'); }} action={action} creating={creating} />}
       {view === 'registration' && !draft.drawn && draft.published && <section className="ctq-create-section" aria-label="Inscripciones">
-        <p>Período: {displayDate(draft.registration?.opensAt)} — {displayDate(draft.registration?.closesAt)}</p>
+        <p>Período: {registrationDateLabel(draft.registration?.opensAt)} — {registrationDateLabel(draft.registration?.closesAt)}</p>
         {draft.registrationClosedAt && <p>{draft.participantsFinalizedAt ? 'Nómina definitiva cerrada.' : 'Inscripciones cerradas. Continúa la resolución de pagos y lista de espera.'}</p>}
         {registrationSummary && registrationSummary.id === draft.id && <dl className="ctq-detail-metrics" aria-live="polite"><div><dt>Cupos disponibles</dt><dd>{registrationSummary.available}</dd></div><div><dt>Confirmados</dt><dd>{registrationSummary.confirmed}</dd></div><div><dt>Pagos pendientes</dt><dd>{registrationSummary.pending}</dd></div><div><dt>Lista de espera</dt><dd>{registrationSummary.waiting}</dd></div></dl>}
         <div className="ctq-enrollment-toolbar">

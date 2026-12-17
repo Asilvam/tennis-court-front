@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import TournamentPlayerSelect, { type PlayerChoice } from './TournamentPlayerSelect';
 import { memberCategories } from '../domain/teamComposition';
+import { registrationWindow } from '../domain/registrationDates';
 import type { Draft } from '../types';
 import { createAdminEnrollment, eligibleTournamentMembers, type EligibleTournamentMember, type AdminEnrollment, type EnrollmentMember } from '../services/tournamentApi';
 type Choice = PlayerChoice;
 export function registrationAvailable(draft: Draft) {
   const r = draft.registration;
-  return Boolean(draft.published && !draft.registrationClosedAt && !draft.participantsFinalizedAt && !draft.drawn && r?.enabled && r.opensAt && r.closesAt && Date.now() >= Date.parse(r.opensAt) && Date.now() < Date.parse(r.closesAt));
+  return Boolean(draft.published && !draft.registrationClosedAt && !draft.participantsFinalizedAt && !draft.drawn && r && registrationWindow(r) === 'OPEN');
 }
 export default function AdminEnrollmentDialog({ draft, rows, close, saved }: { draft: Draft; rows: AdminEnrollment[]; close: () => void; saved: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);

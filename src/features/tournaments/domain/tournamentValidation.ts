@@ -1,3 +1,4 @@
+import { registrationEnded } from './registrationDates';
 import type { Draft } from '../types';
 import { tournamentCategories } from './tournamentDraw';
 import { validateTeamComposition } from './teamComposition';
@@ -29,7 +30,7 @@ export function configurationErrors(d: Draft, publishing = false, now = Date.now
   if (publishing) {
     if (!r.enabled) errors.push('Habilita las inscripciones en la configuración.');
     if (!r.opensAt || !r.closesAt) errors.push('Define apertura y cierre de inscripciones.');
-    else if (date(r.closesAt) <= now) errors.push('El cierre de inscripciones debe estar en el futuro.');
+    else if (registrationEnded(r.closesAt, now)) errors.push('El cierre de inscripciones debe estar en el futuro.');
     if (r.allowExternal !== (d.visibility === 'PUBLIC')) errors.push('Revisa el tipo de participación.');
   }
   return errors;

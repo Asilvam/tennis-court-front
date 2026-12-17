@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { dateLabel, highlightTournament, modalityLabel, registrationLabel, registrationState, type VisibleTournament } from '../domain/memberTournaments';
+import { dateLabel, highlightTournament, modalityLabel, categoryLabel, registrationLabel, registrationState, type VisibleTournament } from '../domain/memberTournaments';
 import { posterUrl, publicTournaments } from '../services/memberTournamentsApi';
 import '../styles/MemberTournaments.css';
 
@@ -13,12 +13,13 @@ export default function HomeTournamentFeature() {
     return ()=>controller.abort();
   },[]);
   if(!next)return null;
-  return <article className="ctq-home-tournament">
-    <img src={next.hasPoster&&!posterFailed?posterUrl(next._id):'/images/logo_circ_ctq.jpeg'} onError={()=>setPosterFailed(true)} alt={next.hasPoster&&!posterFailed?'Afiche de '+next.title:'Club de Tenis Quintero'}/>
-    <div><span className="ctq-public-status">{registrationLabel(registrationState(next))}</span>
+  return <Link className="ctq-home-tournament ctq-home-tournament-link" to={'/tournaments/'+next._id}>
+    {next.hasPoster&&!posterFailed && <img src={posterUrl(next._id)} onError={()=>setPosterFailed(true)} alt={'Afiche de '+next.title}/>}
+    <div className="ctq-home-tournament-copy">
+      <span className="ctq-public-status">{registrationLabel(registrationState(next))}</span>
       <h2>{next.title}</h2>
-      <p>{modalityLabel(next.modality)} · {next.category} · {dateLabel(next.startsAt)} — {dateLabel(next.endsAt)}</p>
-      <Link className="ctq-public-button ctq-public-primary" to={'/tournaments/'+next._id}>Ver campeonato</Link>
+      <p>{modalityLabel(next.modality)} · {categoryLabel(next.category)} · {dateLabel(next.startsAt)} — {dateLabel(next.endsAt)}</p>
     </div>
-  </article>;
+    <span className="ctq-public-forward" aria-hidden="true">›</span>
+  </Link>;
 }
