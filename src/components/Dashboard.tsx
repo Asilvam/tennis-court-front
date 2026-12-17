@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { DateTime } from 'luxon';
+import ReservationCalendar from './ReservationCalendar';
 import '../styles/Dashboard.css';
 import axios from "axios";
 import Modal, { type BookingPlayer } from './Modal';
@@ -207,8 +208,7 @@ const Dashboard: React.FC = () => {
     const apiUrl = import.meta.env.VITE_API_URL;
     const token = getTokenFromLocalStorage();
 
-    const handleDateChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        const newDate = event.target.value;
+    const handleDateChange = (newDate: string) => {
         if (newDate < minDate || newDate > maxDate) {
             Swal.fire({
                 icon: 'error',
@@ -475,23 +475,16 @@ const Dashboard: React.FC = () => {
                     <button
                         className="nav-btn"
                         onClick={() => changeDateByDays(-1)}
+                        aria-label="Día anterior"
                         disabled={selectedDate <= minDate}
                     >
                         <FontAwesomeIcon icon={faChevronLeft} />
                     </button>
-                    <div className="date-picker-wrapper">
-                        <input
-                            type="date"
-                            value={selectedDate}
-                            onChange={handleDateChange}
-                            min={minDate}
-                            max={maxDate}
-                            className="date-input"
-                        />
-                    </div>
+                    <ReservationCalendar value={selectedDate} min={minDate} max={maxDate} onChange={handleDateChange} />
                     <button
                         className="nav-btn"
                         onClick={() => changeDateByDays(1)}
+                        aria-label="Día siguiente"
                         disabled={selectedDate >= maxDate}
                     >
                         <FontAwesomeIcon icon={faChevronRight} />
