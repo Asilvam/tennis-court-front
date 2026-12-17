@@ -468,3 +468,8 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
 .ctq-masters .ctq-masters-choice input[type=checkbox]:checked::after { content:'✓'; display:block; color:#142437; font-size:13px; line-height:14px; text-align:center; }
 .ctq-masters .ctq-masters-choice label:focus-within { outline:2px solid #80ccec; outline-offset:2px; }
 .ctq-masters .ctq-masters-choice:disabled label { opacity:.6; cursor:default; }
+
+.ctq-poster-editor form { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:12px 0; }
+.ctq-poster-editor input[type=file] { max-width:100%; }
+.ctq-poster-preview { display:block; width:min(100%,220px); max-height:220px; object-fit:contain; border-radius:6px; }
+.ctq-poster-editor > a { color:var(--ctq-accent); }

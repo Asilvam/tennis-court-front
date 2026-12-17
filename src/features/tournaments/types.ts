@@ -15,6 +15,8 @@ export type RegistrationConfig = {
 export type TeamComposition = { mode: 'SINGLE' | 'MIXED' | 'QUOTA'; allowedCategories: string[]; quotas?: { category: string; count: number }[] };
 export type Draft = {
   published?: boolean;
+  posterPublicId?: string;
+  hasPoster?: boolean;
   registrationClosedAt?: string;
   participantsFinalizedAt?: string;
   capacity?: number;

@@ -68,3 +68,12 @@ test('members can select arrears and current dues for themselves and cargas, nev
   assert.deepEqual(selectableMemberDues(rows as never, ['own', 'carga'], '2026-10').map(row => row.id), ['arrears', 'current', 'carga-current']);
   assert.deepEqual(selectableMemberDues(rows as never, ['own'], '2026-11').map(row => row.id), ['arrears', 'current', 'future']);
 });
+
+
+test('tournament login returns only to a valid championship or verified reference route',()=>{
+ const id='aaaaaaaaaaaaaaaaaaaaaaaa',ref='tournament-cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+ assert.equal(paymentLoginReturn('/tournaments'),'/tournaments');
+ assert.equal(paymentLoginReturn('/tournaments/'+id),'/tournaments/'+id);
+ assert.equal(paymentLoginReturn('/tournaments/return?reference='+ref+'&status=approved&next=https://evil.example'),'/tournaments/return?reference='+ref);
+ for(const value of ['/tournaments/return?reference=invalid','/tournaments/../adminregister','/tournaments/abc','https://evil.example/tournaments'])assert.equal(paymentLoginReturn(value),'/');
+});

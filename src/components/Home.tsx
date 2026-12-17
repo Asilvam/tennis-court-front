@@ -6,6 +6,7 @@ import { existTokenInLocalStorage } from '../utils/tokenUtils.ts';
 import { getUserInfoFromLocalStorage } from '../utils/userUtils.ts';
 import '../styles/Home.css';
 import NewsTicker from "./NewsTicker.tsx";
+import HomeTournamentFeature from "../features/tournaments/components/HomeTournamentFeature";
 
 const heroFlags = [
     {
@@ -93,6 +94,7 @@ const Home: React.FC = () => {
                             </Link>
                         ))}
                     </div>
+                    <HomeTournamentFeature />
                 </div>
             </section>
 

@@ -73,13 +73,14 @@ const Navigation: React.FC = () => {
         { to: '/dashboard', label: 'Reserva Cancha', show: tokenExists },
         // { to: '/scoreboard', label: 'Scorer Court', show: tokenExists },
         { to: '/ranking', label: 'Ranking CTQ', show: tokenExists },
+        { to: '/tournaments', label: 'Campeonatos', show: true },
         { to: '/profile', label: 'Mi Perfil', show: tokenExists },
         { to: '/myhistory', label: 'Mi historial', show: tokenExists },
         { to: '/updatematch', label: 'Agregar Resultado', show: tokenExists },
         { to: '/adminregister', label: 'Admin usuarios', show: tokenExists && isUserRoleAdmin },
         { to: '/adminreserves', label: 'Admin reservas', show: tokenExists && isUserRoleAdmin },
         { to: '/adminpayments', label: 'Mensualidades', show: tokenExists && isUserRoleAdmin },
-        { to: '/adminchampionships', label: 'Campeonatos', show: tokenExists && isUserRoleAdmin },
+        { to: '/adminchampionships', label: 'Admin campeonatos', show: tokenExists && isUserRoleAdmin },
         { to: '/multibooking', label: 'Multi-Booking', show: tokenExists && (isUserRoleAdmin || isUserRoleProfesor) },
         { to:'/resetpassword', label: 'Reset Pass', show: tokenExists && isUserRoleAdmin},
     ];
@@ -96,6 +97,11 @@ const Navigation: React.FC = () => {
                         <i className="material-icons">menu</i>
                     </a>
                     <ul className="right hide-on-med-and-down ctq-nav__links">
+                        {!tokenExists && (
+                            <li>
+                                <Link to="/tournaments">Campeonatos</Link>
+                            </li>
+                        )}
                         {!tokenExists && (
                             <li>
                                 <Link to="/login">Login</Link>

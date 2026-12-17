@@ -21,6 +21,17 @@ export function memberCheckoutIdentity(ids: string[], previous?: { hash: string;
 
 export function paymentLoginReturn(value: unknown): string {
   if (typeof value !== 'string') return '/';
+  // Return to a club championship after signing in. Never accept an external URL.
+  if (value === '/tournaments' || /^\/tournaments\/[a-f0-9]{24}$/i.test(value)) return value;
+  if (value.startsWith('/tournaments/return?')) {
+    try {
+      const url = new URL(value, 'https://ctq.invalid');
+      const reference = url.searchParams.get('reference');
+      return url.origin === 'https://ctq.invalid' && url.pathname === '/tournaments/return' &&
+        reference && /^tournament-[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(reference)
+        ? '/tournaments/return?reference=' + encodeURIComponent(reference) : '/';
+    } catch { return '/'; }
+  }
   if (value.startsWith('/payment/')) {
     try {
       const url = new URL(value, 'https://ctq.invalid');

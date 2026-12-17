@@ -1,6 +1,8 @@
 import TournamentSportRoster from './components/TournamentSportRoster';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPen, faTrash } from '@fortawesome/free-solid-svg-icons';
+import TournamentPosterEditor from './components/TournamentPosterEditor';
+import { uploadTournamentPoster } from './services/tournamentApi';
 import EnrollmentPaymentDialog from './components/EnrollmentPaymentDialog';
 import AdminEnrollmentDialog, { registrationAvailable } from './components/AdminEnrollmentDialog';
 import { DateTime } from 'luxon';
@@ -388,7 +390,14 @@ export default function AdminTournaments() {
             {draft.visibility === 'PUBLIC' && <div><dt>Valor por externo</dt><dd>{draft.registration ? new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(draft.registration.externalFee) : 'Sin definir'}</dd></div>}
             <div><dt>Medios de pago</dt><dd>{draft.registration?.paymentMethods.map(method => method === 'MERCADO_PAGO' ? 'Mercado Pago' : 'Transferencia bancaria').join(' · ') || 'Sin medios configurados'}</dd></div>
           </dl>
-        </section>        <div className="ctq-detail-next">
+        </section>
+        {draft.id && <TournamentPosterEditor key={draft.id} id={draft.id} published={!!draft.published} hasPoster={!!(draft.hasPoster || draft.posterPublicId)} disabled={processing || pending || !catalogAvailable.current || unavailable.current.has(draft.id)} upload={async file=>{
+          if(savingRef.current || !draft.id) throw Error('Hay otra operación en curso.');
+          savingRef.current=true;setSaving(true);setLoadingMessage('Guardando afiche…');
+          try{await uploadTournamentPoster(draft.id,file);const next={...draft,hasPoster:true};keep(next);save(next);}
+          finally{savingRef.current=false;setSaving(false);}
+        }}/>}
+        <div className="ctq-detail-next">
           <div><p>{finished ? 'Campeonato finalizado.' : draft.drawn ? 'Consulta el cuadro y la programación.' : draft.participantsFinalizedAt ? 'Nómina definitiva disponible.' : draft.registrationClosedAt ? 'Resuelve los pagos pendientes antes de finalizar la nómina.' : draft.published ? 'Administra las inscripciones del campeonato.' : publicationErrors.length ? 'Completa la configuración antes de publicar el campeonato.' : 'Configuración completa. Listo para publicar.'}</p>
           {!draft.published && publicationErrors.length > 0 && <ul>{publicationErrors.map(error => <li key={error}>{error}</li>)}</ul>}</div>
           <button type="button" className="ap-primary" disabled={processing || pending || !catalogAvailable.current || !draft.id || unavailable.current.has(draft.id)} onClick={() => {

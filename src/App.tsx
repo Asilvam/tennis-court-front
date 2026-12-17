@@ -20,6 +20,8 @@ const Unauthorized = lazy(() => import("./components/Unauthorized.tsx"));
 const NotFound = lazy(() => import("./components/NotFound.tsx"));
 const MyHistoryReserve = lazy(() => import("./components/MyHistoryReserve.tsx"));
 const AdminReserves = lazy(() => import("./components/AdminReserves.tsx"));
+const MemberTournaments = lazy(() => import('./features/tournaments/MemberTournaments'));
+const TournamentPaymentReturn = lazy(() => import('./features/tournaments/MemberTournaments').then(module => ({default:module.TournamentPaymentReturn})));
 const AdminTournaments = lazy(() => import("./features/tournaments/AdminTournaments.tsx"));
 const MatchResultUpdate = lazy(() => import("./components/MatchResultUpdate.tsx"));
 const MultipleBookingForm = lazy(() => import("./components/MultipleBookingForm.tsx"));
@@ -74,6 +76,9 @@ const App: React.FC = () => {
                                                         <Route path="/adminregister"
                                                                element={<ProtectedRoute adminOnly={true}><AdminRegister /></ProtectedRoute>} />
                                                         <Route path="/adminpayments" element={<ProtectedRoute adminOnly={true}><AdminMembershipPayments /></ProtectedRoute>} />
+                                                        <Route path="/tournaments" element={<MemberTournaments />} />
+                                                        <Route path="/tournaments/return" element={<ProtectedRoute><TournamentPaymentReturn /></ProtectedRoute>} />
+                                                        <Route path="/tournaments/:id" element={<MemberTournaments />} />
                                                         <Route path="/adminchampionships" element={<ProtectedRoute adminOnly={true}><AdminTournaments /></ProtectedRoute>} />
                                                         <Route path="/adminreserves"
                                                                element={<ProtectedRoute adminOnly={true}><AdminReserves /></ProtectedRoute>} />

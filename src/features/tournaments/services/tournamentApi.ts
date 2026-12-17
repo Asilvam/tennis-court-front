@@ -220,3 +220,16 @@ export async function loadClubRanking(signal: AbortSignal): Promise<ClubRanking>
 export function findClubRanking(ranking: ClubRanking | null, player: AdminEnrollment['participants'][number]) {
   return ranking?.[player.category ?? '']?.find(row => row.id.toLowerCase() === player.email.toLowerCase());
 }
+
+export async function uploadTournamentPoster(id:string,file:File) {
+  if (!/^[a-f0-9]{24}$/i.test(id) || !['image/jpeg','image/png','image/webp'].includes(file.type) || file.size<=0 || file.size>5*1024*1024) throw Error('Afiche inválido.');
+  const form=new FormData();
+  form.append('file',file);
+  try {
+    const {data}=await axios.post<{hasPoster:boolean}>(`${import.meta.env.VITE_API_URL}/tournaments/admin/${id}/poster`,form,{headers:enrollmentHeaders(),timeout:45000});
+    if(data.hasPoster!==true) throw Error('No se confirmó la carga del afiche.');
+  } catch(e) {
+    const message=axios.isAxiosError(e)?e.response?.data?.message:undefined;
+    throw Error(typeof message==='string'?message:'No se confirmó la carga. Recarga el campeonato antes de reintentar.');
+  }
+}
