@@ -76,6 +76,10 @@ export function savedPlans(plans: Programming[]) {
   return plans.filter(p => p.drawIds.length > 0);
 }
 
+export function hasProgrammingChanges(local: Programming[] | null, saved: Programming[]) {
+  return local !== null && JSON.stringify(savedPlans(local)) !== JSON.stringify(saved);
+}
+
 export function reviseFilters(plan: Programming, matches: ScheduleMatch[],
   patch: Partial<Pick<Programming,'from'|'to'|'courts'|'times'>>) {
   const next = { ...plan, ...patch };

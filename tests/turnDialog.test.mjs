@@ -22,9 +22,23 @@ test('shows full date range before availability arrives and disables saving',()=
   assert.match(html,/18 dic/);
   assert.doesNotMatch(html,/15 dic|19 dic/);
   assert.match(html,/Consultando turnos/);
-  assert.match(html,/disabled=""[^>]*>Guardar cambio/);
+  assert.match(html,/disabled=""[^>]*>Aplicar cambio/);
   assert.match(html,/Cancelar/);
-  assert.match(html,/<button[^>]*type="button"[^>]*aria-pressed="false"[^>]*>Dejar sin programar<\/button>/);
+  assert.doesNotMatch(html,/Dejar sin programar|Quitar turno|turnos no aceptados/);
+  assert.match(html,/aria-label="Cerrar"/);
+});
+test('one row per hour keeps court positions and excludes current or unavailable turns',()=>{
+  const third = {...current,court:'Cancha 3'};
+  const early = {...current,time:'08:15-10:00'};
+  const turns = mod.exports.dailyAlternatives([current,third,early,{...early,court:'Cancha 2'}],current.date,current);
+  const html = renderToStaticMarkup(createElement(mod.exports.TurnGrid,{
+    turns,courts:['Cancha 3','Cancha 2','Cancha 1'],disabled:false,
+    choice:JSON.stringify([third.date,third.court,third.time]),
+  }));
+  assert.equal(html.match(/scope="row"/g).length,2);
+  assert.equal(html.match(/<button/g).length,3);
+  assert.match(html,/10:15<\/th><td><\/td><td><\/td><td><button[^>]*10:15 Cancha 3" aria-pressed="true">3/);
+  assert.doesNotMatch(html,/10:15 Cancha [12]/);
 });
 test('day selection excludes previous day and current booking, sorts all other courts and hours',()=>{
   const other = {...current,court:'Cancha 2'};

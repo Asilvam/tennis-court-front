@@ -30,7 +30,9 @@ import MastersSchedule from './components/MastersSchedule';
 import type { Draft } from './types';
 import { restorePrograms } from './services/programmingStorage';
 import { loadProgrammingCatalog, saveProgrammingCatalog, type ProgrammingCatalog } from './services/programmingApi';
-import { synchronizeProgrammingDates, turnsForDraw, type Programming } from './domain/mastersSchedule';
+import { hasProgrammingChanges, synchronizeProgrammingDates, turnsForDraw, type Programming } from './domain/mastersSchedule';
+import { useUnsavedEditorChanges } from '../../hooks/useUnsavedCategoryChanges';
+import { confirmDiscardCategoryChanges } from '../../utils/categoryConfirmation';
 import { type TieDecision, championshipFinish, championshipMatches } from './domain/roundRobin';
 import TournamentFixture from './components/TournamentFixture';
 import '../../styles/AdminMembershipPayments.css';
@@ -189,7 +191,11 @@ export default function AdminTournaments() {
     id: item.id ?? 'local', label: item.title, matches: scheduleMatches(item), finished: !!finish, startsAt: item.startsAt, endsAt: item.endsAt,
     activityRecorded: [item.results, item.series, item.suspended, item.decisions].some(value => !!value && Object.keys(value).length > 0),
   }));
-  const plans = (programming?.plans ?? []).map(plan => synchronizeProgrammingDates(plan,scheduleDraws));
+  const [localPlans, setLocalPlans] = useState<Programming[] | null>(null);
+  const serverPlans = (programming?.plans ?? []).map(plan => synchronizeProgrammingDates(plan,scheduleDraws));
+  const plans = localPlans ?? serverPlans;
+  const dirty = hasProgrammingChanges(localPlans, serverPlans);
+  useUnsavedEditorChanges(dirty, showSchedule && saving, 'programming');
   const legacyPlans = programming?.revision === 0 && !loadingCatalog ? restorePrograms(scheduleDraws).plans : [];
   const persistPrograms = async (next: Programming[]) => {
     if (!programming || programLoading || savingRef.current)
@@ -199,10 +205,8 @@ export default function AdminTournaments() {
     try {
       const saved = await saveProgrammingCatalog(programming.revision,next);
       setProgramming(saved);
+      setLocalPlans(null);
       return saved.plans;
-    } catch (error) {
-      setProgramming(null); setProgramError('No se confirmó el guardado. Recarga la programación antes de continuar.');
-      throw error;
     } finally {
       savingRef.current = false; setSaving(false);
     }
@@ -277,13 +281,15 @@ export default function AdminTournaments() {
     <TournamentLoadingModal message={processing ? loadingCatalog ? 'Cargando campeonatos…' : loadingMessage : null} />
     <header className="ap-header"><h1>Campeonatos CTQ</h1></header>
     <div className="ap-tabs ctq-tournaments-tabs" role="group" aria-label="Administración de campeonatos">
-      <button type="button" disabled={saving || creating || pending || participantSaving || editingConfig} aria-pressed={!showSchedule} onClick={() => {
+      <button type="button" disabled={saving || creating || pending || participantSaving || editingConfig} aria-pressed={!showSchedule} onClick={async () => {
+        if (dirty && !await confirmDiscardCategoryChanges('leave','programming')) return;
+        setLocalPlans(null);
         setShowSchedule(false);
         setEditingConfig(false);
         setReplacement(null);
         setScreen(championships.length ? 'list' : 'new');
       }}>Campeonatos</button>
-      <button type="button" disabled={creating || pending || participantSaving || editingConfig} aria-pressed={showSchedule} onClick={() => { setOrigin(undefined); setShowSchedule(true); }}>Programación</button>
+      <button type="button" disabled={creating || pending || participantSaving || editingConfig} aria-pressed={showSchedule} onClick={() => { if (!showSchedule) { setOrigin(undefined); setShowSchedule(true); } }}>Programación</button>
     </div>
     {!showSchedule && !programming && !programLoading && <div role="status" className="ctq-tournaments-bar">
       <span>{programError} Los estados y los turnos de los campeonatos podrían estar incompletos.</span>
@@ -300,14 +306,14 @@ export default function AdminTournaments() {
       {legacyPlans.length > 0 && !ignoreLegacy ? <div className="ctq-tournaments-bar">
         <p>Hay {legacyPlans.length} programaciones guardadas en este navegador. El servidor todavía no tiene programación.</p>
         <button type="button" disabled={saving} onClick={async () => {
-          const result = await Swal.fire({icon:'question',title:'¿Importar programación local?',text:'Se copiarán los borradores a MongoDB. La copia del navegador se conserva; no se crearán reservas reales.',
-            showCancelButton:true,confirmButtonText:'Importar',cancelButtonText:'Cancelar'});
+          const result = await Swal.fire({icon:'question',title:'¿Guardar la programación local?',text:'Se guardarán los borradores en el servidor. La copia del navegador se conserva; no se crearán reservas reales.',
+            showCancelButton:true,confirmButtonText:'Guardar borrador',cancelButtonText:'Cancelar'});
           if (!result.isConfirmed) return;
           try { await persistPrograms(legacyPlans); retryProgramming(n=>n+1); }
           catch (error) { action(() => { throw error; }); }
         }}>Importar borradores locales</button>
         <button type="button" disabled={saving} onClick={() => setIgnoreLegacy(true)}>Continuar sin importar</button>
-      </div> : <MastersSchedule key={origin ?? 'catalog'} initialPlans={plans} onSavePlans={persistPrograms} onReload={() => { setOrigin(undefined); retryProgramming(n=>n+1); }} origin={origin} onResult={match => {
+      </div> : <MastersSchedule key={origin ?? 'catalog'} plans={plans} dirty={dirty} onEdit={setLocalPlans} onSavePlans={persistPrograms} onReload={() => { setOrigin(undefined); retryProgramming(n=>n+1); }} origin={origin} onResult={match => {
       const item = championships.find(d => (d.id ?? 'local') === match.jornada?.draw);
       if (item && match.matchId) void openResult(item, match.matchId, match.gameIndex ?? 0);
     }} renderFixture={(id, plan) => {

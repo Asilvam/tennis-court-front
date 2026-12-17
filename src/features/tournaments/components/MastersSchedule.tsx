@@ -1,4 +1,5 @@
 import { programmingProgress } from '../domain/programmingProgress';
+import { confirmDiscardCategoryChanges } from '../../../utils/categoryConfirmation';
 import MoveDialog from './MoveDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { startProgramming, scheduleCapacity, regenerateSchedule, programmingDates, synchronizeProgrammingDates, outsideOfficialDates, releaseOutsideDates, officialDateIssue, validCalendarDate } from '../domain/mastersSchedule';
@@ -12,7 +13,7 @@ import TurnDialog from './TurnDialog';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faFolderOpen, faPlus, faDownload, faPen, faRotateRight, faTrash } from '@fortawesome/free-solid-svg-icons';
 import { agendaDays, canCreateProgramming, otherProgrammingForDraw, removeProgramming, selectedTurns } from '../domain/mastersSchedule';
-import { matchesForProgramming, newProgramming, programmingLabel, proposeSchedule, scheduleIssue, selectProgrammingDraws, storeProgramming, unassignMatch } from '../domain/mastersSchedule';
+import { matchesForProgramming, newProgramming, programmingLabel, proposeSchedule, scheduleIssue, selectProgrammingDraws, storeProgramming } from '../domain/mastersSchedule';
 import type { OccupiedTurn, Programming, ScheduleDraw, ScheduleMatch, Turn } from '../domain/mastersSchedule';
 
 type Availability = { time: string; slots: { court: string; available: boolean }[] }[];
@@ -28,15 +29,15 @@ const dateLabel = (date: string) => validCalendarDate(date) ? DateTime.fromISO(d
 
 
 
-export default function MastersSchedule({ origin, draws, renderFixture, onResult, onChangeDates, initialPlans, onSavePlans, onReload }: { origin?: string; onReload: () => void; initialPlans: Programming[]; onSavePlans: (plans: Programming[]) => Promise<Programming[]>; onChangeDates: (id: string, from: string, to: string) => Promise<{ startsAt: string; endsAt: string }>; onResult: (match: ScheduleMatch) => void; draws: ScheduleDraw[]; renderFixture: (id: string, plan: Programming) => import('react').ReactNode }) {
-  const [state, setState] = useState(() => ({ plans: initialPlans, selected: '' }));
-  const storedPlan = state.plans.find(item => item.id === state.selected);
+export default function MastersSchedule({ origin, draws, renderFixture, onResult, onChangeDates, plans, dirty, onEdit, onSavePlans, onReload }: { origin?: string; onReload: () => void; plans: Programming[]; dirty: boolean; onEdit: (plans: Programming[] | null) => void; onSavePlans: (plans: Programming[]) => Promise<Programming[]>; onChangeDates: (id: string, from: string, to: string) => Promise<{ startsAt: string; endsAt: string }>; onResult: (match: ScheduleMatch) => void; draws: ScheduleDraw[]; renderFixture: (id: string, plan: Programming) => import('react').ReactNode }) {
+  const [selected, setSelected] = useState('');
+  const storedPlan = plans.find(item => item.id === selected);
   const plan = storedPlan && synchronizeProgrammingDates(storedPlan, draws);
-  const canCreate = canCreateProgramming(draws, state.plans);
+  const canCreate = canCreateProgramming(draws, plans);
   const [available, setAvailable] = useState<Turn[] | null>(null);
   const [reservations, setOccupied] = useState<OccupiedTurn[]>([]);
   const players = new Map(draws.flatMap(draw => draw.matches.map(m => [m.id, m.players] as const)));
-  const elsewhere = state.plans.filter(p => p.id !== plan?.id).flatMap(p =>
+  const elsewhere = plans.filter(p => p.id !== plan?.id).flatMap(p =>
     Object.entries(p.assignments).map(([id, turn]) => ({ ...turn, players: players.get(id) ?? [] })));
   const occupied = [...reservations, ...elsewhere];
   const [courtOptions, setCourtOptions] = useState<string[]>([]);
@@ -52,39 +53,40 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
   const today = DateTime.now().setZone(zone).toISODate()!;
   const savingPlan = useRef(false);
   const [persisting, setPersisting] = useState(false);
-  const save = useCallback(async (next: typeof state) => {
+  const save = async (confirm = false) => {
     if (savingPlan.current) return false;
     savingPlan.current = true;
     setPersisting(true);
     try {
-      const plans = await onSavePlans(savedPlans(next.plans));
-      const transient = next.plans.find(item => item.id === next.selected && !item.drawIds.length);
-      setState({ plans: transient ? [...plans, transient] : plans, selected: next.selected });
+      const next = confirm && plan ? storeProgramming(plans, { ...plan, confirmed:true }) : plans;
+      await onSavePlans(savedPlans(next));
+      if (!plan?.drawIds.length) setSelected('');
       return true;
     } catch (error) { notify(error instanceof Error ? error.message : 'No se pudo guardar la programación.'); }
     finally { savingPlan.current = false; setPersisting(false); }
     return false;
-  }, [onSavePlans]);
-  const open = useCallback(async (selected: string, plans?: Programming[]) => {
+  };
+  const open = useCallback((selected: string, next?: Programming[]) => {
     if (savingPlan.current) return;
-    if (plans) { if (!await save({ plans, selected })) return; }
-    else setState(previous => ({ ...previous, selected }));
+    onEdit(next ?? null);
+    setSelected(selected);
     setAvailable(null); setOccupied([]); setCourtOptions([]); setEditing(null); setPreview(''); setDateEdit(null); setMoving('');
-  }, [save]);
+  }, [onEdit]);
   const started = useRef(false);
   useEffect(() => {
     if (started.current || !origin) return;
     started.current = true;
     const draft = newProgramming(crypto.randomUUID(), 'Nueva programación', DateTime.now().setZone(zone).toISODate()!);
     try {
-      const next = startProgramming(draws, state.plans, draft, origin);
-      if (state.plans.some(item => item.id === next.id)) void open(next.id);
-      else void open(next.id, storeProgramming(state.plans, next));
+      const next = startProgramming(draws, plans, draft, origin);
+      if (plans.some(item => item.id === next.id)) void open(next.id);
+      else void open(next.id, storeProgramming(plans, next));
     } catch (error) { notify(error instanceof Error ? error.message : 'No se pudo abrir la programación.'); }
-  }, [origin, state.plans, draws, open]);
+  }, [origin, plans, draws, open]);
   const change = async (patch: Partial<Programming>) => {
     if (!plan || savingPlan.current || (plan.confirmed && patch.confirmed !== false)) return false;
-    return save({ ...state, plans: storeProgramming(state.plans, { ...plan, ...patch }) });
+    onEdit(storeProgramming(plans, { ...plan, ...patch }));
+    return true;
   };
   const from = plan?.from, to = plan?.to, planId = plan?.id;
   useEffect(() => {
@@ -175,9 +177,7 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
       affected.forEach(m => delete assignments[m.id]);
       const next = { ...revised, assignments, confirmed: false };
       setAvailable(null); setOccupied([]); setEditing(null); setMoving('');
-      if (!await save({ ...state, plans: storeProgramming(state.plans, next) })) {
-        notify('Las fechas oficiales se actualizaron, pero el borrador no se pudo guardar. Vuelve a abrirlo para revisar los turnos pendientes.');
-      }
+      onEdit(storeProgramming(plans, next));
       setDateEdit(null); refresh(n => n + 1);
     } catch (e) { notify(e instanceof Error ? e.message : 'No se pudieron modificar las fechas oficiales.'); }
     finally { setDateSaving(false); }
@@ -255,6 +255,13 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
     const choices = free.filter(t => !scheduleIssue(match, t, matches, plan.assignments, free, busyTurns, 0, true, true));
     return { free, fresh, choices };
   };
+  const saveDraft = <button type="button" disabled={!dirty || persisting || dateSaving || !!dateEdit || needsReconcile || (plan && !plan.drawIds.length)}
+    onClick={() => void save()}>Guardar borrador</button>;
+  if (!plan && dirty) return <section className="ctq-masters ctq-tournaments-bar" aria-busy={persisting}>
+    <span role="status">Eliminación pendiente · Cambios sin guardar</span>
+    <button type="button" disabled={persisting} onClick={() => open('')}>Deshacer eliminación</button>
+    {saveDraft}
+  </section>;
   return <section className="ctq-masters" aria-label="Programación de campeonatos" aria-busy={persisting}>
     {!plan ? <>
     <div className="ctq-tournaments-bar">
@@ -263,12 +270,12 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
       <button className="ap-primary" type="button" disabled={persisting || busy || !canCreate} onClick={() => {
         if (!canCreate) return;
         const draft = newProgramming(crypto.randomUUID(), 'Nueva programación', DateTime.now().setZone(zone).toISODate()!);
-        setState({plans:[...state.plans,draft],selected:draft.id});
+        open(draft.id,[...plans,draft]);
       }}><FontAwesomeIcon icon={faPlus} /> Nueva programación</button>
     </div>
     {!canCreate && <p role="status">No hay campeonatos sorteados disponibles para una nueva programación.</p>}
-    {canCreate && !state.plans.length && <p role="status">No hay programaciones guardadas.</p>}
-    <ol className="ctq-tournaments-matches">{state.plans.map(item => {
+    {canCreate && !plans.length && <p role="status">No hay programaciones guardadas.</p>}
+    <ol className="ctq-tournaments-matches">{plans.map(item => {
       const name = programmingLabel(item, draws);
       const rows = matchesForProgramming(draws, item.drawIds);
       return <li key={item.id}><div className="ctq-tournaments-bar">
@@ -282,20 +289,23 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
       </div></li>;
     })}</ol>
     </> : <div className="ctq-tournaments-bar ctq-detail-bar">
-      <button type="button" className="ap-icon" title="Volver al listado" aria-label="Volver al listado" disabled={persisting || dateSaving} onClick={() => setState({ plans:savedPlans(state.plans), selected: '' })}>
+      <button type="button" className="ap-icon" title="Volver al listado" aria-label="Volver al listado" disabled={persisting || dateSaving} onClick={async () => {
+        if (!dirty || await confirmDiscardCategoryChanges('leave','programming')) open('');
+      }}>
         <FontAwesomeIcon icon={faArrowLeft} />
       </button>
       <div className="ctq-tournaments-summary">
         <div className="ctq-detail-title"><h2>{programmingLabel(plan, draws)}</h2><span className="ctq-tournaments-status">{plan.confirmed ? "Confirmada" : "Borrador"}</span></div>
+        {dirty && <span role="status">Cambios sin guardar</span>}
       </div>
+      {!plan.confirmed && saveDraft}
       {plan.confirmed && <button type="button" disabled={persisting} onClick={() => void change({confirmed:false})}><FontAwesomeIcon icon={faPen} /> Editar programación</button>}
       {!plan.confirmed && plan.drawIds.length > 0 && <button type="button" title="Eliminar borrador" aria-label="Eliminar borrador" disabled={persisting || busy || dateSaving} onClick={async () => {
         const result = await Swal.fire({ icon: 'warning', title: '¿Eliminar este borrador?',
-          text: `${programmingLabel(plan, draws)} (${dateLabel(plan.from)}): se perderán los turnos asignados en este borrador. Los campeonatos, resultados y reservas no cambian.`,
+          text: `${programmingLabel(plan, draws)} (${dateLabel(plan.from)}): al guardar se eliminarán sus turnos del borrador. Los campeonatos, resultados y reservas no cambian.`,
           showCancelButton: true, focusCancel: true, cancelButtonText: 'Cancelar', confirmButtonText: 'Eliminar borrador' });
         if (!result.isConfirmed) return;
-        const next = removeProgramming(state.plans, plan.id);
-        await open('', next.plans);
+        open('', removeProgramming(plans, plan.id).plans);
       }}><FontAwesomeIcon icon={faTrash} /></button>}
     </div>}
     {plan && <>
@@ -305,16 +315,16 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
       {!draws.length && <span>No hay cuadros sorteados.</span>}
       {draws.map(draw => {
         const checked = plan.drawIds.includes(draw.id);
-        if (!checked && (draw.finished || otherProgrammingForDraw(state.plans, plan.id, draw.id))) return null;
+        if (!checked && (draw.finished || otherProgrammingForDraw(plans, plan.id, draw.id))) return null;
         return <label key={draw.id}><input type="checkbox" checked={checked} onChange={async () => {
           const ids = checked ? plan.drawIds.filter(id => id !== draw.id) : [...plan.drawIds, draw.id];
           try {
-            const next = selectProgrammingDraws(plan, draws, ids, state.plans);
+            const next = selectProgrammingDraws(plan, draws, ids, plans);
             const count = draw.matches.filter(m => plan.assignments[m.id]).length;
             if (checked && (count || !ids.length) && !(await Swal.fire({
               icon:'warning', title:'¿Quitar ' + draw.label + '?',
               text:(count ? 'Se quitarán sus turnos asignados (' + count + '), incluidos los aceptados. ' : '') +
-                (!ids.length ? 'El borrador dejará de estar guardado. ' : '') + 'El campeonato y sus resultados se conservan.',
+                (!ids.length ? 'Selecciona otro cuadro antes de guardar. ' : '') + 'El campeonato y sus resultados se conservan.',
               showCancelButton:true, focusCancel:true, cancelButtonText:'Cancelar', confirmButtonText:'Quitar campeonato',
             })).isConfirmed) return;
             await change(next);
@@ -386,12 +396,12 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
         {!plan.confirmed && canRegenerate && <button type="button" disabled={persisting || busy || dateSaving || needsReconcile || !turns.length}
           onClick={() => void propose(true)}><FontAwesomeIcon icon={faRotateRight} /> Regenerar propuesta</button>}
         {!plan.confirmed && <button className={progress.complete ? 'ap-primary' : undefined} type="button"
-          disabled={persisting || busy || dateSaving || needsReconcile || !canConfirmSchedule(plan,matches,available,occupied)}
+          disabled={persisting || busy || dateSaving || !!dateEdit || needsReconcile || !canConfirmSchedule(plan,matches,available,occupied)}
           onClick={async () => {
             const result = await Swal.fire({ icon:'question', title:'¿Confirmar programación?',
               text:'Se bloquearán las fechas, canchas y turnos. Podrás volver a editar la programación. No se publicarán reservas.',
               showCancelButton:true, cancelButtonText:'Cancelar', confirmButtonText:'Confirmar programación' });
-            if (result.isConfirmed && await change({ confirmed:true })) setPreview('');
+            if (result.isConfirmed && await save(true)) setPreview('');
           }}>Confirmar programación</button>}
         <button type="button" className={plan.confirmed ? 'ap-primary' : undefined}
           disabled={persisting || !plan.confirmed || needsReconcile} onClick={() => void Swal.fire({
@@ -416,7 +426,7 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
       </h3>
       {moving === day && day && <MoveDialog {...{day, plan, matches, available, occupied, calendarStatus}}
         close={() => setMoving('')} apply={async next => {
-          if (await save({ ...state, plans: storeProgramming(state.plans, next) })) {
+          if (await change(next)) {
             setEditing(null); setMoving('');
           }
         }} />}
@@ -450,20 +460,17 @@ export default function MastersSchedule({ origin, draws, renderFixture, onResult
             onClick={() => setEditing(match.id)}>{current ? 'Ajustar turno' : 'Asignar turno'}</button>
         </div>}
         {editing === match.id && <TurnDialog match={match} current={current} from={[plan.from, match.officialDates?.from ?? '', today].sort().at(-1)!} to={match.officialDates?.to ?? plan.to}
-          dateIssue={day => roundDateIssue(match, day, matches, plan.assignments)}
+          courts={courtOptions} dateIssue={day => roundDateIssue(match, day, matches, plan.assignments)}
           load={async (date, signal) => (await checkDay(match, date, signal)).choices}
           close={() => setEditing(null)} apply={async next => {
             if (savingPlan.current || !available || busy || fixed.has(match.id) || match.score) return 'No se puede modificar este partido.';
-            if (next) {
-              const { free, fresh, choices } = await checkDay(match, next.date);
-              setOccupied(fresh);
-              setAvailable([...available.filter(t => t.date !== next.date), ...free]);
-              if (!choices.some(t => t.time === next.time && t.court === next.court))
-                return 'El turno ya no está disponible. Elige otro.';
-            }
-            const assignments = next ? { ...plan.assignments, [match.id]: next }
-              : unassignMatch(matches, plan.assignments, match.id, [...fixed]);
-            const fixedMatchIds = next ? [...fixed, match.id] : [...fixed].filter(id => assignments[id]);
+            const { free, fresh, choices } = await checkDay(match, next.date);
+            setOccupied(fresh);
+            setAvailable([...available.filter(t => t.date !== next.date), ...free]);
+            if (!choices.some(t => t.time === next.time && t.court === next.court))
+              return 'El turno ya no está disponible. Elige otro.';
+            const assignments = { ...plan.assignments, [match.id]: next };
+            const fixedMatchIds = [...fixed, match.id];
             if (await change({ assignments, fixedMatchIds })) setEditing(null);
             else return 'No se pudo guardar el turno.';
           }} />}
