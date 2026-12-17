@@ -2,7 +2,48 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 const bundle = await build({ entryPoints: ['src/features/tournaments/domain/tennisScore.ts'], bundle: true, write: false, format: 'esm' });
-const { evaluateScore, blankScore } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const { evaluateScore, blankScore, scoreEntry, partialScore } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+test('entry waits silently for complete sets and allows legitimate suspensions', () => {
+  for (const draft of [blankScore(), sheet([6,'']), sheet([3,2]),sheet([6,5])]) {
+    const state = scoreEntry(draft);
+    assert.equal(state.enabledSets,1);
+    assert.equal(state.issue,'');
+    assert.equal(state.outcome,null);
+  }
+  assert.equal(partialScore(sheet([3,2])),'3-2');
+  assert.match(scoreEntry(sheet([8,2])).issue,/inválido/);
+  assert.equal(scoreEntry(sheet([6,2])).enabledSets,2);
+});
+test('next set requires a valid tie-break from the right winner', () => {
+  const draft = sheet([7,6]);
+  assert.equal(scoreEntry(draft).enabledSets,1);
+  assert.equal(scoreEntry(draft).issue,'');
+  draft.breaks[0]=['5','7'];
+  assert.match(scoreEntry(draft).issue,/tie-break/);
+  assert.equal(scoreEntry(draft).enabledSets,1);
+  draft.breaks[0]=['7','5'];
+  assert.equal(scoreEntry(draft).enabledSets,2);
+});
+test('editing early sets preserves later scores but excludes unnecessary sets from the saved result', () => {
+  const draft = sheet([6,1],[2,6],[6,3]);
+  assert.equal(scoreEntry(draft).deciding,true);
+  draft.sets[0]=['','1'];
+  assert.equal(scoreEntry(draft).enabledSets,1);
+  assert.equal(scoreEntry(draft).outcome,null);
+  draft.sets[0]=['1','6'];
+  assert.equal(scoreEntry(draft).deciding,false);
+  assert.deepEqual(scoreEntry(draft).outcome.sheet.sets[2],['','']);
+  draft.sets[0]=['6','1'];
+  assert.equal(scoreEntry(draft).outcome.score,'6-1, 2-6, 6-3');
+});
+test('best of five locks fourth set after a straight win and unlocks a fifth only at two each', () => {
+  const config={bestOf:5,gamesPerSet:6,decidingSet:'FULL_SET',tieBreakPoints:7};
+  const draft=sheet([6,1],[6,2],[6,3]);
+  draft.sets.push(['1','6'],['','']);
+  assert.equal(scoreEntry(draft,config).enabledSets,3);
+  draft.sets[2]=['3','6'];
+  assert.equal(scoreEntry(draft,config).enabledSets,5);
+});
 test('a valid score needs no venue or court', () => {
   assert.equal(evaluateScore(sheet([6,2],[6,3])).result.side, 0);
 });

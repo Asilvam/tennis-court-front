@@ -157,7 +157,35 @@
   .ctq-result .score-scroll td { padding:4px 1px; }
   .ctq-result .score-scroll td input[inputmode] { width:44px; }
 }
-.ctq-result [role=status] { color:#9bddff; }
+.ctq-result [role=status] { color:#9bddff; min-height:1.5em; }
+.ctq-result .score-scroll input[inputmode]:disabled { opacity:.5; cursor:not-allowed; }
+.ctq-result .score-actions { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+.ctq-result .score-actions button { min-height:44px; padding:6px; }
+.ctq-name-dialog.ctq-result.score-action { width:min(27rem,calc(100% - 1rem)); overflow-wrap:anywhere; }
+.score-action header .score-heading-icon { flex:none; }
+.score-action header h3 { min-width:0; line-height:1.3; }
+.ctq-result.score-action header button { margin-left:auto; flex:none; width:44px; padding:0; background:transparent; border:none; }
+.ctq-result.score-action header button svg { background:none; padding:0; font-size:18px; color:inherit; }
+.score-action fieldset { border:0; padding:0; margin:0; min-width:0; }
+.score-action legend { margin-bottom:10px; font-size:16px; }
+.score-action fieldset .score-choice {
+  display:flex; align-items:center; gap:12px; padding:10px; min-height:48px;
+  box-sizing:border-box; font-size:16px; line-height:1.4; color:inherit;
+  cursor:pointer; border-radius:6px; border:1px solid transparent;
+}
+.score-action .score-choice:hover { background:#192d49; }
+.score-action .score-choice:has(:checked) { background:#224464; border-color:#537d9e; }
+.score-action .score-choice:has(:focus-visible) { outline:1px solid #93dfff; outline-offset:-1px; }
+.ctq-result.score-action .score-choice input[type=radio] {
+  position:static; opacity:1; pointer-events:auto; appearance:auto; accent-color:#80d5ff;
+  flex:0 0 20px; width:20px; height:20px; min-height:0; margin:0; padding:0;
+  border:0; background:none; cursor:pointer; outline:none;
+}
+.score-action footer { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.ctq-result.score-action footer button { min-width:0; padding-inline:4px; white-space:normal; }
+@media (max-width:540px) {
+  .ctq-result .score-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 
 .ctq-detail-bar .ctq-tournaments-summary { min-width:0; flex:1 1 220px; }
 .ctq-detail-title { display:flex; gap:6px; align-items:center; }

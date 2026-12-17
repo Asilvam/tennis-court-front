@@ -47,8 +47,9 @@ export function evaluateScore(sheet: ScoreSheet, config?: ScoringConfig) {
   const wins = [0,0];
   const parts: string[] = [];
   let deciding = false;
-  const fail = (error: string) => ({ error, deciding, result: null });
-  const result = (side: 0 | 1, score: string) => ({ error: '', deciding, result: { side, score, sheet } });
+  const progress = () => ({ completed: wins[0] + wins[1], finished: wins.includes(required) });
+  const fail = (error: string, incomplete = false) => ({ error, deciding, result: null, incomplete, ...progress() });
+  const result = (side: 0 | 1, score: string) => ({ error: '', deciding, result: { side, score, sheet }, incomplete:false, ...progress() });
   const retired = sheet.ending === 'ret';
   if (sheet.ending === 'wo') {
     if (!sheet.loser) return fail('Indica quién no se presentó.');
@@ -59,7 +60,8 @@ export function evaluateScore(sheet: ScoreSheet, config?: ScoringConfig) {
     const pair = sheet.sets[i] ?? ['', ''];
     const last = !sheet.sets.slice(i+1).some(row => row.some(Boolean));
     if (retired && last && !pair.some(Boolean)) break;
-    if (!pair.every(v => /^(0|[1-9]\d{0,2})$/.test(v))) return fail('Completa el set ' + (i+1) + '.');
+    if (pair.includes('')) return fail('Completa el set ' + (i+1) + '.', true);
+    if (!pair.every(v => /^(0|[1-9]\d{0,2})$/.test(v))) return fail('Marcador inválido en el set ' + (i+1) + '.');
     const [a,b] = pair.map(Number);
     const high = Math.max(a,b), low = Math.min(a,b);
     const side = a > b ? 0 : 1;
@@ -67,19 +69,20 @@ export function evaluateScore(sheet: ScoreSheet, config?: ScoringConfig) {
     let label = pair.join('-');
     if (superTie) {
       if (!finished(high,low,10) && !(retired && last && (high < 10 || high-low < 2)))
-        return fail('El super tie-break se gana desde 10 puntos con dos de ventaja.');
+        return fail('El super tie-break se gana desde 10 puntos con dos de ventaja.', high < 10 || high-low < 2);
       label = '[' + label + ']';
     } else if (needsTie(pair, config)) {
       const points = sheet.breaks[i] ?? ['', ''];
       if (!points.every(v => /^(0|[1-9]\d{0,2})$/.test(v)) || !finished(+points[side], +points[1-side], tiePoints))
-        return fail('Revisa el tie-break del set ' + (i+1) + ': desde ' + tiePoints + ' puntos, con dos de ventaja y el mismo ganador.');
+        return fail('Revisa el tie-break del set ' + (i+1) + ': desde ' + tiePoints + ' puntos, con dos de ventaja y el mismo ganador.', points.includes(''));
       label += '(' + points[1-side] + ')';
     } else if (!completedSet(a,b,config)) {
-      if (retired && last && (high < target || tieAt === target && high === target && low >= target - 1 && low <= target)) {
+      const inProgress = high < target || (tieAt === target && high === target && low >= target - 1 && low <= target);
+      if (retired && last && inProgress) {
         parts.push(label);
         break;
       }
-      return fail('Marcador inválido en el set ' + (i+1) + '.');
+      return fail('Marcador inválido en el set ' + (i+1) + '.', inProgress);
     }
     parts.push(label);
     if (superTie && !finished(high,low,10)) break;
@@ -89,9 +92,26 @@ export function evaluateScore(sheet: ScoreSheet, config?: ScoringConfig) {
       return result(side, parts.join(', '));
     }
   }
-  if (!retired) return fail('Completa el partido.');
+  if (!retired) return fail('Completa el partido.', true);
   if (!sheet.loser) return fail('Indica quién se retiró.');
   return result(sheet.loser === '0' ? 1 : 0, (parts.join(', ') + ' RET').trim());
+}
+
+// Keep the editable draft intact when an earlier correction temporarily ends the match.
+export function scoreEntry(draft: ScoreSheet, config?: ScoringConfig) {
+  const progress = evaluateScore({ ...draft, ending:'normal', loser:'' }, config);
+  const limit = progress.finished ? progress.completed : draft.sets.length;
+  const sheet = limit === draft.sets.length ? draft : {
+    ...draft,
+    sets: draft.sets.map((pair,i): Pair => i < limit ? pair : ['','']),
+    breaks: draft.breaks.map((pair,i): Pair => i < limit ? pair : ['','']),
+  };
+  const evaluation = evaluateScore(sheet, config);
+  return {
+    sheet, deciding:progress.deciding, outcome:evaluation.result,
+    enabledSets: draft.ending === 'wo' ? 0 : Math.min(limit,progress.completed + 1),
+    issue: evaluation.incomplete ? '' : evaluation.error,
+  };
 }
 
 export function partialScore(sheet: ScoreSheet, config?: ScoringConfig) {
