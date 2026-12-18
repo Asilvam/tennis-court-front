@@ -72,6 +72,23 @@ try {
     const position = () => track.evaluate(node => node.getBoundingClientRect().left);
     const before = await position();
     await page.waitForFunction(previous => document.querySelector('.ctq-news-ticker__track').getBoundingClientRect().left < previous - 8, before);
+    const height = (await tickerRegion.boundingBox()).height;
+    await tickerRegion.focus();
+    assert.equal(await track.evaluate(node => getComputedStyle(node).animationPlayState), 'paused');
+    assert.equal((await tickerRegion.boundingBox()).height, height);
+    const notice = headlines.getByText('Cancha 2 en mantención');
+    assert.equal(await notice.evaluate(node => node.closest('a')), null);
+    const link = headlines.getByRole('link', { name: /Actualidad del circuito internacional/ });
+    await page.keyboard.press('Tab');
+    assert.equal(await link.evaluate(node => node === document.activeElement), true);
+    assert.equal((await tickerRegion.boundingBox()).height, height);
+    const popupPromise = page.waitForEvent('popup');
+    await link.evaluate(node => {
+        node.href = 'about:blank';
+        node.click();
+    });
+    await (await popupPromise).close();
+    await page.locator('h1').click();
     await page.screenshot({ path: resolve(output, 'franja-escritorio.png') });
 
     await goto('/adminnews');
