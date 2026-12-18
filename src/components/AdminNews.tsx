@@ -233,6 +233,11 @@ export default function AdminNews() {
                                         onChange={event => change('titulo', event.target.value)} maxLength={160} required />
                                     {mistake('titulo')}
                                 </div>
+                                <aside className="ctq-news-admin__preview" aria-labelledby="news-preview">
+                                    <h3 id="news-preview">Vista previa</h3>
+                                    <NewsHeadline headline={draft} preview band />
+                                    {monthly && <p>{monthly.visible ? 'Vigencia actual' : 'Próxima vigencia'}: {monthly.start} al {monthly.end}</p>}
+                                </aside>
                                 <div className="ctq-news-admin__pair">
                                     <div className="ctq-news-admin__field">
                                         <label htmlFor="news-tipo">Tipo</label>
@@ -316,11 +321,6 @@ export default function AdminNews() {
                             </button>}
                             {success && <p className="ctq-news-admin__success" role="status">{success}</p>}
                         </form>
-                        <aside className="ctq-news-admin__preview" aria-labelledby="news-preview">
-                            <h3 id="news-preview">Vista previa</h3>
-                            <NewsHeadline headline={draft} preview />
-                            {monthly && <p>{monthly.visible ? 'Vigencia actual' : 'Próxima vigencia'}: {monthly.start} al {monthly.end}</p>}
-                        </aside>
                     </div>
                 </section>
             </div>

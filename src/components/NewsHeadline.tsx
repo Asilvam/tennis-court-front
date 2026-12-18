@@ -3,14 +3,14 @@ import { MdArrowOutward } from 'react-icons/md';
 import { newsLabels, safeHeadlineLink } from '../utils/newsPublication';
 import type { NewsHeadline as Headline } from '../utils/newsPublication';
 
-export default function NewsHeadline({ headline, preview = false, tabIndex }: { headline: Headline; preview?: boolean; tabIndex?: number }) {
+export default function NewsHeadline({ headline, preview = false, band = false, tabIndex }: { headline: Headline; preview?: boolean; band?: boolean; tabIndex?: number }) {
     const important = headline.tipo === 'aviso' && headline.prioridad === 'urgente';
     const label = important ? 'Importante' : newsLabels[headline.tipo];
     const url = safeHeadlineLink(headline.url);
     const title = headline.titulo || 'Título de la publicación';
 
     return (
-        <div className="ctq-headline">
+        <div className={band ? 'ctq-headline ctq-headline--band' : 'ctq-headline'} data-category={important ? 'importante' : headline.tipo}>
             <span className={important ? 'ctq-headline__label ctq-headline__label--important' : 'ctq-headline__label'}>
                 {label}
             </span>

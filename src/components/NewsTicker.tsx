@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties, FocusEvent } from 'react';
 import NewsHeadline from './NewsHeadline';
 import { getNewsTicker } from '../utils/newsApi';
-import { liveHeadlines } from '../utils/newsPublication';
+import { headlineRotation, liveHeadlines } from '../utils/newsPublication';
 import type { TickerPublication } from '../utils/newsPublication';
 import '../styles/NewsTicker.css';
 
@@ -28,13 +28,16 @@ export default function NewsTicker() {
     const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
     const [visible, setVisible] = useState(() => document.visibilityState === 'visible');
     const [now, setNow] = useState(Date.now);
-    const items = liveHeadlines(rows, now);
+    const items = headlineRotation(liveHeadlines(rows, now));
+    const firstPositions = new Map<string, number>();
+    items.forEach((item, index) => { if (!firstPositions.has(item.id)) firstPositions.set(item.id, index); });
     const renderLine = (copy: boolean) => (
         <ul className={copy ? 'ctq-news-ticker__line ctq-news-ticker__copy' : 'ctq-news-ticker__line'} aria-hidden={copy || undefined}
             onMouseDown={copy ? event => { if (event.target instanceof Element && event.target.closest('a')) event.preventDefault(); } : undefined}>
-            {items.map(item => (
-                <li key={item.id} data-category={item.tipo === 'aviso' && item.prioridad === 'urgente' ? 'importante' : item.tipo}>
-                    <NewsHeadline headline={item} tabIndex={copy ? -1 : undefined} />
+            {items.map((item, index) => (
+                <li key={`${item.id}-${index}`} data-repeat={firstPositions.get(item.id) !== index || undefined}
+                    aria-hidden={firstPositions.get(item.id) !== index || undefined}>
+                    <NewsHeadline headline={item} band tabIndex={copy || firstPositions.get(item.id) !== index ? -1 : undefined} />
                 </li>
             ))}
         </ul>
