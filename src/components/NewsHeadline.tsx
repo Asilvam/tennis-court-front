@@ -3,7 +3,7 @@ import { MdArrowOutward } from 'react-icons/md';
 import { newsLabels, safeHeadlineLink } from '../utils/newsPublication';
 import type { NewsHeadline as Headline } from '../utils/newsPublication';
 
-export default function NewsHeadline({ headline, preview = false }: { headline: Headline; preview?: boolean }) {
+export default function NewsHeadline({ headline, preview = false, tabIndex }: { headline: Headline; preview?: boolean; tabIndex?: number }) {
     const important = headline.tipo === 'aviso' && headline.prioridad === 'urgente';
     const label = important ? 'Importante' : newsLabels[headline.tipo];
     const url = safeHeadlineLink(headline.url);
@@ -19,9 +19,9 @@ export default function NewsHeadline({ headline, preview = false }: { headline: 
                     {title}<MdArrowOutward aria-hidden="true" />
                 </span>
             ) : url?.startsWith('/') ? (
-                <Link className="ctq-headline__title" to={url}>{title}<MdArrowOutward aria-hidden="true" /></Link>
+                <Link className="ctq-headline__title" to={url} tabIndex={tabIndex}>{title}<MdArrowOutward aria-hidden="true" /></Link>
             ) : url ? (
-                <a className="ctq-headline__title" href={url} target="_blank" rel="noopener noreferrer">
+                <a className="ctq-headline__title" href={url} target="_blank" rel="noopener noreferrer" tabIndex={tabIndex}>
                     {title}<MdArrowOutward aria-hidden="true" /><span className="ctq-news-sr"> (abre en otra pestaña)</span>
                 </a>
             ) : <span className="ctq-headline__title">{title}</span>}</div>

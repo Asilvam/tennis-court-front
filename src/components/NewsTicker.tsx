@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, FocusEvent } from 'react';
 import NewsHeadline from './NewsHeadline';
 import { getNewsTicker } from '../utils/newsApi';
 import { liveHeadlines } from '../utils/newsPublication';
@@ -8,6 +8,21 @@ import '../styles/NewsTicker.css';
 
 const refreshMs = 60_000;
 
+function revealFocusedHeadline(event: FocusEvent<HTMLDivElement>) {
+    const link = event.target.closest('a:focus-visible');
+    const track = event.currentTarget.querySelector('.ctq-news-ticker__track');
+    const line = track?.firstElementChild;
+    const animation = track?.getAnimations()[0];
+    if (!link || !track || !line || !animation) return;
+    const viewport = event.currentTarget.getBoundingClientRect();
+    const bounds = link.getBoundingClientRect();
+    if (bounds.left >= viewport.left && bounds.right <= viewport.right) return;
+    const duration = animation.effect?.getComputedTiming().duration;
+    if (typeof duration !== 'number' || !line.clientWidth) return;
+    const offset = bounds.left - track.getBoundingClientRect().left - 4;
+    animation.currentTime = Math.max(0, offset) / line.clientWidth * duration;
+}
+
 export default function NewsTicker() {
     const [rows, setRows] = useState<TickerPublication[]>([]);
     const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -15,10 +30,11 @@ export default function NewsTicker() {
     const [now, setNow] = useState(Date.now);
     const items = liveHeadlines(rows, now);
     const renderLine = (copy: boolean) => (
-        <ul className={copy ? 'ctq-news-ticker__line ctq-news-ticker__copy' : 'ctq-news-ticker__line'} aria-hidden={copy || undefined}>
+        <ul className={copy ? 'ctq-news-ticker__line ctq-news-ticker__copy' : 'ctq-news-ticker__line'} aria-hidden={copy || undefined}
+            onMouseDown={copy ? event => { if (event.target instanceof Element && event.target.closest('a')) event.preventDefault(); } : undefined}>
             {items.map(item => (
                 <li key={item.id} data-category={item.tipo === 'aviso' && item.prioridad === 'urgente' ? 'importante' : item.tipo}>
-                    <NewsHeadline headline={item} preview={copy} />
+                    <NewsHeadline headline={item} tabIndex={copy ? -1 : undefined} />
                 </li>
             ))}
         </ul>
@@ -72,7 +88,7 @@ export default function NewsTicker() {
 
     return (
         <section className="ctq-news-ticker" aria-label="Titulares del club" tabIndex={items.length ? 0 : undefined}>
-            <div className="ctq-news-ticker__story">
+            <div className="ctq-news-ticker__story" onFocus={revealFocusedHeadline}>
                 {items.length ? (
                     <div className="ctq-news-ticker__track" style={{ '--ctq-news-duration': `${Math.max(20, items.length * 8)}s` } as CSSProperties}>
                         {renderLine(false)}
