@@ -197,3 +197,28 @@ export function formatNewsDate(iso: string) {
 export function liveHeadlines(rows: TickerPublication[], now: number) {
     return rows.filter(row => row.publicarHasta === null || Date.parse(row.publicarHasta) > now);
 }
+
+export function headlineRotation(rows: TickerPublication[]) {
+    const normal = rows.filter(row => row.prioridad === 'normal');
+    const urgent = rows.filter(row => row.prioridad === 'urgente');
+    const high = rows.filter(row => row.prioridad === 'alta');
+    if (!normal.length || (!urgent.length && !high.length)) return [...urgent, ...high, ...normal];
+
+    const groups = [
+        { rows: urgent, interval: Math.min(2, normal.length), index: 0 },
+        { rows: high, interval: Math.min(3, normal.length), index: 0 },
+    ].filter(group => group.rows.length);
+
+    // Complete each interval at the loop boundary, and give every priority item a turn.
+    let slots = normal.length;
+    while (groups.some(group => slots % (group.interval * group.rows.length) !== 0))
+        slots += normal.length;
+    const sequence: TickerPublication[] = [];
+    for (let slot = 1; slot <= slots; slot++) {
+        sequence.push(normal[(slot - 1) % normal.length]);
+        for (const group of groups) {
+            if (slot % group.interval === 0) sequence.push(group.rows[group.index++ % group.rows.length]);
+        }
+    }
+    return [...sequence.splice(-groups.length), ...sequence];
+}

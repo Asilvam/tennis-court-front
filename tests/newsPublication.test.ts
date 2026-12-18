@@ -1,11 +1,28 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-    buildNewsFields, changeNewsStart, liveHeadlines, monthlyWindow, newsDraft, newsStatus, newsToday, safeHeadlineLink,
+    buildNewsFields, changeNewsStart, headlineRotation, liveHeadlines, monthlyWindow, newsDraft, newsStatus, newsToday, safeHeadlineLink,
 } from '../src/utils/newsPublication.ts';
 import type { AdminPublication, TickerPublication } from '../src/utils/newsPublication.ts';
 
 const now = Date.parse('2026-12-17T14:30:00Z');
+
+test('rotation counts normals including RSS and alternates priority items across loops', () => {
+    const row = (id: string, prioridad: TickerPublication['prioridad'] = 'normal'): TickerPublication => ({
+        id, prioridad, titulo: id, resumen: null, url: null, tipo: 'noticia', origen: 'rss', fuente: 'RSS',
+        fecha: '', publicarHasta: null,
+    });
+    const urgent = row('U', 'urgente');
+    const highs = [row('A1', 'alta'), row('A2', 'alta')];
+    const normals = Array.from({ length: 6 }, (_, index) => row(String(index + 1)));
+    const ids = (rows: TickerPublication[]) => headlineRotation(rows).map(item => item.id);
+    assert.deepEqual(ids([urgent, ...highs, ...normals]),
+        ['U', 'A2', '1', '2', 'U', '3', 'A1', '4', 'U', '5', '6']);
+    assert.deepEqual(ids([urgent, highs[0], ...normals.slice(0, 2)]), ['U', 'A1', '1', '2']);
+    assert.deepEqual(ids([urgent, highs[0], normals[0]]), ['U', 'A1', '1']);
+    assert.deepEqual(ids([...highs, urgent]), ['U', 'A1', 'A2']);
+    assert.deepEqual(ids(normals), normals.map(item => item.id));
+});
 
 test('monthly drafts default to 1–5, omit unique dates and preview Santiago boundaries', () => {
     const draft = { ...newsDraft(undefined, now), titulo: 'Mensualidad', mensual: true };

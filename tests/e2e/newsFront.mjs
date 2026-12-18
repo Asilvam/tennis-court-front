@@ -115,6 +115,11 @@ try {
     await page.getByLabel('Prioridad', { exact: true }).selectOption('urgente');
     await preview.getByText('Inscripción de prueba').waitFor();
     await preview.getByText('Importante', { exact: true }).waitFor();
+    const titleBox = await title.boundingBox();
+    const previewBox = await preview.boundingBox();
+    assert.ok(previewBox.y >= titleBox.y + titleBox.height);
+    assert.equal(previewBox.width, titleBox.width);
+    assert.equal(await preview.locator('.ctq-headline__label').evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(180, 60, 60)');
     assert.equal(fixture.requests.filter(path => path === 'POST /news-ctq/admin').length, 0);
     await page.locator('.ctq-nav__brand').click();
     await page.getByRole('heading', { name: 'Cambios sin guardar' }).waitFor();
