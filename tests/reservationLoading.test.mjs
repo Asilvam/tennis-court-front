@@ -47,7 +47,8 @@ test('cancelling a reservation shows loading until its hold is released and prev
   assert.equal(button('btn-cancel').props.disabled, true);
   assert.equal(button('btn-cancel').props['aria-busy'], true);
   assert.ok(nodes(button('btn-cancel')).some(n => n.type === 'Spinner'));
-  assert.ok(nodes(button('close-button')).some(n => n.type === 'Spinner'));
+  assert.equal(button('close-button').props.disabled, true);
+  assert.ok(!nodes(button('close-button')).some(n => n.type === 'Spinner'));
   assert.ok(!nodes(h.tree).filter(n => n.type === 'button' && n.props.className?.includes('btn-confirm')).some(n => nodes(n).some(c => c.type === 'Spinner')));
   release(); await flush();
   assert.equal(h.closed, 1); assert.equal(h.refreshed, 1);
