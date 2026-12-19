@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef } from 'react';
 import { UNSAFE_NavigationContext } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { confirmDiscardCategoryChanges } from '../utils/categoryConfirmation';
+import type { UnsavedEditorContext } from '../utils/categoryConfirmation';
 
 let categoryPopHandler: ((event: PopStateEvent) => void) | undefined;
 // Loaded by App before BrowserRouter registers its history listener.
@@ -13,7 +14,7 @@ if (typeof window !== 'undefined') {
     );
 }
 
-export function useUnsavedEditorChanges(dirty: boolean, saving: boolean, context: 'categories' | 'match-result' | 'membership-payment' = 'categories') {
+export function useUnsavedEditorChanges(dirty: boolean, saving: boolean, context: UnsavedEditorContext = 'categories') {
     const { navigator } = useContext(UNSAFE_NavigationContext);
     const latest = useRef({ dirty, saving });
     latest.current = { dirty, saving };
