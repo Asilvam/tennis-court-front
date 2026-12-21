@@ -15,8 +15,9 @@ test('retired component and its private stylesheet are removed', async () => {
 
 test('home retains both static club images without consuming the retired API', async () => {
   const home = await readFile(new URL('../src/components/Home.tsx', import.meta.url), 'utf8');
+  const slides = await readFile(new URL('../src/utils/homeCarousel.ts', import.meta.url), 'utf8');
   for (const asset of ['/images/new_logo_ctq.png', '/images/logo_circ_ctq.jpeg']) {
-    assert.ok(home.includes(asset));
+    assert.ok(slides.includes(asset));
     await access(new URL('../public' + asset, import.meta.url));
   }
   assert.doesNotMatch(home, /info-items|ImageUploadForm/);

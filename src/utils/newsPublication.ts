@@ -1,19 +1,19 @@
 import { DateTime } from 'luxon';
 
-export const newsTypes = ['ctq', 'aviso', 'resultado'] as const;
-export const newsPriorities = ['normal', 'alta', 'urgente'] as const;
+export const newsTypes = ['noticia', 'ctq', 'resultado', 'importante', 'en_vivo', 'aviso'] as const;
+export const newsTitleMaxLength = 160;
 export type NewsType = (typeof newsTypes)[number];
-export type NewsPriority = (typeof newsPriorities)[number];
+export type NewsPriority = 'normal' | 'alta' | 'urgente';
 export type NewsState = 'borrador' | 'publicado' | 'archivado';
 
 export interface NewsHeadline {
     titulo: string;
     url: string | null;
-    tipo: NewsType | 'noticia';
-    prioridad: NewsPriority;
+    tipo: NewsType;
 }
 
 export interface TickerPublication extends NewsHeadline {
+    prioridad: NewsPriority;
     id: string;
     resumen: string | null;
     origen: 'manual' | 'rss';
@@ -42,7 +42,7 @@ export interface AdminPublication extends NewsFields {
 }
 
 export type NewsPayload = NewsFields & { estado?: NewsState };
-export type NewsDraft = Omit<NewsFields, 'resumen' | 'url' | 'publicarDesde' | 'publicarHasta' | 'vigenciaMensual'> & {
+export type NewsDraft = Omit<NewsFields, 'resumen' | 'url' | 'prioridad' | 'publicarDesde' | 'publicarHasta' | 'vigenciaMensual'> & {
     resumen: string;
     url: string;
     publicarDesde: string;
@@ -57,6 +57,8 @@ export const newsLabels: Record<NewsHeadline['tipo'], string> = {
     aviso: 'Aviso',
     resultado: 'Resultados',
     noticia: 'Noticias',
+    importante: 'Importante',
+    en_vivo: 'En vivo',
 };
 
 const chile = 'America/Santiago';
@@ -89,23 +91,34 @@ export function earliestNewsEnd(start: string, today: string) {
     return start === today ? chileDay(start)?.plus({ days: 1 }).toISODate() ?? '' : start;
 }
 
+function inclusiveNewsEnd(value: string) {
+    const deadline = DateTime.fromISO(value, { zone: chile });
+    // Older publications could end during the day rather than at the next midnight.
+    return deadline.equals(deadline.startOf('day')) ? deadline.minus({ days: 1 }) : deadline;
+}
+
+export function newsHistoryDates(row: Pick<AdminPublication, 'publicarDesde' | 'publicarHasta' | 'vigenciaMensual'>) {
+    if (row.vigenciaMensual)
+        return { from: `Día ${row.vigenciaMensual.desdeDia}`, until: `Día ${row.vigenciaMensual.hastaDia}`, monthly: true };
+    return {
+        from: row.publicarDesde ? formatNewsDate(row.publicarDesde) : 'Sin fecha',
+        until: row.publicarHasta ? inclusiveNewsEnd(row.publicarHasta).toFormat('dd/MM/yyyy') : 'Sin fecha',
+        monthly: false,
+    };
+}
+
 export function newsDraft(row?: AdminPublication, now = Date.now()): NewsDraft {
     const today = newsToday(now);
     const useDefaults = !row || row.estado === 'borrador' || !!row.vigenciaMensual;
     const start = row?.publicarDesde ? DateTime.fromISO(row.publicarDesde, { zone: chile }).toISODate() ?? '' :
         useDefaults ? today : '';
     let end = useDefaults ? earliestNewsEnd(start, today) : '';
-    if (row?.publicarHasta) {
-        const deadline = DateTime.fromISO(row.publicarHasta, { zone: chile });
-        // Old publications could expire during a day, rather than at the next day boundary.
-        end = (deadline.equals(deadline.startOf('day')) ? deadline.minus({ days: 1 }) : deadline).toISODate() ?? '';
-    }
+    if (row?.publicarHasta) end = inclusiveNewsEnd(row.publicarHasta).toISODate() ?? '';
     return {
         titulo: row?.titulo ?? '',
         resumen: row?.resumen ?? '',
         url: row?.url ?? '',
         tipo: row?.tipo ?? 'ctq',
-        prioridad: row?.prioridad ?? 'normal',
         publicarDesde: start,
         publicarHasta: end,
         mensual: !!row?.vigenciaMensual,
@@ -122,15 +135,22 @@ export function changeNewsStart(draft: NewsDraft, start: string, today: string):
     return { ...draft, publicarDesde: start, publicarHasta: end };
 }
 
+export function insertNewsTitleEmoji(title: string, emoji: string, cursor: number) {
+    if (title.length + emoji.length > newsTitleMaxLength) return null;
+    const at = Math.max(0, Math.min(cursor, title.length));
+    return { title: title.slice(0, at) + emoji + title.slice(at), cursor: at + emoji.length };
+}
+
 export function buildNewsFields(draft: NewsDraft, original?: AdminPublication, now = Date.now(), publishing = false) {
     const errors: Partial<Record<keyof NewsDraft, string>> = {};
     const titulo = draft.titulo.trim();
     const resumen = draft.resumen.trim();
     const url = safeHeadlineLink(draft.url);
-    if (!titulo || titulo.length > 160) errors.titulo = 'Ingresa un titular de 1 a 160 caracteres.';
+    if (!titulo || titulo.length > newsTitleMaxLength) errors.titulo = 'Ingresa un titular de 1 a 160 caracteres.';
     if (resumen.length > 500) errors.resumen = 'Usa hasta 500 caracteres.';
     if (draft.url.trim() && (!url || url.length > 2048)) errors.url = 'Usa una ruta interna o un enlace HTTPS válido.';
-    const shared = { titulo, resumen: resumen || null, url, tipo: draft.tipo, prioridad: draft.prioridad };
+    const prioridad: NewsPriority = draft.tipo === 'importante' ? 'urgente' : draft.tipo === 'en_vivo' ? 'alta' : 'normal';
+    const shared = { titulo, resumen: resumen || null, url, tipo: draft.tipo, prioridad };
     if (draft.mensual) {
         const desdeDia = Number(draft.desdeDia);
         const hastaDia = Number(draft.hastaDia);
@@ -173,7 +193,7 @@ export function newsStatus(row: AdminPublication, now: number) {
     if (row.estado === 'archivado') return 'Archivado';
     if (row.vigenciaMensual)
         return monthlyWindow(row.vigenciaMensual.desdeDia, row.vigenciaMensual.hastaDia, now)?.visible ? 'Vigente' : 'Programado';
-    if (row.publicarHasta && Date.parse(row.publicarHasta) <= now) return 'Vencido';
+    if (row.publicarHasta && Date.parse(row.publicarHasta) <= now) return 'Archivado';
     if (row.publicarDesde && Date.parse(row.publicarDesde) > now) return 'Programado';
     return 'Vigente';
 }
@@ -198,7 +218,7 @@ export function liveHeadlines(rows: TickerPublication[], now: number) {
     return rows.filter(row => row.publicarHasta === null || Date.parse(row.publicarHasta) > now);
 }
 
-export function headlineRotation(rows: TickerPublication[]) {
+function clubHeadlineRotation(rows: TickerPublication[]) {
     const normal = rows.filter(row => row.prioridad === 'normal');
     const urgent = rows.filter(row => row.prioridad === 'urgente');
     const high = rows.filter(row => row.prioridad === 'alta');
@@ -221,4 +241,21 @@ export function headlineRotation(rows: TickerPublication[]) {
         }
     }
     return [...sequence.splice(-groups.length), ...sequence];
+}
+
+export function headlineRotation(rows: TickerPublication[]) {
+    const club = clubHeadlineRotation(rows.filter(row => row.origen === 'manual'));
+    const seenExternal = new Set<string>();
+    const external = rows.filter(row => {
+        if (row.origen !== 'rss' || seenExternal.has(row.id)) return false;
+        seenExternal.add(row.id);
+        return true;
+    });
+    if (!club.length) return external;
+    if (!external.length) return club;
+
+    const sequence: TickerPublication[] = [];
+    for (let index = 0; index < external.length; index += 3)
+        sequence.push(...club, ...external.slice(index, index + 3));
+    return sequence;
 }

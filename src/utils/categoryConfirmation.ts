@@ -2,7 +2,7 @@ import Swal from 'sweetalert2';
 
 let confirmationOpen = false;
 
-export type UnsavedEditorContext = 'categories' | 'match-result' | 'membership-payment' | 'news';
+export type UnsavedEditorContext = 'categories' | 'match-result' | 'membership-payment' | 'news' | 'home-carousel';
 
 export async function confirmDiscardCategoryChanges(
     action: 'leave' | 'reload',
@@ -23,6 +23,8 @@ export async function confirmDiscardCategoryChanges(
                         ? 'Si sales ahora, perderás el resultado que no has guardado.'
                         : context === 'news'
                         ? 'Si sales ahora, perderás los cambios de la publicación que no has guardado.'
+                        : context === 'home-carousel'
+                        ? 'Si sales ahora, perderás los cambios del carrusel que no has guardado.'
                         : 'Si sales ahora, perderás los cambios de categorías y puntajes que no has guardado.',
             showCancelButton: true,
             confirmButtonText:

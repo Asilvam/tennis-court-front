@@ -25,7 +25,7 @@ function revealFocusedHeadline(event: FocusEvent<HTMLDivElement>) {
 
 export default function NewsTicker() {
     const [rows, setRows] = useState<TickerPublication[]>([]);
-    const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
+    const [stale, setStale] = useState(false);
     const [visible, setVisible] = useState(() => document.visibilityState === 'visible');
     const [now, setNow] = useState(Date.now);
     const items = headlineRotation(liveHeadlines(rows, now));
@@ -63,11 +63,11 @@ export default function NewsTicker() {
                 const next = await getNewsTicker(controller.signal);
                 if (controller.signal.aborted) return;
                 setRows(next);
-                setPhase('ready');
+                setStale(false);
                 setNow(Date.now());
             } catch {
                 if (!controller.signal.aborted) {
-                    setPhase('error');
+                    setStale(true);
                     setNow(Date.now());
                 }
             } finally {
@@ -89,18 +89,16 @@ export default function NewsTicker() {
         return () => window.clearTimeout(timer);
     }, [now, rows, visible]);
 
+    if (!items.length) return null;
+
     return (
-        <section className="ctq-news-ticker" aria-label="Titulares del club" tabIndex={items.length ? 0 : undefined}>
+        <section className="ctq-news-ticker" aria-label="Titulares del club" tabIndex={0}>
             <div className="ctq-news-ticker__story" onFocus={revealFocusedHeadline}>
-                {items.length ? (
-                    <div className="ctq-news-ticker__track" style={{ '--ctq-news-duration': `${Math.max(20, items.length * 8)}s` } as CSSProperties}>
-                        {renderLine(false)}
-                        {renderLine(true)}
-                    </div>
-                ) :
-                    <p role="status">{phase === 'loading' ? 'Cargando titulares…' : phase === 'error' ?
-                        'No se pudieron cargar las noticias.' : 'Sin titulares por ahora.'}</p>}
-                {items.length > 0 && phase === 'error' && <p className="ctq-news-ticker__notice" role="status">Noticias sin actualizar</p>}
+                <div className="ctq-news-ticker__track" style={{ '--ctq-news-duration': `${Math.max(20, items.length * 8)}s` } as CSSProperties}>
+                    {renderLine(false)}
+                    {renderLine(true)}
+                </div>
+                {stale && <p className="ctq-news-ticker__notice" role="status">Noticias sin actualizar</p>}
             </div>
         </section>
     );

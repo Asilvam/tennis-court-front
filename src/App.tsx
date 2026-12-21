@@ -11,6 +11,8 @@ import './hooks/useUnsavedCategoryChanges';
 import { MembershipSessionBoundary } from './components/MembershipSessionBoundary';
 import { AuthSessionBoundary } from './components/AuthSessionBoundary';
 
+const AdminHomeCarousel = lazy(() => import('./components/AdminHomeCarousel'));
+
 const Login = lazy(() => import('./components/Login.tsx'));
 const Dashboard = lazy(() => import('./components/Dashboard.tsx'));
 const PlayerForm = lazy(() => import('./components/PlayerForm.tsx'));
@@ -75,6 +77,7 @@ const App: React.FC = () => {
                                                                element={<ProtectedRoute adminOnly={true}><AdminRegister /></ProtectedRoute>} />
                                                         <Route path="/adminpayments" element={<ProtectedRoute adminOnly={true}><AdminMembershipPayments /></ProtectedRoute>} />
                                                         <Route path="/adminnews" element={<ProtectedRoute adminOnly><AdminNews /></ProtectedRoute>} />
+                                                        <Route path="/admincarousel" element={<ProtectedRoute adminOnly><AdminHomeCarousel /></ProtectedRoute>} />
                                                         <Route path="/adminreserves"
                                                                element={<ProtectedRoute adminOnly={true}><AdminReserves /></ProtectedRoute>} />
                                                         <Route path="/multibooking"

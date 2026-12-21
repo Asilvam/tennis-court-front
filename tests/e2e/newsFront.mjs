@@ -50,6 +50,10 @@ try {
     const alert = page.locator('.ctq-news-admin').getByRole('alert');
     const title = page.getByLabel('Titular', { exact: true });
     const goto = path => page.goto(origin + path);
+    const choose = async (label, option) => {
+        await page.getByRole('combobox', { name: label, exact: true }).click();
+        await page.getByRole('option', { name: option, exact: true }).click();
+    };
     const fit = async () => {
         const { scrollWidth, width, offenders } = await page.evaluate(() => ({
             scrollWidth: document.documentElement.scrollWidth,
@@ -106,15 +110,44 @@ try {
     assert.equal(await from.innerText(), '17/12/2026');
     assert.equal(await until.innerText(), '18/12/2026');
     assert.equal(await page.locator('input[type=datetime-local], input[type=time]').count(), 0);
+    const history = page.getByRole('tab', { name: 'Historial' });
+    const newTab = page.getByRole('tab', { name: 'Nueva publicación' });
+    await newTab.press('ArrowRight');
+    assert.equal(await history.getAttribute('aria-selected'), 'true');
     await page.getByRole('button', { name: /Cancha 2 en mantención/ }).waitFor();
+    await history.press('ArrowLeft');
     await page.getByRole('button', { name: 'Guardar borrador' }).click();
     await page.getByText('Ingresa un titular de 1 a 160 caracteres.').waitFor();
     assert.equal(await title.getAttribute('aria-invalid'), 'true');
+    await title.fill('Final del club');
+    await title.evaluate(node => node.setSelectionRange(6, 6));
+    await page.getByRole('button', { name: 'Insertar emoji: Tenis' }).click();
+    const decorated = 'Final \u{1F3BE}del club';
+    assert.equal(await title.inputValue(), decorated);
+    assert.equal(await title.evaluate(node => node === document.activeElement && node.selectionStart === 8), true);
+    await preview.locator('.ctq-headline__title:not([aria-hidden])').filter({ hasText: decorated }).waitFor();
     await title.fill('Inscripción de prueba');
-    await page.getByLabel('Tipo', { exact: true }).selectOption('aviso');
-    await page.getByLabel('Prioridad', { exact: true }).selectOption('urgente');
-    await preview.getByText('Inscripción de prueba').waitFor();
+    await page.getByRole('combobox', { name: 'Tipo', exact: true }).click();
+    assert.deepEqual(await page.getByRole('option').allTextContents(), ['Noticias', 'CTQ', 'Resultados', 'Importante', 'En vivo', 'Aviso']);
+    assert.equal(await page.getByRole('listbox').evaluate(node => node.scrollHeight <= node.clientHeight), true,
+        'All six publication types fit without scrolling on desktop');
+    await page.getByRole('option', { name: 'Aviso', exact: true }).click();
+    assert.equal(await page.getByRole('combobox', { name: 'Prioridad', exact: true }).count(), 0);
+    await preview.getByText('Aviso', { exact: true }).waitFor();
+    await choose('Tipo', 'Importante');
+    await preview.locator('.ctq-headline__title:not([aria-hidden])').filter({ hasText: 'Inscripción de prueba' }).waitFor();
     await preview.getByText('Importante', { exact: true }).waitFor();
+    const previewTrack = preview.locator('.ctq-headline__preview-track');
+    assert.equal(await previewTrack.evaluate(node => getComputedStyle(node).animationName), 'ctq-news-scroll');
+    const labelX = (await preview.locator('.ctq-headline__label').boundingBox()).x;
+    const previewX = (await previewTrack.boundingBox()).x;
+    await page.waitForFunction(x => document.querySelector('.ctq-headline__preview-track').getBoundingClientRect().x < x - 2, previewX);
+    assert.equal((await preview.locator('.ctq-headline__label').boundingBox()).x, labelX);
+    await preview.getByRole('button', { name: 'Pausar vista previa' }).click();
+    assert.equal(await previewTrack.evaluate(node => getComputedStyle(node).animationPlayState), 'paused');
+    await previewTrack.evaluate(node => { node.getAnimations()[0].currentTime = 0; });
+    await preview.screenshot({ path: resolve(output, 'previa-escritorio.png') });
+    await preview.getByRole('button', { name: 'Reanudar vista previa' }).click();
     const titleBox = await title.boundingBox();
     const previewBox = await preview.boundingBox();
     assert.ok(previewBox.y >= titleBox.y + titleBox.height);
@@ -127,7 +160,10 @@ try {
     assert.equal(await title.inputValue(), 'Inscripción de prueba');
     await page.getByRole('button', { name: 'Guardar borrador' }).click();
     await page.getByText('Borrador guardado.', { exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Editar publicación', exact: true }).waitFor();
+    assert.equal(await title.inputValue(), 'Inscripción de prueba');
     assert.equal(fixture.rows[0].estado, 'borrador');
+    assert.equal(fixture.rows[0].prioridad, 'urgente');
     const start = Date.parse('2027-01-01T03:00:00Z');
     const end = Date.parse('2027-01-06T03:00:00Z');
     const calendar = page.locator('.ctq-news-calendar');
@@ -146,6 +182,10 @@ try {
     assert.equal(await until.innerText(), '05/01/2027');
     await page.getByRole('button', { name: 'Programar', exact: true }).click();
     await page.getByText('Publicación programada.', { exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Nueva publicación', exact: true }).waitFor();
+    assert.equal(await title.inputValue(), '');
+    await history.click();
+    await page.getByRole('button', { name: /Inscripción de prueba.*Programado.*Desde: 01\/01\/2027.*Hasta: 05\/01\/2027/ }).waitFor();
     assert.equal(Date.parse(fixture.rows[0].publicarDesde), start, 'Uses Chile, not browser timezone');
     assert.equal(Date.parse(fixture.rows[0].publicarHasta), end);
     await goto('/');
@@ -166,10 +206,10 @@ try {
     fixture.failTicker = false;
 
     await goto('/adminnews');
-    await page.getByRole('button', { name: /Inscripción de prueba.*Vencido/ }).click();
-    await page.getByRole('button', { name: 'Archivar', exact: true }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Archivar', exact: true }).click();
-    await page.getByText('Publicación archivada.', { exact: true }).waitFor();
+    await history.click();
+    await page.getByRole('button', { name: /Inscripción de prueba.*Archivado/ }).click();
+    await page.getByRole('heading', { name: 'Editar publicación' }).waitFor();
+    assert.equal(await title.isDisabled(), true);
     assert.equal(fixture.rows[0].estado, 'archivado');
     await page.getByRole('button', { name: 'Nueva publicación', exact: true }).click();
     await title.fill('Respuesta perdida de prueba');
@@ -179,6 +219,7 @@ try {
     assert.equal(await title.inputValue(), 'Respuesta perdida de prueba');
     assert.equal(await page.getByRole('button', { name: 'Guardar borrador' }).isDisabled(), true);
     assert.equal(fixture.rows.filter(row => row.titulo === 'Respuesta perdida de prueba').length, 1);
+    await page.getByRole('button', { name: 'Revisar listado' }).click();
     await page.getByRole('button', { name: /Respuesta perdida de prueba/ }).click();
     await page.getByRole('dialog').getByRole('button', { name: /Descartar/ }).click();
     await page.getByRole('heading', { name: 'Editar publicación' }).waitFor();
@@ -200,11 +241,16 @@ try {
     }
     await page.getByRole('button', { name: 'Nueva publicación', exact: true }).click();
     await title.fill('Comunicado inmediato');
-    await page.getByLabel('Tipo', { exact: true }).selectOption('resultado');
+    await choose('Tipo', 'Resultados');
     await page.getByRole('button', { name: 'Publicar ahora', exact: true }).click();
     await page.getByText('Publicación visible en la franja.', { exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Nueva publicación', exact: true }).waitFor();
+    assert.equal(await title.inputValue(), '');
+    await history.click();
+    await page.getByRole('button', { name: /Comunicado inmediato.*Vigente/ }).waitFor();
     assert.equal(fixture.rows[0].estado, 'publicado');
     assert.equal(fixture.rows[0].tipo, 'resultado');
+    assert.equal(fixture.rows[0].prioridad, 'normal');
     assert.equal(Date.parse(fixture.rows[0].publicarDesde), end);
     assert.equal(Date.parse(fixture.rows[0].publicarHasta), Date.parse('2027-01-08T03:00:00Z'));
     await page.setViewportSize({ width: 390, height: 844 });
@@ -218,16 +264,26 @@ try {
     await page.screenshot({ path: resolve(output, 'franja-movil.png'), fullPage: true });
     await goto('/adminnews');
     await title.fill('Recuerda pagar tu mensualidad por la app');
-    await page.getByLabel('Tipo', { exact: true }).selectOption('aviso');
-    await page.getByLabel('Frecuencia').selectOption('monthly');
-    assert.equal(await page.getByLabel('Día inicial').inputValue(), '1');
-    assert.equal(await page.getByLabel('Día final (inclusive)').inputValue(), '5');
+    await choose('Tipo', 'Aviso');
+    await choose('Frecuencia', 'Cada mes');
+    await choose('Día inicial', '1');
+    await choose('Día final (inclusive)', '5');
+    assert.equal(await previewTrack.evaluate(node => getComputedStyle(node).animationName), 'none');
+    assert.equal(await preview.getByRole('button', { name: 'Pausar vista previa' }).count(), 0);
     await page.getByText('Próxima vigencia: 01/02/2027 al 05/02/2027').waitFor();
     await fit();
+    await preview.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await preview.screenshot({ path: resolve(output, 'previa-movil.png') });
     await page.getByRole('button', { name: 'Programar', exact: true }).click();
     await page.getByText('Publicación programada.', { exact: true }).waitFor();
     assert.deepEqual(fixture.rows[0].vigenciaMensual, { desdeDia: 1, hastaDia: 5 });
     assert.equal(fixture.rows[0].publicarHasta, null);
+    fixture.emptyTicker = true;
+    const emptyResponse = page.waitForResponse(response => response.url().includes('/news-ctq/ticker') && response.ok());
+    await goto('/');
+    await emptyResponse;
+    assert.equal(await tickerRegion.count(), 0);
+    assert.equal(await page.locator('.home-news-band').isVisible(), false);
     const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
     await memberContext.route('**/*', routeLocal);
     const newUser = await memberContext.newPage();

@@ -13,19 +13,28 @@ export function MembershipBillingSelect({
   options,
   onChange,
   disabled = false,
+  inputId,
+  errorId,
+  maxMenuHeight = 240,
 }: {
   label: string;
   value: string;
   options: BillingOption[];
   onChange: (value: string) => void;
   disabled?: boolean;
+  inputId?: string;
+  errorId?: string;
+  maxMenuHeight?: number;
 }) {
-  const id = useId();
+  const fallbackId = useId();
+  const id = inputId ?? fallbackId;
   return (
     <div className="ap-field">
       <label htmlFor={id}>{label}</label>
       <Select<BillingOption>
         inputId={id}
+        aria-invalid={errorId ? true : undefined}
+        aria-errormessage={errorId}
         className="ap-select"
         classNamePrefix="ap-select"
         unstyled
@@ -40,7 +49,7 @@ export function MembershipBillingSelect({
         menuPosition="fixed"
         menuPlacement="auto"
         menuShouldScrollIntoView={false}
-        maxMenuHeight={240}
+        maxMenuHeight={maxMenuHeight}
         noOptionsMessage={() => 'Sin opciones'}
       />
     </div>

@@ -90,7 +90,7 @@
 .ctq-headline--band .ctq-headline__body { flex: 1 1 auto; padding: 8px 12px; }
 .ctq-headline--band[data-category="ctq"] { --ctq-label-bg: #246183; }
 .ctq-headline--band[data-category="resultado"] { --ctq-label-bg: #277154; }
-.ctq-headline--band[data-category="importante"] { --ctq-label-bg: #b43c3c; }
+.ctq-headline--band:is([data-category="importante"], [data-category="en_vivo"]) { --ctq-label-bg: #b43c3c; }
 .ctq-headline--band[data-category="aviso"] { --ctq-label-bg: #f9e64d; --ctq-label-text: #10243a; }
 .ctq-news-ticker__story:hover .ctq-news-ticker__track,
 .ctq-news-ticker:focus-within .ctq-news-ticker__track { animation-play-state: paused; }

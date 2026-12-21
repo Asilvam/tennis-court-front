@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useMemo} from 'react';
 import { Link } from 'react-router-dom';
 import { FaWhatsapp } from 'react-icons/fa';
 import { MdEventAvailable, MdLeaderboard, MdLogin, MdOutlineEmail, MdOutlinePlace, MdPersonAdd, MdReceiptLong } from 'react-icons/md';
@@ -6,39 +6,11 @@ import { existTokenInLocalStorage } from '../utils/tokenUtils.ts';
 import { getUserInfoFromLocalStorage } from '../utils/userUtils.ts';
 import '../styles/Home.css';
 import NewsTicker from "./NewsTicker.tsx";
-
-const heroFlags = [
-    {
-        src: '/images/new_logo_ctq.png',
-        alt: 'Bandera Club de Tenis Quintero',
-        variant: 'landscape',
-    },
-    {
-        src: '/images/logo_circ_ctq.jpeg',
-        alt: 'Insignia Club de Tenis Quintero',
-        variant: 'circle',
-    },
-    // {
-    //     src: '/images/torneo.png',
-    //     alt: 'Bandera Club de Tenis Quintero',
-    //     variant: 'landscape',
-    // }
-] as const;
+import HomeCarousel from './HomeCarousel';
 
 const Home: React.FC = () => {
     const tokenExists = existTokenInLocalStorage();
     const userInfo = getUserInfoFromLocalStorage();
-    const [activeFlagIndex, setActiveFlagIndex] = useState(0);
-
-    useEffect(() => {
-        const intervalId = window.setInterval(() => {
-            setActiveFlagIndex((currentIndex) => (currentIndex + 1) % heroFlags.length);
-        }, 5000);
-
-        return () => {
-            window.clearInterval(intervalId);
-        };
-    }, []);
 
     const primaryActions = useMemo(() => {
         if (tokenExists) {
@@ -64,18 +36,7 @@ const Home: React.FC = () => {
         <div className="home-page">
             <section className="home-hero">
                 <div className="home-hero__content">
-                    <div className="home-hero__flag" aria-label="Identidad visual del club">
-                        <div className={`home-hero__flag-stage home-hero__flag-stage--${heroFlags[activeFlagIndex].variant}`}>
-                            {heroFlags.map((flag, index) => (
-                                <img
-                                    key={flag.src}
-                                    src={flag.src}
-                                    alt={flag.alt}
-                                    className={`home-hero__flag-image home-hero__flag-image--${flag.variant} ${index === activeFlagIndex ? 'is-active' : ''}`}
-                                />
-                            ))}
-                        </div>
-                    </div>
+                    <HomeCarousel />
                     <div className="home-news-band">
                         <NewsTicker />
                     </div>

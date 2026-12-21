@@ -2,16 +2,49 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     buildNewsFields, changeNewsStart, headlineRotation, liveHeadlines, monthlyWindow, newsDraft, newsStatus, newsToday, safeHeadlineLink,
+    insertNewsTitleEmoji, newsHistoryDates, newsLabels, newsTitleMaxLength, newsTypes,
 } from '../src/utils/newsPublication.ts';
 import type { AdminPublication, TickerPublication } from '../src/utils/newsPublication.ts';
 
 const now = Date.parse('2026-12-17T14:30:00Z');
 
-test('rotation counts normals including RSS and alternates priority items across loops', () => {
-    const row = (id: string, prioridad: TickerPublication['prioridad'] = 'normal'): TickerPublication => ({
-        id, prioridad, titulo: id, resumen: null, url: null, tipo: 'noticia', origen: 'rss', fuente: 'RSS',
-        fecha: '', publicarHasta: null,
+test('inserts a recommended emoji at the cursor without replacing text', () => {
+    const tennis = '\u{1F3BE}';
+    const title = 'Final del club';
+    assert.deepEqual(insertNewsTitleEmoji(title, tennis, 6), { title: `Final ${tennis}del club`, cursor: 8 });
+    assert.deepEqual(insertNewsTitleEmoji(title, tennis, 0), { title: tennis + title, cursor: 2 });
+    assert.deepEqual(insertNewsTitleEmoji('', tennis, 0), { title: tennis, cursor: 2 });
+});
+
+test('keeps the full emoji or rejects insertion when the headline limit is reached', () => {
+    const rain = '\u{1F327}\uFE0F';
+    const title = 'a'.repeat(newsTitleMaxLength - rain.length);
+    assert.deepEqual(insertNewsTitleEmoji(title, rain, title.length), {
+        title: title + rain, cursor: newsTitleMaxLength,
     });
+    assert.equal(insertNewsTitleEmoji(title + 'a', rain, title.length), null);
+});
+
+test('all six editorial types keep their label and derive the fixed priority', () => {
+    assert.deepEqual(newsTypes.map(type => newsLabels[type]), ['Noticias', 'CTQ', 'Resultados', 'Importante', 'En vivo', 'Aviso']);
+    assert.deepEqual(newsTypes.map(tipo => {
+        const draft = { ...newsDraft(undefined, now), titulo: 'Titular de prueba', tipo };
+        const { fields, errors } = buildNewsFields(draft, undefined, now);
+        assert.deepEqual(errors, {});
+        assert.equal(fields.tipo, tipo);
+        return fields.prioridad;
+    }), ['normal', 'normal', 'normal', 'urgente', 'alta', 'normal']);
+});
+
+const headline = (id: string, prioridad: TickerPublication['prioridad'] = 'normal',
+    origen: TickerPublication['origen'] = 'manual'): TickerPublication => ({
+    id, prioridad, titulo: id, resumen: null, url: null, tipo: 'noticia', origen, fuente: origen,
+    fecha: '', publicarHasta: null,
+});
+const headlineIds = (rows: TickerPublication[]) => headlineRotation(rows).map(item => item.id);
+
+test('club rotation preserves urgent and high priority intervals', () => {
+    const row = headline;
     const urgent = row('U', 'urgente');
     const highs = [row('A1', 'alta'), row('A2', 'alta')];
     const normals = Array.from({ length: 6 }, (_, index) => row(String(index + 1)));
@@ -22,6 +55,32 @@ test('rotation counts normals including RSS and alternates priority items across
     assert.deepEqual(ids([urgent, highs[0], normals[0]]), ['U', 'A1', '1']);
     assert.deepEqual(ids([...highs, urgent]), ['U', 'A1', 'A2']);
     assert.deepEqual(ids(normals), normals.map(item => item.id));
+});
+
+test('opens each block with all club headlines and uses every external news item once', () => {
+    const external = Array.from({ length: 8 }, (_, index) => headline(`RSS ${index + 1}`, 'normal', 'rss'));
+    const results = ['Final 3ra', 'Final 4ta'].map(id => headline(id));
+    assert.deepEqual(headlineIds([external[0], ...results, ...external.slice(1)]), [
+        'Final 3ra', 'Final 4ta', 'RSS 1', 'RSS 2', 'RSS 3',
+        'Final 3ra', 'Final 4ta', 'RSS 4', 'RSS 5', 'RSS 6',
+        'Final 3ra', 'Final 4ta', 'RSS 7', 'RSS 8',
+    ]);
+});
+
+test('retains the club priority order in each block, even for manually published Noticias', () => {
+    const club = [headline('Normal'), headline('Urgente', 'urgente'), headline('En vivo', 'alta')];
+    const external = ['Uno', 'Dos', 'Tres', 'Cuatro'].map(id => headline(id, 'normal', 'rss'));
+    assert.deepEqual(headlineIds([...club, ...external]), [
+        'Urgente', 'En vivo', 'Normal', 'Uno', 'Dos', 'Tres', 'Urgente', 'En vivo', 'Normal', 'Cuatro',
+    ]);
+});
+
+test('does not repeat external articles, including when there are no club headlines', () => {
+    const a = headline('A', 'normal', 'rss');
+    const b = headline('B', 'normal', 'rss');
+    assert.deepEqual(headlineIds([a, b, a]), ['A', 'B']);
+    assert.deepEqual(headlineIds([a, headline('Club'), a, b]), ['Club', 'A', 'B']);
+    assert.deepEqual(headlineRotation([]), []);
 });
 
 test('monthly drafts default to 1–5, omit unique dates and preview Santiago boundaries', () => {
@@ -81,6 +140,16 @@ const row: AdminPublication = {
     fechaPublicacion: '2026-12-17T10:00:00Z', creadoEn: '', actualizadoEn: '',
 };
 
+test('history displays the inclusive end date and the days of recurring publications', () => {
+    assert.deepEqual(newsHistoryDates({ ...row, publicarHasta: '2026-12-26T03:00:00.000Z' }), {
+        from: '17/12/2026', until: '25/12/2026', monthly: false,
+    });
+    assert.deepEqual(newsHistoryDates({ ...row, vigenciaMensual: { desdeDia: 1, hastaDia: 5 } }), {
+        from: 'Día 1', until: 'Día 5', monthly: true,
+    });
+    assert.equal(newsStatus({ ...row, vigenciaMensual: { desdeDia: 1, hastaDia: 5 } }, now), 'Programado');
+});
+
 test('round trips unchanged precise timestamps when editing other fields', () => {
     const draft = newsDraft(row, now);
     assert.equal(draft.publicarDesde, '2026-12-17');
@@ -114,7 +183,7 @@ test('status and ticker expiry use inclusive start and exclusive end', () => {
     const end = Date.parse(row.publicarHasta!);
     assert.equal(newsStatus(row, start - 1), 'Programado');
     assert.equal(newsStatus(row, start), 'Vigente');
-    assert.equal(newsStatus(row, end), 'Vencido');
+    assert.equal(newsStatus(row, end), 'Archivado');
     assert.equal(newsStatus({ ...row, estado: 'archivado' }, start), 'Archivado');
     assert.equal(newsStatus({ ...row, estado: 'borrador' }, start), 'Borrador');
     const headline: TickerPublication = { ...row, origen: 'manual', fuente: 'CTQ', fecha: row.publicarDesde! };

@@ -95,6 +95,19 @@
   padding: 18px;
 }
 
+.home-hero__flag-stage--photo { background: #0d1d30; }
+.home-hero__flag-image--photo { object-fit: contain; }
+.home-carousel__image-button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.home-carousel__image-button:focus-visible { outline: 2px solid #3e8cba; outline-offset: -4px; }
+
 .home-kicker {
   display: inline-flex;
   align-items: center;
@@ -203,6 +216,8 @@
   position: relative;
   z-index: 2;
 }
+
+.home-news-band:empty { display: none; }
 
 .home-action-btn {
   min-height: 54px;

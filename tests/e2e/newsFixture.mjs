@@ -8,12 +8,12 @@ export function createNewsFixture(expiresAt = Date.now() + 86400000) {
     const demoToken = ['eyJhbGciOiJub25lIn0', Buffer.from(JSON.stringify({ exp: Math.floor(expiresAt / 1000) })).toString('base64url'), 'demo'].join('.');
     const date = new Date().toISOString();
     const rows = [{
-        id: '1', titulo: 'Cancha 2 en mantención', tipo: 'aviso', prioridad: 'urgente', estado: 'publicado',
+        id: '1', titulo: 'Cancha 2 en mantención', tipo: 'importante', prioridad: 'urgente', estado: 'publicado',
         url: null, resumen: null, publicarDesde: null, publicarHasta: null, fechaPublicacion: date, creadoEn: date, actualizadoEn: date,
     }];
     const rss = { id: 'rss-1', titulo: 'Actualidad del circuito internacional', tipo: 'noticia', prioridad: 'normal',
         origen: 'rss', fuente: 'Punto de Break', fecha: date, resumen: null, url: 'https://example.invalid/tenis', publicarHasta: null };
-    const fixture = { rows, requests: [], now: Date.now, failTicker: false, failAfterCreate: false, role: 'admin' };
+    const fixture = { rows, requests: [], now: Date.now, failTicker: false, emptyTicker: false, failAfterCreate: false, role: 'admin' };
     const server = createServer(async (req, res) => {
         const origin = req.headers.origin;
         if (origin && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)) res.setHeader('Access-Control-Allow-Origin', origin);
@@ -44,6 +44,7 @@ export function createNewsFixture(expiresAt = Date.now() + 86400000) {
                 : send(401, { message: 'Falta sesión de muestra' });
         if (pathname === '/news-ctq/ticker' && req.method === 'GET') {
             if (fixture.failTicker) return send(503, { message: 'Fallo simulado' });
+            if (fixture.emptyTicker) return send(200, { publicaciones: [] });
             const rank = { normal: 0, alta: 1, urgente: 2 };
             const chile = DateTime.fromMillis(now, { zone: 'America/Santiago' });
             const visible = rows.filter(row => row.estado === 'publicado' &&
@@ -63,6 +64,10 @@ export function createNewsFixture(expiresAt = Date.now() + 86400000) {
             if (req.headers.authorization !== 'Bearer ' + demoToken) return send(401, { message: 'Falta sesión de muestra' });
             if (fixture.role !== 'admin') return send(403, { message: 'Se requiere un administrador activo' });
             if (req.method === 'GET') {
+                rows.forEach(row => {
+                    if (row.estado === 'publicado' && !row.vigenciaMensual && row.publicarHasta && Date.parse(row.publicarHasta) <= now)
+                        row.estado = 'archivado';
+                });
                 const page = Number(searchParams.get('page') ?? 1);
                 const limit = Number(searchParams.get('limit') ?? 10);
                 return send(200, { publicaciones: rows.slice((page - 1) * limit, page * limit), total: rows.length, page, limit });
