@@ -1,10 +1,31 @@
 import axios from 'axios';
 import { carouselPhotoSizeError, defaultCarouselVisibility, type AdminHomePhoto, type CarouselDefaults, type HomeCarouselEditor, type HomePhoto } from './homeCarousel';
+import type { CarouselReaction, CarouselStats, MyCarouselReactions, ReactionCounts } from './carouselReactions';
 
 const endpoint = () => `${import.meta.env.VITE_API_URL}/home-carousel`;
 const admin = (token: string, signal?: AbortSignal) => ({
     headers: { Authorization: `Bearer ${token}` }, timeout: 15000, signal,
 });
+
+export async function getCarouselStats(signal: AbortSignal, token?: string) {
+    const { data } = await axios.get<CarouselStats>(`${endpoint()}/${token ? 'admin/' : ''}reactions`,
+        token ? admin(token, signal) : { signal, timeout: 10000 });
+    return data;
+}
+
+export async function getMyCarouselReactions(token: string, signal: AbortSignal) {
+    const { data } = await axios.get<MyCarouselReactions>(`${endpoint()}/me/reactions`, admin(token, signal));
+    return data;
+}
+
+export async function saveCarouselReaction(token: string, id: string, reaction: CarouselReaction | null, signal: AbortSignal) {
+    const url = `${endpoint()}/photos/${encodeURIComponent(id)}/reaction`;
+    const options = admin(token, signal);
+    const response = reaction === null
+        ? await axios.delete<{ reaction: null; counts: ReactionCounts }>(url, options)
+        : await axios.put<{ reaction: CarouselReaction; counts: ReactionCounts }>(url, { reaction }, options);
+    return response.data;
+}
 
 export async function getHomeCarousel(signal: AbortSignal) {
     const { data } = await axios.get<{ photos: HomePhoto[]; nextChangeAt: string | null; defaults?: CarouselDefaults }>(

@@ -65,9 +65,19 @@ export const defaultHomeSlides = [
 
 export function homeCarouselSlides(photos: HomePhoto[], failed: ReadonlySet<string> = new Set(),
     defaults = defaultCarouselVisibility) {
-    return [...defaultHomeSlides.filter(photo => defaults[photo.id]), ...photos
+    return [...defaultHomeSlides.filter(photo => defaults[photo.id] && !failed.has(photo.id)), ...photos
         .filter(photo => !failed.has(photo.id))
         .map(photo => ({ ...photo, variant: 'photo' as const }))];
+}
+
+export function canAdvanceCarousel(input: {
+    paused: boolean;
+    transitioning: boolean;
+    currentReady: boolean;
+    nextReady: boolean;
+    elapsed: boolean;
+}) {
+    return !input.paused && !input.transitioning && input.currentReady && input.nextReady && input.elapsed;
 }
 
 export function moveCarouselPhoto<T>(photos: T[], index: number, offset: -1 | 1) {

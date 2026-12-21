@@ -7,7 +7,8 @@ import { useUnsavedEditorChanges } from '../hooks/useUnsavedCategoryChanges';
 import { useVisibleViewport } from '../hooks/useVisibleViewport';
 import { confirmDiscardCategoryChanges } from '../utils/categoryConfirmation';
 import { addCarouselFiles, carouselEndDate, carouselPhotoStatus, defaultCarouselDates, defaultCarouselVisibility, defaultHomeSlides, isFutureCarouselBatch, moveCarouselPhoto, type AdminHomePhoto, type CarouselBatchPhoto, type HomeCarouselEditor } from '../utils/homeCarousel';
-import { carouselError, deleteHomePhoto, listHomePhotos, publishHomePhotos, saveHomePhotos } from '../utils/homeCarouselApi';
+import { carouselError, deleteHomePhoto, getCarouselStats, listHomePhotos, publishHomePhotos, saveHomePhotos } from '../utils/homeCarouselApi';
+import { carouselReactions, totalCarouselReactions, type CarouselStats } from '../utils/carouselReactions';
 import { newsToday } from '../utils/newsPublication';
 import '../styles/AdminNews.css';
 import '../styles/AdminHomeCarousel.css';
@@ -62,6 +63,8 @@ export default function AdminHomeCarousel() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
+    const [stats, setStats] = useState<CarouselStats>();
+    const [statsError, setStatsError] = useState(false);
     const dirty = !!stored && (stored.defaults.flag !== defaultDraft.flag || stored.defaults.logo !== defaultDraft.logo
         || JSON.stringify(stored.photos) !== JSON.stringify(draft));
     const selected = draft.find(photo => photo.id === selectedId);
@@ -84,6 +87,19 @@ export default function AdminHomeCarousel() {
         }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
     }, [refreshKey, token]);
+
+    const revision = stored?.revision;
+    useEffect(() => {
+        if (!token || revision === undefined) return;
+        const controller = new AbortController();
+        setStatsError(false);
+        void getCarouselStats(controller.signal, token).then(result => {
+            if (!controller.signal.aborted) setStats(result);
+        }).catch(() => {
+            if (!controller.signal.aborted) setStatsError(true);
+        });
+        return () => controller.abort();
+    }, [refreshKey, revision, token]);
 
     const update = (id: string, changes: Partial<Pick<AdminHomePhoto, 'alt' | 'from' | 'until' | 'published'>>) => {
         setNotice('');
@@ -144,7 +160,7 @@ export default function AdminHomeCarousel() {
     async function remove(photo: AdminHomePhoto) {
         if (!token || !stored || dirty || pending) return;
         const confirmation = await Swal.fire({
-            title: '¿Eliminar foto?', text: 'Se quitará del carrusel y de la lista de fotos.',
+            title: '¿Eliminar foto?', text: 'Se eliminarán definitivamente la foto y sus reacciones.',
             icon: 'warning', showCancelButton: true, confirmButtonText: 'Eliminar', cancelButtonText: 'Cancelar',
             focusCancel: true,
         });
@@ -174,6 +190,18 @@ export default function AdminHomeCarousel() {
     const editor = selected && (
         <div className="ctq-carousel-admin__editor">
             <img className="ctq-carousel-admin__preview" src={selected.url} alt={selected.alt || 'Vista previa de la foto'} />
+            <div className="ctq-carousel-admin__reactions" aria-label="Estadísticas de la foto" role="group">
+                {statsError ? <span role="status">No se pudieron actualizar las reacciones.</span>
+                    : stats?.[selected.id] ? <>
+                        <strong>Reacciones: {totalCarouselReactions(stats[selected.id])}</strong>
+                        <div className="ctq-carousel-admin__reaction-counts">
+                            {carouselReactions.map(({ id, emoji, label }) =>
+                                <span role="img" key={id} aria-label={`${label}: ${stats[selected.id][id]}`} title={label}>
+                                    {emoji} {stats[selected.id][id]}
+                                </span>)}
+                        </div>
+                    </> : <span role="status">Cargando reacciones…</span>}
+            </div>
             <div className="ctq-news-admin__field">
                 <label htmlFor="carousel-alt">Descripción de la foto <small>Opcional</small></label>
                 <input id="carousel-alt" className="browser-default" type="text" maxLength={160} value={selected.alt} disabled={!!pending}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addCarouselFiles, carouselEndDate, carouselPhotoStatus, defaultCarouselDates, defaultHomeSlides, homeCarouselSlides, isFutureCarouselBatch, moveCarouselPhoto, type AdminHomePhoto } from '../src/utils/homeCarousel.ts';
+import { addCarouselFiles, canAdvanceCarousel, carouselEndDate, carouselPhotoStatus, defaultCarouselDates, defaultHomeSlides, homeCarouselSlides, isFutureCarouselBatch, moveCarouselPhoto, type AdminHomePhoto } from '../src/utils/homeCarousel.ts';
 
 const photo: AdminHomePhoto = {
     id: 'championship', url: '/fixture.jpg', alt: 'Final del campeonato',
@@ -19,6 +19,16 @@ test('includes only the chosen default images alongside published photos', () =>
     assert.deepEqual(homeCarouselSlides([photo], failed, { flag: false, logo: true }).map(slide => slide.id), ['logo', 'championship']);
     assert.deepEqual(homeCarouselSlides([photo], failed, { flag: false, logo: false }).map(slide => slide.id), ['championship']);
     assert.deepEqual(homeCarouselSlides([], failed, { flag: false, logo: false }), []);
+});
+
+test('advances only after both photos are ready and the current photo has had a full turn', () => {
+    const ready = { paused: false, transitioning: false, currentReady: true, nextReady: true, elapsed: true };
+    assert.equal(canAdvanceCarousel(ready), true);
+    assert.equal(canAdvanceCarousel({ ...ready, currentReady: false }), false);
+    assert.equal(canAdvanceCarousel({ ...ready, nextReady: false }), false);
+    assert.equal(canAdvanceCarousel({ ...ready, elapsed: false }), false);
+    assert.equal(canAdvanceCarousel({ ...ready, paused: true }), false);
+    assert.equal(canAdvanceCarousel({ ...ready, transitioning: true }), false);
 });
 
 test('moves a photo without mutating the original list', () => {

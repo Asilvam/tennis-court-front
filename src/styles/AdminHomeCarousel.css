@@ -68,3 +68,15 @@
   .ctq-carousel-admin__batch-thumbnail { width: 54px; height: 42px; }
   .ctq-carousel-admin__batch-actions { grid-column: 2; justify-content: flex-end; }
 }
+.ctq-carousel-admin__reactions,
+.ctq-carousel-admin__reaction-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+}
+
+.ctq-carousel-admin__reactions {
+  font-size: 0.875rem;
+  padding-block: 6px;
+}

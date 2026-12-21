@@ -23,7 +23,14 @@ let revision = 0;
 let photos = [];
 let defaults = { flag: true, logo: true };
 let expired = false;
+let galleryReads = 0;
+let reactionWrites = 0;
+let unavailableReactionId;
+let loseReactionResponse = false;
 let boundary = null;
+const own = {};
+const countsFor = id => ({ like: Number(own[id] === 'like'), love: Number(own[id] === 'love'),
+    applause: Number(own[id] === 'applause'), fire: Number(own[id] === 'fire'), tennis: Number(own[id] === 'tennis') });
 const longCaption = 'Jugadores del club en la premiación del campeonato de verano, junto a sus familias y los socios que acompañaron la final de la temporada.';
 
 try {
@@ -36,11 +43,31 @@ try {
         if (url.origin === 'http://127.0.0.1:5175') {
             if (url.pathname.startsWith('/home-carousel')) {
                 const headers = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'Authorization, Content-Type',
-                    'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS' };
+                    'access-control-allow-methods': 'GET, POST, PUT, DELETE, PATCH, OPTIONS' };
                 if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-                if (url.pathname === '/home-carousel')
+                if (url.pathname === '/home-carousel') {
+                    galleryReads++;
                     return route.fulfill({ headers, json: { photos: expired ? [] : photos.filter(photo => photo.published), nextChangeAt: boundary, defaults } });
+                }
+                if (url.pathname === '/home-carousel/reactions')
+                    return route.fulfill({ headers, json: Object.fromEntries((expired ? [] : photos.filter(photo => photo.published))
+                        .map(photo => [photo.id, countsFor(photo.id)])) });
                 assert.ok(request.headers().authorization?.startsWith('Bearer '));
+                if (url.pathname === '/home-carousel/me/reactions') return route.fulfill({ headers, json: own });
+                if (url.pathname === '/home-carousel/admin/reactions')
+                    return route.fulfill({ headers, json: Object.fromEntries(photos.map(photo => [photo.id, countsFor(photo.id)])) });
+                const photoId = /^\/home-carousel\/photos\/([^/]+)\/reaction$/.exec(url.pathname)?.[1];
+                if (photoId) {
+                    reactionWrites++;
+                    if (photoId === unavailableReactionId) return route.fulfill({ status: 404, headers, json: {} });
+                    if (request.method() === 'PUT') own[photoId] = request.postDataJSON().reaction;
+                    else delete own[photoId];
+                    if (loseReactionResponse) {
+                        loseReactionResponse = false;
+                        return route.fulfill({ status: 503, headers, json: {} });
+                    }
+                    return route.fulfill({ headers, json: { reaction: own[photoId] ?? null, counts: countsFor(photoId) } });
+                }
                 if (request.method() === 'POST') {
                     assert.equal(url.searchParams.get('revision'), String(revision));
                     const form = await new Request(url, {
@@ -127,6 +154,7 @@ try {
     assert.equal(await page.getByRole('button', { name: 'Guardar cambios' }).count(), 0);
     await page.getByRole('button', { name: 'Publicar fotos' }).click();
     await page.getByText('Fotos publicadas.').waitFor();
+    await page.getByText('Reacciones: 0', { exact: true }).waitFor();
     assert.deepEqual(photos.map(photo => photo.published), [true, true, true]);
     await page.screenshot({ path: resolve(output, 'admin-carrusel-escritorio.png'), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -143,6 +171,7 @@ try {
     await page.goto(origin + '/');
     const gallery = page.getByRole('region', { name: 'Carrusel del club' });
     await gallery.getByRole('img', { name: 'Bandera Club de Tenis Quintero' }).waitFor();
+    assert.equal(await gallery.getByRole('group', { name: 'Reacciones a la foto' }).count(), 0);
     assert.equal(await gallery.locator('figcaption').count(), 0);
     const band = page.locator('.home-news-band');
     await band.waitFor();
@@ -157,17 +186,32 @@ try {
             await page.setViewportSize({ width, height: 900 });
             assert.equal((await band.boundingBox()).y, bandTop[index], `Ticker stays put at ${width}px`);
             assert.equal(await gallery.locator('figcaption').count(), 0);
-            const bounds = await gallery.boundingBox();
-            const stage = await gallery.locator('.home-hero__flag-stage').boundingBox();
-            assert.equal(bounds.height, stage.height, 'No space remains below the photo');
+            const frame = gallery.locator('.home-hero__flag-stage');
+            const stage = await frame.boundingBox();
+            const image = await frame.locator('.home-carousel__image-button').boundingBox();
+            const slot = frame.locator('.home-carousel__reaction-slot');
+            const reactions = await slot.boundingBox();
+            assert.equal(reactions.y, image.y + image.height, 'The reaction row starts after the image');
+            assert.ok(reactions.y + reactions.height <= stage.y + stage.height, 'The row stays inside the frame');
+            assert.ok(reactions.x >= stage.x && reactions.x + reactions.width <= stage.x + stage.width);
+            assert.equal(await slot.evaluate(element => getComputedStyle(element).borderTopWidth), '0px');
+            const group = slot.getByRole('group', { name: 'Reacciones a la foto' });
+            if (await group.count()) {
+                const buttons = await group.boundingBox();
+                assert.equal(buttons.y - (image.y + image.height), 12, '12px above reactions');
+                assert.equal(reactions.y + reactions.height - (buttons.y + buttons.height), 12, '12px below reactions');
+            }
         }
     };
     assert.equal(await gallery.getByRole('button', { name: 'Foto siguiente' }).count(), 0);
     await gallery.getByRole('button', { name: 'Reanudar carrusel' }).click();
     await page.clock.fastForward(5000);
     await gallery.getByRole('img', { name: 'Insignia Club de Tenis Quintero' }).waitFor();
+    assert.equal(await gallery.getByRole('group', { name: 'Reacciones a la foto' }).count(), 0);
+    await assertStableBand();
     await page.clock.fastForward(5000);
     await gallery.getByRole('img', { name: longCaption }).waitFor();
+    await gallery.getByRole('group', { name: 'Reacciones a la foto' }).waitFor();
     await assertStableBand();
     await page.clock.fastForward(5000);
     await gallery.getByRole('img', { name: 'Final del campeonato' }).waitFor();
@@ -196,8 +240,86 @@ try {
     await page.goto(origin + '/');
     await hiddenCarouselResponse;
     await gallery.waitFor({ state: 'detached' });
+
+    // Reproduce a slow next photo, followed by an image that fails.
+    expired = false;
+    photos = ['Actual', 'Lenta', 'Fallida', 'Siguiente'].map((alt, index) => ({
+        id: `fade-${index}`, url: `/__carousel-fixture-${index}.png`, alt, published: true,
+    }));
+    let releaseNext;
+    const delivery = new Promise(resolve => { releaseNext = resolve; });
+    await context.route(`${origin}/__carousel-fixture-*.png`, async route => {
+        const url = route.request().url();
+        if (url.endsWith('-1.png')) await delivery;
+        if (url.endsWith('-2.png')) return route.fulfill({ status: 404, body: '' });
+        return route.fulfill({ contentType: 'image/png', body: file });
+    });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(origin + '/');
+    const loadingLayer = gallery.locator('.home-carousel__slide:not(.is-current)');
+    await loadingLayer.waitFor({ state: 'attached' });
+    for (const [width, duration] of [[390, '0.2s'], [1360, '0.3s']]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.equal(await loadingLayer.evaluate(el => getComputedStyle(el).transitionDuration), duration);
+    }
+    const currentSlide = gallery.locator('.home-carousel__slide.is-current img');
+    await page.clock.fastForward(6500);
+    assert.equal(await currentSlide.getAttribute('alt'), 'Actual');
+    assert.equal(await currentSlide.evaluate(img => img.complete && img.naturalWidth > 0), true);
+    assert.equal(await gallery.locator('.is-incoming').count(), 0);
+    releaseNext();
+    await gallery.locator('.is-incoming').waitFor();
+    assert.equal(await currentSlide.getAttribute('alt'), 'Actual');
+    await gallery.getByRole('img', { name: 'Lenta' }).waitFor();
+    await page.clock.fastForward(4200);
+    assert.equal(await currentSlide.getAttribute('alt'), 'Lenta');
+    await page.clock.fastForward(1000);
+    await gallery.getByRole('img', { name: 'Siguiente' }).waitFor();
+    assert.equal(await gallery.getByRole('img', { name: 'Fallida' }).count(), 0);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const reactions = gallery.getByRole('group', { name: 'Reacciones a la foto' });
+    const galleryReadsBeforeReactions = galleryReads;
+    await reactions.getByRole('button', { name: 'Me gusta: 0' }).click();
+    await reactions.getByRole('button', { name: 'Me gusta: 1', pressed: true }).waitFor();
+    await reactions.getByRole('button', { name: 'Tenis: 0' }).click();
+    await reactions.getByRole('button', { name: 'Tenis: 1', pressed: true }).waitFor();
+    await reactions.getByRole('button', { name: 'Me gusta: 0', pressed: false }).waitFor();
+    await reactions.getByRole('button', { name: 'Tenis: 1' }).click();
+    await reactions.getByRole('button', { name: 'Tenis: 0', pressed: false }).waitFor();
+    loseReactionResponse = true;
+    const writesBeforeLostResponse = reactionWrites;
+    await reactions.getByRole('button', { name: 'Aplausos: 0' }).press('Enter');
+    await page.getByText('No se pudo confirmar el cambio.').waitFor();
+    await reactions.getByRole('button', { name: 'Aplausos: 1', pressed: true }).waitFor();
+    assert.equal(reactionWrites, writesBeforeLostResponse + 1, 'A lost reply is reconciled without replaying the write');
+    assert.equal(galleryReads, galleryReadsBeforeReactions, 'Updating counts never reloads gallery metadata');
+    for (const width of [390, 1360]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        await page.screenshot({ path: resolve(output, `reacciones-${width}.png`), fullPage: true });
+    }
+    unavailableReactionId = 'fade-3';
+    await reactions.getByRole('button', { name: 'Me gusta: 0' }).click();
+    await page.getByText('La foto ya no admite reacciones.').waitFor();
+    const unavailable = reactions.getByRole('button', { name: 'Me gusta: sin datos' });
+    assert.equal(await unavailable.getAttribute('aria-disabled'), 'true');
+    const writesAfterUnavailable = reactionWrites;
+    await unavailable.dispatchEvent('click');
+    assert.equal(reactionWrites, writesAfterUnavailable);
+    assert.equal(await currentSlide.getAttribute('alt'), 'Siguiente');
+    assert.equal(galleryReads, galleryReadsBeforeReactions);
+
+    await page.goto(origin + '/admincarousel');
+    await page.getByRole('button', { name: /^Siguiente Visible$/ }).click();
+    await page.getByText('Reacciones: 1', { exact: true }).waitFor();
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    photos = photos.filter(photo => photo.id === 'fade-3');
+    await page.goto(origin + '/');
+    await reactions.getByRole('img', { name: 'Aplausos: 1' }).waitFor();
+    assert.equal(await reactions.getByRole('button').count(), 0);
     assert.deepEqual(errors, []);
-    console.log('OK: carga múltiple, orden, publicación, vigencia y respaldo en Inicio.');
+    console.log('OK: carrusel, publicación, transiciones y reacciones públicas, personales y administrativas.');
 } finally {
     await browser?.close();
     if (fixture.server.listening) await new Promise(resolve => fixture.server.close(resolve));
