@@ -54,6 +54,14 @@ test('preserves the current batch when a new selection is invalid or exceeds the
     assert.notEqual(overflow.error, '');
 });
 
+test('accepts a 10 MB photo and rejects one byte more without discarding selected photos', () => {
+    const limit = addCarouselFiles([], [new File([new Uint8Array(10_000_000)], 'ten.jpg')]);
+    assert.equal(limit.error, '');
+    const oversized = addCarouselFiles(limit.photos, [new File([new Uint8Array(10_000_001)], 'oversize.jpg')]);
+    assert.equal(oversized.error, 'Cada foto debe pesar hasta 10 MB.');
+    assert.equal(oversized.photos, limit.photos);
+});
+
 test('only schedules when the start is after the current Santiago day', () => {
     assert.equal(isFutureCarouselBatch('2027-01-02', '2027-01-01'), true);
     assert.equal(isFutureCarouselBatch('2027-01-01', '2027-01-01'), false);

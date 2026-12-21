@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { defaultCarouselVisibility, type AdminHomePhoto, type CarouselDefaults, type HomeCarouselEditor, type HomePhoto } from './homeCarousel';
+import { carouselPhotoSizeError, defaultCarouselVisibility, type AdminHomePhoto, type CarouselDefaults, type HomeCarouselEditor, type HomePhoto } from './homeCarousel';
 
 const endpoint = () => `${import.meta.env.VITE_API_URL}/home-carousel`;
 const admin = (token: string, signal?: AbortSignal) => ({
@@ -45,7 +45,7 @@ export async function deleteHomePhoto(token: string, id: string, revision: numbe
 
 export function carouselError(error: unknown, fallback: string) {
     if (!axios.isAxiosError(error)) return fallback;
-    if (error.response?.status === 413) return 'Cada foto debe pesar hasta 4 MB.';
+    if (error.response?.status === 413) return carouselPhotoSizeError;
     const message = error.response?.data?.message;
     return typeof message === 'string' ? message : fallback;
 }

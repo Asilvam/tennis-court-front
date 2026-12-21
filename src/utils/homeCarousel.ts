@@ -22,6 +22,8 @@ export interface CarouselDefaults {
 }
 
 export const defaultCarouselVisibility: CarouselDefaults = { flag: true, logo: true };
+export const carouselPhotoMaxBytes = 10_000_000;
+export const carouselPhotoSizeError = 'Cada foto debe pesar hasta 10 MB.';
 
 export interface CarouselBatchPhoto {
     key: string;
@@ -32,8 +34,10 @@ export interface CarouselBatchPhoto {
 export function addCarouselFiles(current: CarouselBatchPhoto[], files: File[]) {
     const next = new Map(current.map(photo => [photo.key, photo]));
     for (const file of files) {
-        if (!/\.(jpe?g|png|webp)$/i.test(file.name) || !file.size || file.size > 4 * 1024 * 1024)
-            return { photos: current, error: 'Usa fotos JPG, PNG o WebP de hasta 4 MB cada una.' };
+        if (!/\.(jpe?g|png|webp)$/i.test(file.name) || !file.size)
+            return { photos: current, error: 'Selecciona una foto válida en formato JPG, PNG o WebP.' };
+        if (file.size > carouselPhotoMaxBytes)
+            return { photos: current, error: carouselPhotoSizeError };
         const key = JSON.stringify([file.name, file.lastModified, file.size, file.type]);
         if (!next.has(key)) next.set(key, { key, file, alt: '' });
     }
