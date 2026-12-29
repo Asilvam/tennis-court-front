@@ -49,8 +49,20 @@ export function legacyMembershipReturn(params: URLSearchParams): string | null {
 
 export const membershipSessionPath = (path: string) => path === '/monthlypayments' || path === '/monthlypayments/return';
 
-export function selectableMemberDues(dues: MembershipDue[], beneficiaryIds: string[], currentPeriod: string) {
-  return dues.filter(row => row.status === 'OPEN' && beneficiaryIds.includes(row.beneficiaryId) && row.period <= currentPeriod);
+export function selectableMemberDues(dues: MembershipDue[], beneficiaryIds: string[], through?: string) {
+  return dues.filter(row => row.status === 'OPEN' && beneficiaryIds.includes(row.beneficiaryId) && (!through || row.period <= through));
+}
+
+export function paymentPeriods(dues: MembershipDue[], currentPeriod: string) {
+  const periods = [...new Set(dues.map(row => row.period))].sort();
+  const required = periods.filter(period => period <= currentPeriod);
+  return [...required.slice(-1), ...periods.filter(period => period > currentPeriod)];
+}
+
+export function matchesCheckout(dues: MembershipDue[], payment: MemberPaymentState) {
+  return payment.allocations.length === dues.length &&
+    dues.every(due => payment.allocations.some(row =>
+      row.beneficiaryId === due.beneficiaryId && row.period === due.period && row.amount === due.amount));
 }
 
 export interface MembershipAccess {

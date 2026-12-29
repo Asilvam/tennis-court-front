@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { matchesCheckout, paymentPeriods } from '../src/utils/memberPayments.ts';
 import { legacyMembershipReturn, memberCheckoutIdentity, membershipReference, membershipSessionPath, paymentLoginReturn, reservationAllowed, safeMembershipCheckoutUrl, selectableMemberDues } from '../src/utils/memberPayments.ts';
 
 test('reservation capability respects current permission and legacy response compatibility', () => {
@@ -56,7 +57,7 @@ test('the member portal excludes archived history and void dues from checkout', 
   ];
   assert.deepEqual(selectableMemberDues(rows as never, ['own'], '2026-10').map(row => row.id), ['current']);
 });
-test('members can select arrears and current dues for themselves and cargas, never future dues', () => {
+test('the current cutoff includes arrears and current family dues without advances', () => {
   const rows = [
     { id: 'arrears', beneficiaryId: 'own', period: '2026-09', status: 'OPEN' },
     { id: 'current', beneficiaryId: 'own', period: '2026-10', status: 'OPEN' },
@@ -67,4 +68,18 @@ test('members can select arrears and current dues for themselves and cargas, nev
   ];
   assert.deepEqual(selectableMemberDues(rows as never, ['own', 'carga'], '2026-10').map(row => row.id), ['arrears', 'current', 'carga-current']);
   assert.deepEqual(selectableMemberDues(rows as never, ['own'], '2026-11').map(row => row.id), ['arrears', 'current', 'future']);
+});
+
+test('Pagar hasta accumulates active family dues across years and defaults to the earliest advance when up to date', () => {
+  const rows = ['2026-11', '2026-12', '2027-01', '2027-02'].flatMap(period =>
+    ['own', 'child', 'inactive'].map(beneficiaryId => ({ period, beneficiaryId, status: 'OPEN', amount: 18000 })));
+  const active = ['own', 'child'];
+  const open = selectableMemberDues(rows as never, active);
+  assert.deepEqual(paymentPeriods(open, '2026-12'), ['2026-12', '2027-01', '2027-02']);
+  assert.deepEqual(paymentPeriods(open.slice(4), '2026-12'), ['2027-01', '2027-02']);
+  const selected = selectableMemberDues(open, active, '2027-01');
+  assert.equal(selected.length, 6);
+  assert.equal(matchesCheckout(selected, { allocations: [...selected].reverse() } as never), true);
+  assert.equal(matchesCheckout(selected, { allocations: open } as never), false);
+  assert.equal(matchesCheckout(selected, { allocations: selected.map(row => ({ ...row, amount: 1 })) } as never), false);
 });
