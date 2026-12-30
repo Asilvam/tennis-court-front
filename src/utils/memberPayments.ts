@@ -59,6 +59,15 @@ export function paymentPeriods(dues: MembershipDue[], currentPeriod: string) {
   return [...required.slice(-1), ...periods.filter(period => period > currentPeriod)];
 }
 
+export function canChangeCheckout(payment: MemberPaymentState) {
+  return payment.status === 'PENDING' && payment.checkoutStatus === 'READY' &&
+    !payment.providerPaymentId && !payment.providerStatus;
+}
+
+export function closedCheckoutMatches(payment: MemberPaymentState, result: { reference?: string; status?: string } | null) {
+  return canChangeCheckout(payment) && result?.reference === payment.reference && result.status === 'CANCELLED';
+}
+
 export function matchesCheckout(dues: MembershipDue[], payment: MemberPaymentState) {
   return payment.allocations.length === dues.length &&
     dues.every(due => payment.allocations.some(row =>
@@ -86,6 +95,7 @@ export interface MemberPaymentState {
   amount: number;
   initPoint: string | null;
   providerPaymentId: string | null;
+  providerStatus?: string | null;
   checkoutStatus: string;
   allocations: { beneficiaryId: string; name: string; period: string; amount: number }[];
 }

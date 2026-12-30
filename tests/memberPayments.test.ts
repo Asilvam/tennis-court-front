@@ -1,6 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { matchesCheckout, paymentPeriods } from '../src/utils/memberPayments.ts';
+import { canChangeCheckout, closedCheckoutMatches, matchesCheckout, paymentPeriods, type MemberPaymentState } from '../src/utils/memberPayments.ts';
+
+test('only an unused, ready monthly link allows changing the cutoff', () => {
+  const pending: MemberPaymentState = {
+    status: 'PENDING', checkoutStatus: 'READY', providerPaymentId: null,
+    reference: 'fixture', amount: 54000, allocations: [], initPoint: null,
+  };
+  assert.equal(canChangeCheckout(pending), true);
+  assert.equal(closedCheckoutMatches(pending, { reference: 'fixture', status: 'CANCELLED' }), true);
+  assert.equal(closedCheckoutMatches(pending, { reference: 'other', status: 'CANCELLED' }), false);
+  assert.equal(closedCheckoutMatches(pending, { reference: 'fixture', status: 'PENDING' }), false);
+  for (const change of [{ providerPaymentId: '123' }, { providerStatus: 'in_process' },
+    { checkoutStatus: 'UNKNOWN' }, { status: 'REVIEW_REQUIRED' }, { status: 'CONFIRMED' }])
+    assert.equal(canChangeCheckout({ ...pending, ...change }), false);
+});
 import { legacyMembershipReturn, memberCheckoutIdentity, membershipReference, membershipSessionPath, paymentLoginReturn, reservationAllowed, safeMembershipCheckoutUrl, selectableMemberDues } from '../src/utils/memberPayments.ts';
 
 test('reservation capability respects current permission and legacy response compatibility', () => {
