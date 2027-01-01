@@ -73,5 +73,6 @@ export function enrollmentLabel(entry: MemberEnrollment) {
   if (entry.status === 'WAITLISTED') return 'Lista de espera';
   if (entry.status === 'CANCELLED') return 'Inscripción cancelada';
   if (entry.status === 'EXPIRED') return 'Inscripción vencida';
+  if (entry.payment.status === 'PENDING' && entry.payment.method === 'BANK_TRANSFER' && entry.payment.transferReported) return 'Transferencia en revisión';
   return entry.payment.status === 'CONFIRMED' ? 'Inscripción confirmada' : entry.payment.status === 'REVIEW_REQUIRED' ? 'Pago en revisión' : entry.payment.status === 'REVERSED' ? 'Pago revertido' : 'Inscripción pendiente de pago';
 }

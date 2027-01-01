@@ -19,6 +19,7 @@ export default function EnrollmentPaymentDialog({ tournamentId, row, close, save
       finally { busy.current = false; setSaving(false); }
     }}>
       <div className="ctq-enrollment-summary"><small>Participante</small><strong>{row.participants.map(p => p.name).join(', ')}</strong><small>Valor de inscripción</small><strong className="ctq-enrollment-amount">{new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(row.payment.amount)}</strong></div>
+      {row.payment.method === 'BANK_TRANSFER' && row.payment.bankReference && <div className="ctq-bank-reference"><small>Referencia de transferencia informada</small><strong>{row.payment.bankReference}</strong></div>}
       <fieldset disabled={saving}>
         <div className="ctq-payment-options" role="group" aria-label="Estado del pago"><strong>Estado del pago</strong>{(['PENDING','CONFIRMED'] as const).map(value => <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)}>{value === 'PENDING' ? 'Pendiente' : 'Pagado'}<span aria-hidden="true">{status === value ? '●' : '○'}</span></button>)}</div>
         <div className="ctq-payment-options" role="group" aria-label="Medio de pago"><strong>Medio de pago</strong>{(['BANK_TRANSFER','MERCADO_PAGO'] as const).map(value => <button key={value} type="button" aria-pressed={method === value} onClick={() => setMethod(value)}>{value === 'BANK_TRANSFER' ? 'Transferencia bancaria' : 'Mercado Pago'}<span aria-hidden="true">{method === value ? '●' : '○'}</span></button>)}</div>

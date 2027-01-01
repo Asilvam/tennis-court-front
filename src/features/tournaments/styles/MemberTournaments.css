@@ -81,3 +81,58 @@
 }
 
 .ctq-public-detail-nav { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+
+/* Tournament portal: the mock's light surfaces and CTQ navy/yellow identity. */
+.ctq-public-tournaments {
+  --ctq-text:#172b43;--ctq-text-muted:#596c80;--ctq-border-soft:#dce4ec;--ctq-accent:#17688c;
+  background:#f4f7fa;border-radius:14px;margin:20px auto;padding:28px;min-height:60vh;
+}
+.ctq-public-catalog-heading {margin-bottom:20px;}
+.ctq-public-catalog-heading h1 {margin:4px 0 8px;}
+.ctq-public-catalog-heading p {margin:0;}
+.ctq-public-filters {gap:8px;}
+.ctq-public-filters .ctq-public-button {background:#fff;}
+.ctq-public-filters button[aria-pressed='true'],.ctq-public-filters button[aria-pressed='true']:focus {background:#0a2344;border-color:#0a2344;color:white;}
+.ctq-public-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;}
+.ctq-public-tournaments .ctq-public-card,.ctq-public-tournaments .ctq-public-panel {background:#fff;border-color:#dce4ec;border-radius:12px;box-shadow:0 2px 6px rgb(7 21 42 / 5%);}
+.ctq-public-tournaments .ctq-public-card:hover {background:#fafdff;border-color:#90bacd;}
+.ctq-public-tournaments .ctq-public-card-link {grid-template-columns:88px minmax(0,1fr);align-items:start;padding:18px;gap:14px;}
+.ctq-public-card-body {gap:8px;}
+.ctq-public-card-body h2 {font-size:18px;}
+.ctq-public-card-meta {font-size:13px;}
+.ctq-public-status {display:inline-block;border-radius:20px;padding:4px 8px;background:#e5f1f8;color:#17688c;width:max-content;max-width:100%;}
+.ctq-public-personal-status {color:#087c56;}
+.ctq-public-card-fee {display:grid;gap:3px;margin:4px 0 6px;}
+.ctq-public-card-fee span {font-size:13px;color:var(--ctq-text-muted);}
+.ctq-public-card-fee strong {font-size:20px;color:#172b43;}
+.ctq-public-card-cta {display:block;text-align:center;padding:11px;background:#0a2344;border-radius:7px;color:white;font-size:14px;font-weight:600;}
+.ctq-public-detail-grid {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start;}
+.ctq-public-action-column {grid-column:2;grid-row:1;min-width:0;}
+.ctq-public-info-column {grid-column:1;grid-row:1;min-width:0;}
+.ctq-public-detail-grid:not(:has(.ctq-public-action-column > *)) {grid-template-columns:minmax(0,1fr);}
+.ctq-public-detail-grid:not(:has(.ctq-public-action-column > *)) .ctq-public-action-column {display:none;}
+.ctq-public-detail-grid .ctq-public-panel:first-child {margin-top:0;}
+.ctq-public-tournaments .ctq-public-enrollment--confirmed {background:#edf8f3;border-color:#bddfce;}
+.ctq-public-tournaments .ctq-public-enrollment--confirmed h2 {color:#087c56;}
+.ctq-public-tournaments .ctq-public-button {border-radius:7px;}
+.ctq-public-tournaments .ctq-public-primary {background:#f4e85a;color:#07152a;border-color:#f4e85a;}
+.ctq-public-tournaments .ctq-public-form select,.ctq-public-tournaments .ctq-public-form input[type=text] {background:#fff;color:#172b43;border-color:#dce4ec;}
+.ctq-public-form .ctq-public-choice {margin:6px 0;padding:10px;border:1px solid #dce4ec;border-radius:7px;}
+.ctq-public-form .ctq-public-choice:has(input:checked) {background:#edf5fa;border-color:#17688c;}
+.ctq-public-choice span strong,.ctq-public-choice span small {display:block;}
+.ctq-public-choice span small {font-size:12px;color:#596c80;margin-top:4px;}
+.ctq-public-form .ctq-public-choice input[type=radio],.ctq-public-form .ctq-public-choice input[type=checkbox] {accent-color:#0a2344;}
+.ctq-public-form > button,.ctq-public-mine-card > a {width:100%;margin-right:0;}
+.ctq-public-mine-card {margin:0;display:grid;gap:8px;}
+.ctq-public-mine-card h2,.ctq-public-mine-card p {margin:0;}
+.ctq-public-mine-card .ctq-public-card-fee {margin:4px 0;}
+@media(max-width:760px) {
+  .ctq-public-tournaments {margin:12px auto;padding:18px;}
+  .ctq-public-detail-grid {display:flex;flex-direction:column;gap:0;}
+  .ctq-public-action-column,.ctq-public-info-column {width:100%;}
+  .ctq-public-grid {grid-template-columns:minmax(0,1fr);}
+}
+@media(max-width:420px) {
+  .ctq-public-tournaments {padding:14px;}
+  .ctq-public-tournaments .ctq-public-card-link {grid-template-columns:64px minmax(0,1fr);padding:12px;gap:10px;}
+}

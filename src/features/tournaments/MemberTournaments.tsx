@@ -24,11 +24,12 @@ function TournamentCard({item,entry}:{item:VisibleTournament;entry?:MemberEnroll
         <p>{dateLabel(item.startsAt)} — {dateLabel(item.endsAt)}</p>
         <div className="ctq-public-card-meta">
           <span className="ctq-public-status">{registrationLabel(state)}</span>
-          <span>{item.occupied} de {item.capacity} cupos ocupados</span>
+          <span>{item.available} de {item.capacity} cupos disponibles</span>
           {entry && activeEnrollment(entry) && <span className="ctq-public-personal-status">{enrollmentLabel(entry)}</span>}
         </div>
+        <div className="ctq-public-card-fee"><span>Valor socio</span><strong>{currency(item.registration.memberFee)}</strong></div>
+        <span className="ctq-public-card-cta">Ver campeonato</span>
       </div>
-      <span className="ctq-public-forward" aria-hidden="true">›</span>
     </Link>
   </article>;
 }
@@ -58,7 +59,7 @@ function SingleRegistration({item,profile,token,onReload}:{item:VisibleTournamen
       <legend>Categoría</legend>
       {options.length===1 ? <p>{options[0]}</p> : <select aria-label="Categoría" value={category} onChange={event=>setCategory(event.target.value)}>{options.map(c=><option key={c} value={c}>{c}</option>)}</select>}
     </fieldset>
-    {item.registration.memberFee > 0 && <fieldset disabled={busy}><legend>Medio de pago</legend>{item.registration.paymentMethods.map(m=><label className="ctq-public-choice" key={m}><input type="radio" name="paymentMethod" value={m} checked={method===m} onChange={()=>setMethod(m)}/><span>{methodLabel(m)}</span></label>)}</fieldset>}
+    {item.registration.memberFee > 0 && <fieldset disabled={busy}><legend>Medio de pago</legend>{item.registration.paymentMethods.map(m=><label className="ctq-public-choice" key={m}><input type="radio" name="paymentMethod" value={m} checked={method===m} onChange={()=>setMethod(m)}/><span><strong>{methodLabel(m)}</strong><small>{m === 'BANK_TRANSFER' ? 'Informa el pago para su revisión' : 'Paga en línea de forma segura'}</small></span></label>)}</fieldset>}
     <label className="ctq-public-choice"><input type="checkbox" checked={accepted} disabled={busy} onChange={event=>setAccepted(event.target.checked)}/><span>Acepto el reglamento y las condiciones indicadas.</span></label>
     {registrationState(item)==='WAITLIST' && <p>No hay cupos disponibles. Si se libera un cupo, tu inscripción podrá pasar a activa. No se cobra mientras estés en espera.</p>}
     <button className="ctq-public-button ctq-public-primary" type="submit" disabled={busy || !!issue}>{busy?'Guardando…':registrationState(item)==='WAITLIST'?'Ingresar a lista de espera':'Confirmar inscripción'}</button>
@@ -88,7 +89,7 @@ function EnrollmentPanel({entry,token,onReload}:{entry:MemberEnrollment;token:st
     <h2>{confirmed && <span className="ctq-public-confirm-icon" aria-hidden="true">✓</span>}{enrollmentLabel(entry)}</h2>
     {entry.teamName && <p>{entry.teamName}</p>}
     <ul>{entry.participants.map((p,i)=><li key={i}>{p.name}{p.category?' · '+categoryLabel(p.category):''}</li>)}</ul>
-    <dl className="ctq-public-data"><div><dt>{confirmed && entry.payment.amount>0?'Importe pagado':'Importe'}</dt><dd>{currency(entry.payment.amount)}</dd></div>{entry.payment.method && <div><dt>Forma de pago</dt><dd>{methodLabel(entry.payment.method)}</dd></div>}{entry.status==='ACTIVE' && entry.payment.status==='PENDING' && entry.expiresAt && <div><dt>Plazo de pago</dt><dd>{dateLabel(entry.expiresAt,true)}</dd></div>}</dl>
+    <dl className="ctq-public-data"><div><dt>Referencia</dt><dd>{entry.publicReference}</dd></div><div><dt>{confirmed && entry.payment.amount>0?'Importe pagado':'Importe'}</dt><dd>{currency(entry.payment.amount)}</dd></div>{entry.payment.method && <div><dt>Medio de pago</dt><dd>{methodLabel(entry.payment.method)}</dd></div>}{entry.status==='ACTIVE' && entry.payment.status==='PENDING' && entry.expiresAt && <div><dt>Plazo de pago</dt><dd>{dateLabel(entry.expiresAt,true)}</dd></div>}</dl>
     {entry.status==='WAITLISTED' && <p>Tu inscripción queda en espera hasta que se libere un cupo. No pagues todavía.</p>}
     {checkout && <button type="button" className="ctq-public-button ctq-public-primary" disabled={busy} onClick={()=>void run('checkout')}>Pagar con Mercado Pago</button>}
     {reconcile && <button type="button" className="ctq-public-button" disabled={busy} onClick={()=>void run('reconcile')}>Consultar pago</button>}
@@ -129,10 +130,21 @@ function TournamentDetail({item,token,rows,privateLoading,privateError,reload}:{
         <p>{dateLabel(item.startsAt)} — {dateLabel(item.endsAt)}</p>
       </div>
     </header>
+    <div className="ctq-public-detail-grid">
+    <aside className="ctq-public-action-column" aria-label="Mi inscripción y pago">
     {privateLoading && <p role="status">Consultando tu inscripción…</p>}
     {privateError && <p role="alert">{privateError} <button className="ctq-public-button" type="button" onClick={()=>reload()}>Reintentar</button></p>}
     {token && !privateLoading && !privateError && entry && <EnrollmentPanel key={entry.id} entry={entry} token={token} onReload={reload}/>}
+    {open && !privateLoading && !privateError && !hasActiveEntry && (
+      !token ? <section className="ctq-public-panel"><Link to="/login" state={{from:'/tournaments/'+item._id}} className="ctq-public-button ctq-public-primary">Iniciar sesión para inscribirme</Link></section> :
+      item.modality!=='SINGLES' ? <p>La inscripción de parejas y equipos se gestiona con la administración del club por ahora.</p> :
+      profileError ? <p role="alert">{profileError} <button className="ctq-public-button" onClick={()=>setProfileRetry(n=>n+1)} type="button">Reintentar</button></p> :
+      profile ? <SingleRegistration item={item} profile={profile} token={token} onReload={reload}/> : <p role="status">Consultando tu perfil…</p>
+    )}
+    </aside>
+    <div className="ctq-public-info-column">
     <section className="ctq-public-panel ctq-public-information" aria-label="Información del campeonato">
+      <h2>Información del campeonato</h2>
       <dl className="ctq-public-data">
         <div><dt>Inscripciones</dt><dd>{registrationDateLabel(item.registration.opensAt)} — {registrationDateLabel(item.registration.closesAt)}</dd></div>
         <div><dt>Cupos ocupados</dt><dd>{item.occupied} de {item.capacity}{item.available>0?' · '+item.available+' disponibles':''}</dd></div>
@@ -148,12 +160,8 @@ function TournamentDetail({item,token,rows,privateLoading,privateError,reload}:{
       {item.rules && <p className="ctq-public-preline">{item.rules}</p>}
       {item.prizes && <><h3>Premios</h3><p className="ctq-public-preline">{item.prizes}</p></>}
     </section>
-    {open && !privateLoading && !privateError && !hasActiveEntry && (
-      !token ? <section className="ctq-public-panel"><Link to="/login" state={{from:'/tournaments/'+item._id}} className="ctq-public-button ctq-public-primary">Iniciar sesión para inscribirme</Link></section> :
-      item.modality!=='SINGLES' ? <p>La inscripción de parejas y equipos se gestiona con la administración del club por ahora.</p> :
-      profileError ? <p role="alert">{profileError} <button className="ctq-public-button" onClick={()=>setProfileRetry(n=>n+1)} type="button">Reintentar</button></p> :
-      profile ? <SingleRegistration item={item} profile={profile} token={token} onReload={reload}/> : <p role="status">Consultando tu perfil…</p>
-    )}
+    </div>
+    </div>
   </>;
 }
 function Catalog({token,id}:{token:string|null;id?:string}) {
@@ -165,6 +173,7 @@ function Catalog({token,id}:{token:string|null;id?:string}) {
   const [privateError,setPrivateError]=useState('');
   const [version,setVersion]=useState(0);
   const [archive,setArchive]=useState(false);
+  const [showMine,setShowMine]=useState(false);
   const [notice,setNotice]=useState('');
   const reload=(message?:string)=>{setNotice(message??'');setLoading(true); if(token)setPrivateLoading(true); setVersion(n=>n+1);};
   useEffect(()=>{
@@ -184,11 +193,21 @@ function Catalog({token,id}:{token:string|null;id?:string}) {
   const visible=rows.filter(t=>archive ? !!t.endsAt && t.endsAt.slice(0,10)<today : !t.endsAt || t.endsAt.slice(0,10)>=today);
   return <main className="ctq-public-tournaments">
     {notice && <p role="status">{notice}</p>}
-    {!id && <><h1>Campeonatos CTQ</h1><nav aria-label="Filtrar campeonatos" className="ctq-public-filters"><button className="ctq-public-button" type="button" aria-pressed={!archive} onClick={()=>setArchive(false)}>Vigentes</button><button className="ctq-public-button" type="button" aria-pressed={archive} onClick={()=>setArchive(true)}>Anteriores</button></nav></>}
+    {!id && <><header className="ctq-public-catalog-heading"><div><p>Club de Tenis Quintero</p><h1>{showMine ? 'Mis inscripciones' : 'Campeonatos'}</h1><p>{showMine ? 'Consulta tus inscripciones y el estado de cada pago.' : 'Encuentra tu próxima competición.'}</p></div></header>
+      <nav aria-label="Filtrar campeonatos" className="ctq-public-filters"><button className="ctq-public-button" type="button" aria-pressed={!showMine && !archive} onClick={()=>{setShowMine(false);setArchive(false);}}>Vigentes</button><button className="ctq-public-button" type="button" aria-pressed={!showMine && archive} onClick={()=>{setShowMine(false);setArchive(true);}}>Anteriores</button>{token && <button className="ctq-public-button" type="button" aria-pressed={showMine} onClick={()=>setShowMine(true)}>Mis inscripciones</button>}</nav></>}
     {loading ? <p role="status">Consultando campeonatos…</p> : error ? <p role="alert">{error} <button className="ctq-public-button" type="button" onClick={()=>reload()}>Reintentar</button></p> :
       id ? rows[0] && <TournamentDetail item={rows[0]} token={token} rows={mine} privateLoading={privateLoading} privateError={privateError} reload={reload}/> :
       <>{privateError && <p role="alert">{privateError} <button className="ctq-public-button" type="button" onClick={()=>reload()}>Reintentar</button></p>}
-        {visible.length?<div className="ctq-public-grid">{visible.map(t=><TournamentCard key={t._id} item={t} entry={!privateLoading?enrollmentFor(mine,t._id):undefined}/>)}</div>:<p>No hay campeonatos {archive?'anteriores':'vigentes'} publicados.</p>}</>}
+        {showMine ? privateLoading ? <p role="status">Consultando tus inscripciones…</p> : !privateError && <div className="ctq-public-grid">{mine.length ? mine.map(entry => {
+          const tournament = rows.find(item => item._id === entry.tournamentId);
+          return <article key={entry.id} className="ctq-public-panel ctq-public-mine-card">
+            <span className="ctq-public-personal-status">{enrollmentLabel(entry)}</span>
+            <h2>{tournament?.title ?? 'Inscripción de campeonato'}</h2>
+            <p>{entry.participants.map(player => player.name).join(', ')}</p>
+            <div className="ctq-public-card-fee"><span>Valor inscripción</span><strong>{currency(entry.payment.amount)}</strong></div>
+            {validTournamentReference(entry.publicReference) && <Link className="ctq-public-button ctq-public-primary" to={'/tournaments/return?reference='+encodeURIComponent(entry.publicReference)}>Ver estado de inscripción</Link>}
+          </article>;
+        }) : <p>No tienes inscripciones registradas.</p>}</div> : visible.length?<div className="ctq-public-grid">{visible.map(t=><TournamentCard key={t._id} item={t} entry={!privateLoading?enrollmentFor(mine,t._id):undefined}/>)}</div>:<p>No hay campeonatos {archive?'anteriores':'vigentes'} publicados.</p>}</>}
   </main>;
 }
 

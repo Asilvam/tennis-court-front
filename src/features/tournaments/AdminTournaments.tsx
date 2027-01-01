@@ -1,6 +1,6 @@
 import TournamentSportRoster from './components/TournamentSportRoster';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faPen, faTrash } from '@fortawesome/free-solid-svg-icons';
+import { faPen, faTrash, faChartPie, faCalendarDays, faTrophy, faGear, faClipboardList, faCreditCard, faUsers, faDiagramProject } from '@fortawesome/free-solid-svg-icons';
 import TournamentPosterEditor from './components/TournamentPosterEditor';
 import { uploadTournamentPoster } from './services/tournamentApi';
 import EnrollmentPaymentDialog from './components/EnrollmentPaymentDialog';
@@ -9,6 +9,7 @@ import { DateTime } from 'luxon';
 import { participantLabel } from './domain/participantLabel';
 import { protectedParticipants, validateResultTarget } from './domain/championshipAdministration';
 import { drawChampionship, hasFreePasses, validateDrawRequest } from './domain/championshipDraw';
+import { adminPaymentStatus } from './domain/adminPaymentStatus';
 import { registrationDateLabel } from './domain/registrationDates';
 import { configurationErrors } from './domain/tournamentValidation';
 import { tournamentStatus } from './domain/tournamentStatus';
@@ -90,7 +91,8 @@ export default function AdminTournaments() {
   const [showSchedule, setShowSchedule] = useState(false);
   const [origin, setOrigin] = useState<string>();
   const [screen, setScreen] = useState<'list' | 'new' | 'detail'>('list');
-  const [view, setView] = useState<'summary' | 'config' | 'registration' | 'players' | 'matches'>('summary');
+  const [view, setView] = useState<'summary' | 'config' | 'registration' | 'payments' | 'players' | 'matches'>('summary');
+  const [paymentFilter, setPaymentFilter] = useState('all');
   const [enrollmentRows, setEnrollmentRows] = useState<{ id: string; rows: AdminEnrollment[] } | null>(null);
   const [enrollmentError, setEnrollmentError] = useState(false);
   const [enrollmentLoading, setEnrollmentLoading] = useState(false);
@@ -280,20 +282,47 @@ export default function AdminTournaments() {
         finally { savingRef.current = false; setSaving(false); }
       };
   const processing = loadingCatalog || saving || creating || participantSaving;
+  const detailVisible = !showSchedule && screen === 'detail' && !!draft;
+  const navBlocked = processing || pending || editingConfig;
+  const visibleEnrollments = enrollmentRows?.id === draft?.id ? (enrollmentRows?.rows ?? []).filter(row =>
+    view !== 'payments' || (paymentFilter === 'all' || adminPaymentStatus(row.payment) === paymentFilter)) : [];
+  const openChampionship = (item: Draft) => action(() => {
+    save(item); setReplacement(null); setView('summary'); setPaymentFilter('all'); setScreen('detail');
+  });
   return <main className="admin-membership-payments ctq-tournaments" aria-busy={processing}>
     <TournamentLoadingModal message={processing ? loadingCatalog ? 'Cargando campeonatos…' : loadingMessage : null} />
-    <header className="ap-header"><h1>Campeonatos CTQ</h1></header>
-    <div className="ap-tabs ctq-tournaments-tabs" role="group" aria-label="Administración de campeonatos">
-      <button type="button" disabled={saving || creating || pending || participantSaving || editingConfig} aria-pressed={!showSchedule} onClick={async () => {
+    <aside className="ctq-workspace-sidebar" aria-label="Navegación de campeonatos">
+      <div className="ctq-workspace-brand"><span aria-hidden="true">CTQ</span><div><strong>Campeonatos</strong><small>Gestión deportiva</small></div></div>
+          <div className="ctq-workspace-nav" role="group" aria-label="Administración de campeonatos">
+      <button type="button" disabled={saving || creating || pending || participantSaving || editingConfig} aria-pressed={!showSchedule && screen !== 'detail'} onClick={async () => {
         if (dirty && !await confirmDiscardCategoryChanges('leave','programming')) return;
         setLocalPlans(null);
         setShowSchedule(false);
         setEditingConfig(false);
         setReplacement(null);
         setScreen(championships.length ? 'list' : 'new');
-      }}>Campeonatos</button>
-      <button type="button" disabled={creating || pending || participantSaving || editingConfig} aria-pressed={showSchedule} onClick={() => { if (!showSchedule) { setOrigin(undefined); setShowSchedule(true); } }}>Programación</button>
+      }}><FontAwesomeIcon icon={faTrophy} /> Campeonatos</button>
+      <button type="button" disabled={navBlocked} aria-pressed={showSchedule} onClick={() => { if (!showSchedule) { setOrigin(undefined); setShowSchedule(true); } }}><FontAwesomeIcon icon={faCalendarDays} /> Programación</button>
     </div>
+      {detailVisible && draft && <>
+        <label className="ctq-workspace-selector">Campeonato seleccionado
+          <select value={draft.id ?? 'local'} disabled={navBlocked} onChange={event => {
+            const item = championships.find(row => (row.id ?? 'local') === event.target.value);
+            if (item) openChampionship(item);
+          }}>{championships.map(item => <option key={item.id ?? 'local'} value={item.id ?? 'local'}>{item.title}</option>)}</select>
+        </label>
+      <div className="ctq-workspace-nav" role="group" aria-label="Vistas del campeonato">
+        <button type="button" disabled={navBlocked} aria-pressed={view === 'summary'} onClick={() => setView('summary')}><FontAwesomeIcon icon={faChartPie} /> Resumen</button>
+        <button type="button" disabled={navBlocked} aria-pressed={view === 'config'} onClick={() => { setView('config'); setEditingConfig(!draft.published && !draft.drawn && !draft.participantsFinalizedAt && !draft.registrationClosedAt && catalogAvailable.current && !!draft.id && !unavailable.current.has(draft.id)); }}><FontAwesomeIcon icon={faGear} /> Configuración</button>
+        <button type="button" disabled={navBlocked || !!draft.drawn} aria-pressed={view === 'registration'} onClick={() => setView('registration')}><FontAwesomeIcon icon={faClipboardList} /> Inscripciones</button>
+        <button type="button" disabled={navBlocked || !draft.published} aria-pressed={view === 'payments'} onClick={() => { setPaymentFilter('all'); setView('payments'); }}><FontAwesomeIcon icon={faCreditCard} /> Pagos</button>
+        <button type="button" disabled={processing || editingConfig} aria-pressed={view === 'players'} onClick={() => setView('players')}><FontAwesomeIcon icon={faUsers} />{draft.modality === 'TEAMS' || draft.teamFormat ? 'Equipos' : draft.modality === 'DOUBLES' || draft.doubles ? 'Parejas' : 'Jugadores'}</button>
+        <button type="button" disabled={navBlocked || !draft.slots.length} aria-pressed={view === 'matches'} onClick={() => setView('matches')}><FontAwesomeIcon icon={faDiagramProject} />{draft.drawn ? 'Cuadro y resultados' : draft.teamFormat ? 'Series' : 'Partidos'}</button>
+      </div>
+      </>}
+    </aside>
+    <div className={'ctq-workspace-content' + (!showSchedule && (screen === 'list' || screen === 'detail' && ['summary','registration','payments'].includes(view)) ? ' ctq-workspace-light' : '')}>
+      <header className="ctq-workspace-heading"><div><p>Administración deportiva</p><h1>{showSchedule ? 'Programación' : screen === 'new' ? 'Nuevo campeonato' : 'Campeonatos CTQ'}</h1></div></header>
     {!showSchedule && !programming && !programLoading && <div role="status" className="ctq-tournaments-bar">
       <span>{programError} Los estados y los turnos de los campeonatos podrían estar incompletos.</span>
       <button type="button" disabled={saving} onClick={() => { setOrigin(undefined); retryProgramming(n=>n+1); }}>Recargar programación</button>
@@ -337,10 +366,8 @@ export default function AdminTournaments() {
       } finally { savingRef.current = false; setSaving(false); }
     }} />}</>}
     </> : <>
-    {screen === 'list' ? <TournamentList catalog={statusCatalog} finishedTab={finishedTab} setFinishedTab={setFinishedTab} onNew={() => resetForm(true)} onOpen={item => action(() => {
-      save(item); setReplacement(null); setView('summary'); setScreen('detail');
-    })} /> : screen === 'new' ? <TournamentCreateForm creating={creating} onCreate={next => { void createChampionship(next); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
-      <TournamentDetailHeader deleteBlocked={draft.published && (enrollmentLoading || enrollmentError || enrollmentRows?.id !== draft.id || enrollmentRows.rows.some(row => row.status === 'ACTIVE' || row.status === 'WAITLISTED'))} draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} blocked={editingConfig || pending || participantSaving || !catalogAvailable.current || !draft.id || unavailable.current.has(draft.id)} onBack={async () => { if (pending || savingRef.current || creatingRef.current) return; if (configChanged) { const result = await Swal.fire({ icon: 'warning', title: '¿Descartar cambios?', text: 'Los cambios sin guardar se perderán.', showCancelButton: true, confirmButtonText: 'Descartar cambios', cancelButtonText: 'Continuar editando', focusCancel: true }); if (!result.isConfirmed) return; } setEditingConfig(false); setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { if (!pending && !savingRef.current && catalogAvailable.current && draft.id && !unavailable.current.has(draft.id)) setRenameTitle(true); }} onSchedule={() => { if (pending || savingRef.current) return; setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
+    {screen === 'list' ? <TournamentList catalog={statusCatalog} finishedTab={finishedTab} setFinishedTab={setFinishedTab} onNew={() => resetForm(true)} onOpen={openChampionship} /> : screen === 'new' ? <TournamentCreateForm creating={creating} onCreate={next => { void createChampionship(next); }} onCancel={() => resetForm(false)} action={action} /> : draft && <>
+      <TournamentDetailHeader deleteBlocked={draft.published && (enrollmentLoading || enrollmentError || !enrollmentRows || enrollmentRows.id !== draft.id || enrollmentRows.rows.some(row => row.status === 'ACTIVE' || row.status === 'WAITLISTED'))} draft={draft} matchCount={matches.length} status={tournamentStatus(draft, plans)} finished={!!finished} replacing={!!replacement} blocked={editingConfig || pending || participantSaving || !catalogAvailable.current || !draft.id || unavailable.current.has(draft.id)} onBack={async () => { if (pending || savingRef.current || creatingRef.current) return; if (configChanged) { const result = await Swal.fire({ icon: 'warning', title: '¿Descartar cambios?', text: 'Los cambios sin guardar se perderán.', showCancelButton: true, confirmButtonText: 'Descartar cambios', cancelButtonText: 'Continuar editando', focusCancel: true }); if (!result.isConfirmed) return; } setEditingConfig(false); setReplacement(null); setFinishedTab(!!finished); setScreen('list'); }} onRename={() => { if (!pending && !savingRef.current && catalogAvailable.current && draft.id && !unavailable.current.has(draft.id)) setRenameTitle(true); }} onSchedule={() => { if (pending || savingRef.current) return; setOrigin(draft.id ?? 'local'); setShowSchedule(true); }} onDelete={async () => {
           if (pending || savingRef.current || creatingRef.current) return;
           if (!draft.id || !catalogAvailable.current || unavailable.current.has(draft.id)) {
             void Swal.fire({ icon: 'warning', title: 'Servidor no disponible', text: 'Recarga el módulo antes de eliminar.' }); return;
@@ -367,13 +394,6 @@ export default function AdminTournaments() {
           }
           action(() => { void persistChampionship(drawChampionship(draft), false, 'Generando cuadro…'); });
         }} />
-      <div className="ap-tabs ctq-tournaments-tabs" role="group" aria-label="Vistas del campeonato">
-        <button type="button" disabled={pending || participantSaving || editingConfig} aria-pressed={view === 'summary'} onClick={() => setView('summary')}>Resumen</button>
-        <button type="button" disabled={pending || participantSaving || editingConfig} aria-pressed={view === 'config'} onClick={() => { setView('config'); setEditingConfig(!draft.published && !draft.drawn && !draft.participantsFinalizedAt && !draft.registrationClosedAt && catalogAvailable.current && !!draft.id && !unavailable.current.has(draft.id)); }}>Configuración</button>
-        <button type="button" disabled={pending || participantSaving || editingConfig} aria-pressed={view === 'registration'} onClick={() => setView('registration')}>Inscripciones</button>
-        <button type="button" disabled={editingConfig} aria-pressed={view === 'players'} onClick={() => setView('players')}>{draft.modality === 'TEAMS' || draft.teamFormat ? 'Equipos' : draft.modality === 'DOUBLES' || draft.doubles ? 'Parejas' : 'Jugadores'}</button>
-        <button type="button" disabled={pending || participantSaving || editingConfig || !draft.slots.length} aria-pressed={view === 'matches'} onClick={() => setView('matches')}>{draft.drawn ? 'Cuadro' : draft.teamFormat ? 'Series' : 'Partidos'}</button>
-      </div>
       {view === 'summary' && <section className="ctq-create-section" aria-label="Resumen del campeonato">
         <h3>Resumen administrativo</h3>
         <dl className="ctq-detail-metrics">
@@ -424,23 +444,24 @@ export default function AdminTournaments() {
       {view === 'registration' && !draft.published && <section className="ctq-create-section"><h3>Inscripciones</h3><p>Configura las fechas, valores y medios de pago antes de publicar el campeonato.</p></section>}
       {view === 'registration' && !draft.published && !editingConfig && <button type="button" className="ap-primary" disabled={saving || pending || publicationErrors.length > 0 || !catalogAvailable.current} onClick={() => void publishCurrent()}>Publicar campeonato</button>}
       {view === 'config' && editingConfig && <TournamentCreateForm key={`${draft.id}:${configVersion}`} initial={draft} onChanges={setConfigChanged} onCreate={next => void createChampionship(next)} onCancel={() => { setConfigVersion(v => v + 1); setEditingConfig(false); setView('summary'); }} action={action} creating={creating} />}
-      {view === 'registration' && !draft.drawn && draft.published && <section className="ctq-create-section" aria-label="Inscripciones">
+      {((view === 'registration' && !draft.drawn) || view === 'payments') && draft.published && <section className="ctq-create-section ctq-enrollment-section" aria-label={view === 'payments' ? 'Pagos' : 'Inscripciones'}>
+        <h3>{view === 'payments' ? 'Pagos del campeonato' : 'Inscripciones'}</h3>
         <p>Período: {registrationDateLabel(draft.registration?.opensAt)} — {registrationDateLabel(draft.registration?.closesAt)}</p>
         {draft.registrationClosedAt && <p>{draft.participantsFinalizedAt ? 'Nómina definitiva cerrada.' : 'Inscripciones cerradas. Continúa la resolución de pagos y lista de espera.'}</p>}
         {registrationSummary && registrationSummary.id === draft.id && <dl className="ctq-detail-metrics" aria-live="polite"><div><dt>Cupos disponibles</dt><dd>{registrationSummary.available}</dd></div><div><dt>Confirmados</dt><dd>{registrationSummary.confirmed}</dd></div><div><dt>Pagos pendientes</dt><dd>{registrationSummary.pending}</dd></div><div><dt>Lista de espera</dt><dd>{registrationSummary.waiting}</dd></div></dl>}
         <div className="ctq-enrollment-toolbar">
-          <h4>Listado de inscritos</h4>
-          <button className="ap-primary" type="button" disabled={!registrationAvailable(draft) || enrollmentLoading || enrollmentError || enrollmentRows?.id !== draft.id || saving} onClick={() => setShowEnrollment(true)}>Inscribir {draft.teamFormat ? "equipo" : draft.doubles ? "pareja" : "jugador"}</button>
+          <h4>{view === 'payments' ? 'Movimientos de inscripción' : 'Listado de inscritos'}</h4>
+          {view === 'payments' ? <label className="ctq-payment-filter">Estado <select value={paymentFilter} onChange={e => setPaymentFilter(e.target.value)}><option value="all">Todos</option><option value="PENDING">Pendientes</option><option value="CONFIRMED">Pagados</option><option value="REVIEW_REQUIRED">En revisión</option><option value="REVERSED">Revertidos</option></select></label> : <button className="ap-primary" type="button" disabled={!registrationAvailable(draft) || enrollmentLoading || enrollmentError || enrollmentRows?.id !== draft.id || saving} onClick={() => setShowEnrollment(true)}>Inscribir {draft.teamFormat ? "equipo" : draft.doubles ? "pareja" : "jugador"}</button>}
 
         </div>
         {enrollmentLoading && <p role="status">Consultando inscripciones…</p>}
         {enrollmentError && <p role="alert">No se pudieron consultar las inscripciones. <button type="button" onClick={() => setEnrollmentRefresh(value => value + 1)}>Reintentar</button></p>}
-        {enrollmentRows?.id === draft.id && (enrollmentRows.rows.length === 0 ? <p className="ctq-enrollment-empty" role="status">Todavía no hay inscritos.</p> :
+        {enrollmentRows?.id === draft.id && (visibleEnrollments.length === 0 ? <p className="ctq-enrollment-empty" role="status">{view === 'payments' ? 'No hay pagos para este filtro.' : 'Todavía no hay inscritos.'}</p> :
           <div style={{ overflowX: 'auto' }}><table className="ap-table ctq-enrollment-table"><thead><tr><th>Participantes</th><th>Pago</th><th>Medio de pago</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-            {enrollmentRows.rows.map(row => <tr key={row._id}><td><div className="ctq-enrollment-person"><span className="ctq-enrollment-avatar" aria-hidden="true">{(row.teamName || row.participants[0]?.name || '?').trim().split(/\s+/).slice(0,2).map(word => word[0]).join('').toUpperCase()}</span><div>{row.teamName ? row.teamName + ' · ' : ''}{row.participants.map(player => player.name).join(', ')}<small>{row.participants.map((player, index) => { const rank = findClubRanking(clubRanking, player); return <span key={index} style={{ display: 'block' }}>{row.participants.length > 1 ? player.name + ' · ' : ''}{player.category ? 'Categoría ' + player.category : 'Sin categoría'}{rank ? ' · Ranking #' + rank.rank : clubRanking ? ' · Sin ranking CTQ' : rankingFailed ? ' · Ranking no disponible' : ''}</span>; })}</small></div></div></td>
-              <td><span className={'ctq-enrollment-payment ctq-payment-' + row.payment.status.toLowerCase()}>{({ PENDING: 'Pendiente', CONFIRMED: 'Pagado', REVIEW_REQUIRED: 'En revisión', REVERSED: 'Revertido' } as Record<string, string>)[row.payment.status] ?? row.payment.status}</span><small className="ctq-enrollment-price">{new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(row.payment.amount)}</small></td>
+            {visibleEnrollments.map(row => <tr key={row._id}><td><div className="ctq-enrollment-person"><span className="ctq-enrollment-avatar" aria-hidden="true">{(row.teamName || row.participants[0]?.name || '?').trim().split(/\s+/).slice(0,2).map(word => word[0]).join('').toUpperCase()}</span><div>{row.teamName ? row.teamName + ' · ' : ''}{row.participants.map(player => player.name).join(', ')}<small>{row.participants.map((player, index) => { const rank = findClubRanking(clubRanking, player); return <span key={index} style={{ display: 'block' }}>{row.participants.length > 1 ? player.name + ' · ' : ''}{player.category ? 'Categoría ' + player.category : 'Sin categoría'}{rank ? ' · Ranking #' + rank.rank : clubRanking ? ' · Sin ranking CTQ' : rankingFailed ? ' · Ranking no disponible' : ''}</span>; })}</small></div></div></td>
+              <td><span className={'ctq-enrollment-payment ctq-payment-' + adminPaymentStatus(row.payment).toLowerCase()}>{({ PENDING: 'Pendiente', CONFIRMED: 'Pagado', REVIEW_REQUIRED: 'En revisión', REVERSED: 'Revertido' } as Record<string, string>)[adminPaymentStatus(row.payment)] ?? row.payment.status}</span>{row.payment.method === 'BANK_TRANSFER' && row.payment.bankReference && row.payment.status === 'PENDING' && <small>Transferencia informada</small>}<small className="ctq-enrollment-price">{new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(row.payment.amount)}</small></td>
               <td>{row.payment.method === 'BANK_TRANSFER' ? 'Transferencia' : row.payment.method === 'MERCADO_PAGO' ? 'Mercado Pago' : '—'}</td>
-              <td>{{ ACTIVE: 'Activa', WAITLISTED: 'Lista de espera', CANCELLED: 'Cancelada', EXPIRED: 'Expirada' }[row.status]}</td><td><div className="ctq-enrollment-actions"><button className="ctq-enrollment-edit" aria-label="Gestionar pago" title="Gestionar pago" type="button" disabled={enrollmentLoading || saving || !!draft.participantsFinalizedAt || row.status !== 'ACTIVE' || row.payment.amount <= 0 || !['PENDING','CONFIRMED'].includes(row.payment.status)} onClick={() => setPaymentEdit(row)}><FontAwesomeIcon icon={faPen} /></button><button className="ctq-enrollment-edit ctq-enrollment-cancel" type="button" title="Cancelar inscripción" aria-label={'Cancelar inscripción de ' + row.participants.map(p => p.name).join(', ')} disabled={draft.drawn || enrollmentLoading || saving || pending || !['ACTIVE','WAITLISTED'].includes(row.status)} onClick={async () => {
+              <td>{{ ACTIVE: 'Activa', WAITLISTED: 'Lista de espera', CANCELLED: 'Cancelada', EXPIRED: 'Expirada' }[row.status]}</td><td><div className="ctq-enrollment-actions"><button className="ctq-enrollment-edit" aria-label="Gestionar pago" title="Gestionar pago" type="button" disabled={enrollmentLoading || saving || !!draft.participantsFinalizedAt || row.status !== 'ACTIVE' || row.payment.amount <= 0 || !['PENDING','CONFIRMED'].includes(row.payment.status)} onClick={() => setPaymentEdit(row)}><FontAwesomeIcon icon={faPen} /></button>{view === 'registration' && <button className="ctq-enrollment-edit ctq-enrollment-cancel" type="button" title="Cancelar inscripción" aria-label={'Cancelar inscripción de ' + row.participants.map(p => p.name).join(', ')} disabled={draft.drawn || enrollmentLoading || saving || pending || !['ACTIVE','WAITLISTED'].includes(row.status)} onClick={async () => {
                 if (!draft.id || draft.drawn || savingRef.current || !['ACTIVE','WAITLISTED'].includes(row.status)) return;
                 const answer = await Swal.fire({ icon: 'warning', title: '¿Cancelar inscripción?', text: 'Se liberará el cupo si corresponde. No se realizará una devolución automática.' + (draft.participantsFinalizedAt ? ' La nómina definitiva se reabrirá.' : ''), showCancelButton: true, confirmButtonText: 'Cancelar inscripción', cancelButtonText: 'Volver', focusCancel: true });
                 if (!answer.isConfirmed || savingRef.current) return;
@@ -458,11 +479,11 @@ export default function AdminTournaments() {
                   unavailable.current.add(draft.id);
                   await Swal.fire({ icon: 'warning', title: 'Revisa la cancelación', text: (cause instanceof Error ? cause.message : 'No se confirmó la operación.') + ' Vuelve a ingresar al módulo para recuperar el estado vigente.' });
                 } finally { savingRef.current = false; setSaving(false); setEnrollmentRefresh(value => value + 1); }
-              }}><FontAwesomeIcon icon={faTrash} /></button></div></td></tr>)}
+              }}><FontAwesomeIcon icon={faTrash} /></button>}</div></td></tr>)}
           </tbody></table></div>)}
         {paymentEdit && draft.id && <EnrollmentPaymentDialog key={paymentEdit._id} tournamentId={draft.id} row={paymentEdit} close={() => setPaymentEdit(null)} saved={() => { setPaymentEdit(null); setEnrollmentRefresh(value => value + 1); }} />}
-        {showEnrollment && enrollmentRows?.id === draft.id && <AdminEnrollmentDialog draft={draft} rows={enrollmentRows.rows} close={() => setShowEnrollment(false)} saved={() => { setShowEnrollment(false); setEnrollmentRefresh(value => value + 1); }} />}
-        {!draft.participantsFinalizedAt && <button className="ctq-enrollment-close" type="button" disabled={enrollmentLoading || enrollmentError || pending || participantSaving || !draft.id || unavailable.current.has(draft.id)} onClick={async () => {
+        {showEnrollment && enrollmentRows && enrollmentRows.id === draft.id && <AdminEnrollmentDialog draft={draft} rows={enrollmentRows.rows} close={() => setShowEnrollment(false)} saved={() => { setShowEnrollment(false); setEnrollmentRefresh(value => value + 1); }} />}
+        {view === 'registration' && !draft.participantsFinalizedAt && <button className="ctq-enrollment-close" type="button" disabled={enrollmentLoading || enrollmentError || pending || participantSaving || !draft.id || unavailable.current.has(draft.id)} onClick={async () => {
           if (!draft.id || savingRef.current || !catalogAvailable.current) return;
           savingRef.current = true;
           try {
@@ -481,7 +502,7 @@ export default function AdminTournaments() {
             await Swal.fire({ icon: 'warning', title: 'Cierre no confirmado', text: 'Vuelve a ingresar al módulo para recuperar el estado del servidor antes de reintentar.' });
           } finally { savingRef.current = false; setSaving(false); }
         }}>{draft.registrationClosedAt ? 'Consultar resumen actualizado' : 'Cerrar inscripciones'}</button>}
-        {draft.registrationClosedAt && !draft.participantsFinalizedAt && <button type="button" className="ap-primary" disabled={pending || participantSaving || !draft.id || unavailable.current.has(draft.id) || !registrationSummary || registrationSummary.id !== draft.id || registrationSummary.pending > 0 || registrationSummary.confirmed < 2 || (registrationSummary.available > 0 && registrationSummary.waiting > 0)} onClick={async () => {
+        {view === 'registration' && draft.registrationClosedAt && !draft.participantsFinalizedAt && <button type="button" className="ap-primary" disabled={pending || participantSaving || !draft.id || unavailable.current.has(draft.id) || !registrationSummary || registrationSummary.id !== draft.id || registrationSummary.pending > 0 || registrationSummary.confirmed < 2 || (registrationSummary.available > 0 && registrationSummary.waiting > 0)} onClick={async () => {
           if (!draft.id || savingRef.current || !catalogAvailable.current) return;
           savingRef.current = true;
           try {
@@ -506,7 +527,7 @@ export default function AdminTournaments() {
           const config = positionsFromRoster(rows, modality, draft.category ?? '', draft.format, groups, qualifiers, bestNext, draft.teamFormat?.rosterSize);
           void persistChampionship({ ...draft, groups: config.groups, qualifiers: config.qualifiers, bestNext: config.bestNext, slots: config.slots, doubles: modality === 'DOUBLES', pairNamesInitialized: modality === 'DOUBLES', teamSeedsInitialized: modality === 'TEAMS' });
         })} />}
-        {view === 'players' && draft.published && !draft.drawn && !draft.slots.length && !draft.participantsFinalizedAt && <TournamentSportRoster rows={enrollmentRows?.id === draft.id ? enrollmentRows?.rows ?? [] : []} capacity={draft.capacity} ranking={clubRanking} rankingFailed={rankingFailed} loading={enrollmentLoading} failed={enrollmentError} finalized={!!draft.participantsFinalizedAt} />}
+        {view === 'players' && draft.published && !draft.drawn && !draft.slots.length && !draft.participantsFinalizedAt && <TournamentSportRoster rows={enrollmentRows?.id === draft.id ? enrollmentRows?.rows ?? [] : []} capacity={draft.capacity ?? 0} ranking={clubRanking} rankingFailed={rankingFailed} loading={enrollmentLoading} failed={enrollmentError} finalized={!!draft.participantsFinalizedAt} />}
         {view === 'players' && !!draft.slots.length && <><div className="ctq-participant-save" aria-live="polite">{pending ? <><span>{participantSaving ? 'Guardando participantes…' : 'Cambios sin guardar. Guarda o descarta antes de salir o sortear.'}</span><button type="button" disabled={participantSaving} onClick={() => setParticipantEdit(null)}>Descartar cambios</button><button type="button" className="ap-primary" disabled={participantSaving} onClick={() => { if (participantEdit) void persistChampionship(participantEdit, true); }}>Guardar participantes</button></> : <span>Participantes guardados</span>}</div><fieldset className="ctq-participant-edit" disabled={participantSaving}><TournamentParticipants ranking={clubRanking} enrollments={enrollmentRows?.id === draft.id ? enrollmentRows?.rows ?? [] : []} draft={participantEdit ?? draft} save={next => { if (!savingRef.current) setParticipantEdit(next); }} action={action} played={played} replacing={!!replacement} onRename={(index, player) => { setReplacement({ mode: 'rename', index, player, reason: '' }); }} onReplace={index => { setReplacement({ mode: 'alternate', index, player: blank(), reason: '' }); }} /></fieldset></>}
         {view === 'matches' && draft.drawn && <TournamentFixture {...draft} drawId={draft.id ?? 'local'} assignments={turnsForDraw(plans,draft.id ?? 'local')}
           onDecision={decision => recordDecision(draft,decision)}
@@ -534,6 +555,7 @@ export default function AdminTournaments() {
       </li>)}</ul></section>}
     </>}
     </>)}
+    </div>
   </main>;
 }
 

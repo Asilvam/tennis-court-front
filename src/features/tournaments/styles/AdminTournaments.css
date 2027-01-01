@@ -473,3 +473,65 @@ body:has(.ctq-tournaments) .swal2-popup button:focus-visible {
 .ctq-poster-editor input[type=file] { max-width:100%; }
 .ctq-poster-preview { display:block; width:min(100%,220px); max-height:220px; object-fit:contain; border-radius:6px; }
 .ctq-poster-editor > a { color:var(--ctq-accent); }
+
+/* CTQ tournament workspace: scoped to the module, not the rest of the club. */
+.ctq-tournaments.admin-membership-payments {
+  width:min(100%,1440px); max-width:none; display:grid; grid-template-columns:230px minmax(0,1fr);
+  gap:0; align-items:start; padding:20px var(--ctq-page-gutter) 36px;
+}
+.ctq-workspace-sidebar {
+  position:sticky; top:12px; min-width:0; background:#07152a; padding:20px 14px;
+  border:1px solid #263d56; border-radius:14px 0 0 14px; color:#f8fafc;
+}
+.ctq-workspace-brand {display:flex; align-items:center; gap:10px; margin:0 4px 22px;}
+.ctq-workspace-brand > span {display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:9px;background:#f4e85a;color:#07152a;font-weight:800;}
+.ctq-workspace-brand strong,.ctq-workspace-brand small {display:block;}
+.ctq-workspace-brand small {color:#a9bccf;font-size:12px;margin-top:3px;}
+.ctq-workspace-nav {display:grid;gap:4px;}
+.ctq-tournaments .ctq-workspace-nav button {justify-content:flex-start;text-align:left;min-width:0;border:0;border-radius:7px;padding:10px 12px;color:#c9d7e5;}
+.ctq-workspace-nav button svg {width:17px;flex:none;}
+.ctq-tournaments .ctq-workspace-nav button[aria-pressed=true] {background:#193750;color:#f4e85a;font-weight:600;}
+.ctq-workspace-selector {display:grid;gap:8px;color:#a9bccf;font-size:12px;margin:20px 4px 12px;}
+.ctq-workspace-selector select {display:block;width:100%;min-width:0;height:44px;background:#142b43;color:#f8fafc;border:1px solid #37536d;border-radius:7px;padding:8px;font:inherit;}
+.ctq-workspace-content {min-width:0;min-height:590px;background:#10233d;border-radius:0 14px 14px 14px;padding:24px;overflow-wrap:anywhere;}
+.ctq-workspace-heading {display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px;}
+.ctq-workspace-heading h1 {font-size:clamp(24px,3vw,30px);line-height:1.2;margin:0;}
+.ctq-workspace-heading p {font-size:13px;color:var(--ctq-text-muted);margin:0 0 6px;}
+.ctq-workspace-light {--ctq-text:#172b43;--ctq-text-muted:#596c80;--ctq-border-soft:#dce4ec;--ctq-accent:#17688c;background:#f4f7fa;color:var(--ctq-text);}
+.ctq-workspace-light :is(.ctq-catalog-search,.ctq-catalog-count,.ctq-catalog-meta) {color:var(--ctq-text-muted);}
+.ctq-workspace-light .ctq-detail-metrics {grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px;}
+.ctq-workspace-light .ctq-detail-metrics > div,.ctq-workspace-light .ctq-detail-info,.ctq-workspace-light .ctq-catalog .ctq-catalog-cards > li,.ctq-workspace-light .ctq-enrollment-section {background:#fff;border:1px solid #dce4ec;border-radius:12px;box-shadow:0 2px 5px rgb(7 21 42 / 4%);}
+.ctq-workspace-light .ctq-tournaments-status {background:#e6f3fa;color:#17688c;margin-left:0;border-radius:20px;padding:4px 9px;}
+.ctq-workspace-light .ctq-catalog-search input {color:#172b43;background:#fff;border:1px solid #dce4ec;border-radius:7px;padding:8px 12px;}
+.ctq-workspace-light .ctq-catalog .ctq-catalog-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;}
+.ctq-workspace-light .ctq-catalog .ctq-catalog-cards > li {margin:0;min-width:0;}
+.ctq-catalog-cards .ctq-tournaments-bar {height:100%;padding:0;flex-direction:column;align-items:stretch;}
+.ctq-catalog-cards .ctq-tournaments-summary {flex:1 1 auto;}
+.ctq-catalog-card-data {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0;}
+.ctq-catalog-card-data dt {font-size:12px;color:var(--ctq-text-muted);}
+.ctq-catalog-card-data dd {margin:4px 0 0;font-weight:600;}
+.ctq-workspace-light .ctq-catalog-open {width:100%;justify-content:center;background:#0a2344;color:#fff;border-color:#0a2344;}
+.ctq-workspace-light .ctq-detail-delete {color:#a1262c;}
+.ctq-workspace-light .ctq-enrollment-section {padding:18px;margin-top:20px;}
+.ctq-workspace-light .ctq-enrollment-table th {color:#52667b;background:#f4f7fa;}
+.ctq-workspace-light .ctq-enrollment-table td {color:#172b43;}
+.ctq-workspace-light .ctq-enrollment-table .ctq-enrollment-edit {color:#17688c;}
+.ctq-workspace-light .ctq-enrollment-table .ctq-enrollment-cancel {color:#a1262c;}
+.ctq-workspace-light .ctq-payment-confirmed {color:#087c56;}
+.ctq-workspace-light .ctq-payment-pending,.ctq-workspace-light .ctq-payment-review_required {color:#8b590c;}
+.ctq-workspace-light .ctq-payment-reversed {color:#a1262c;}
+.ctq-payment-filter {display:flex;align-items:center;gap:8px;color:var(--ctq-text-muted);}
+.ctq-payment-filter select {display:block;max-width:180px;padding:8px;border:1px solid #dce4ec;border-radius:6px;background:white;color:#172b43;font:inherit;}
+.ctq-bank-reference {display:grid;gap:6px;overflow-wrap:anywhere;padding:12px;border:1px solid #425670;border-radius:8px;color:#b6c3d3;margin-bottom:16px;}
+/* Native dialogs keep the club's existing dark control palette. */
+.ctq-workspace-light dialog {--ctq-text:#f8fafc;--ctq-text-muted:#b6c3d3;--ctq-border-soft:#425670;--ctq-accent:#7dd3fc;}
+@media(max-width:900px) {
+  .ctq-tournaments.admin-membership-payments {grid-template-columns:minmax(0,1fr);padding:12px var(--ctq-page-gutter) 28px;}
+  .ctq-workspace-sidebar {position:static;border-radius:12px 12px 0 0;padding:12px;}
+  .ctq-workspace-brand {margin:0 0 10px;}
+  .ctq-workspace-nav {display:flex;flex-wrap:wrap;gap:5px;}
+  .ctq-workspace-selector {margin:12px 0 8px;}
+  .ctq-workspace-nav button {flex:1 1 auto;}
+  .ctq-workspace-content {border-radius:0 0 12px 12px;padding:16px;}
+}
+@media(max-width:500px) {.ctq-workspace-light .ctq-enrollment-section{padding:12px}.ctq-workspace-content{padding:12px}.ctq-workspace-brand > span{width:38px;height:38px}.ctq-tournaments .ctq-workspace-nav button{font-size:13px;padding:8px;}}
