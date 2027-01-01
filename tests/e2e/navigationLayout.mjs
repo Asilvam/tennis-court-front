@@ -36,7 +36,7 @@ try {
         if (url.origin === api) {
           const headers = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'Authorization,Content-Type', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
           if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-          if (request.method() === 'GET' && url.pathname.endsWith('/news-ctq')) return route.fulfill({ headers, json: [] });
+          if (request.method() === 'GET' && url.pathname.endsWith('/news-ctq/ticker')) return route.fulfill({ headers, json: { publicaciones: [] } });
           if (url.pathname.endsWith('/me/access')) return route.fulfill({ headers, json: { role: 'admin', name: 'Administrador fixture', financiallyRestricted: false } });
           unexpected.push(`${request.method()} ${url.pathname}`); return route.abort();
         }

@@ -36,9 +36,8 @@ export async function listTournaments(signal?: AbortSignal): Promise<Draft[]> {
     { headers: { Authorization: `Bearer ${getTokenFromLocalStorage()}` }, signal },
   );
   return data.flatMap(row => {
-    const state = row.sportState;
+    const { _id, bestNext, sportState: state, ...config } = row;
     if (!state?.data) throw Error('Existe un campeonato sin estado deportivo inicial. Se requiere revisión del servidor.');
-    const { _id, bestNext, sportState: _sportState, ...config } = row;
     return [{ ...config, ...state.data, id: _id, doubles: config.modality === 'DOUBLES', bestNext: state.data.bestNext ?? bestNext > 0, sportRevision: state.revision }];
   });
 }

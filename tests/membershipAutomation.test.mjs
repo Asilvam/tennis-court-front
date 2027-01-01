@@ -34,9 +34,10 @@ const change = async (setting, enabled) => { control(setting).props.onChange({ t
 beforeEach(() => {
   h = { states: [], refs: [], effects: [], cleanups: [], gets: [], posts: [], dialogs: [], confirmed: true,
     server: { generationEnabled: true, autoBlockEnabled: false, terminationEnabled: true, migrationReviewed: true, revision: 'a'.repeat(64) } };
+  globalThis.window = new EventTarget();
   globalThis.__automation = h; render();
 });
-afterEach(() => { for (const cleanup of h.cleanups) cleanup?.(); delete globalThis.__automation; });
+afterEach(() => { for (const cleanup of h.cleanups) cleanup?.(); delete globalThis.__automation; delete globalThis.window; });
 
 test('initial render disables controls until a read-only authenticated fetch completes', async () => {
   assert.equal(control('generation').props.disabled, true);

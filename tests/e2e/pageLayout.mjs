@@ -64,7 +64,8 @@ try {
           if (path === '/auth/checkBlocked') return respond({ blocked: false });
           if (path === '/membership-billing/me/dues') return respond({ ...billing, currentPeriod: '2026-10', access: { mpEnabled: false, financiallyRestricted: false, reason: null } });
           if (method !== 'GET') { unexpected.push(`${method} ${path}`); return route.abort(); }
-          if (path === '/news-ctq' || path === '/match-ranking') return respond([]);
+          if (path === '/news-ctq/ticker') return respond({ publicaciones: [] });
+          if (path === '/match-ranking') return respond([]);
           if (path === '/register/booking-players') return respond([{ id: '000000000000000000000002', name: 'Otro Socio Nombre Completo' }]);
           if (path === '/register') return respond([{ ...member, namePlayer: name, statePlayer: true, emailVerified: true, updatePayment: true, partnerType: 'Titular', titularId: null, role: 'user', cellular: '+56912345678' }]);
           if (path.includes('/register/profile/')) return respond({ namePlayer: name, email, category: 'Tercera', points: 1635, imageUrlProfile: variant === 'empty' ? undefined : '/images/avatar-fantasma.png' });

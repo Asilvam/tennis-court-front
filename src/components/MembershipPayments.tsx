@@ -7,11 +7,11 @@ import { faArrowLeft, faArrowRight, faCreditCard, faCheckCircle } from '@fortawe
 import { useAuth } from './useAuth';
 import { LoadingSpinner } from './LoadingSpinner';
 import { MembershipBillingSelect } from './MembershipBillingSelect';
-import { BillingContext, BillingPayment, billingMoney, billingPeriodLabel, billingToday, mandatoryFamilyDueIds, paymentMethodLabel, paymentStatusLabel, selectedDuesTotal } from '../utils/membershipPayments';
-import { legacyMembershipReturn, memberCheckoutIdentity, MemberPaymentState, MembershipAccess, membershipReference, safeMembershipCheckoutUrl, selectableMemberDues } from '../utils/memberPayments';
+import { BillingContext, BillingPayment, billingMoney, billingPeriodLabel, billingToday, paymentMethodLabel, paymentStatusLabel, selectedDuesTotal } from '../utils/membershipPayments';
+import { canChangeCheckout, closedCheckoutMatches, legacyMembershipReturn, matchesCheckout, memberCheckoutIdentity, MemberPaymentState, MembershipAccess, membershipReference, paymentPeriods, safeMembershipCheckoutUrl, selectableMemberDues } from '../utils/memberPayments';
 import '../styles/MembershipPayments.css';
 
-interface PortalContext extends BillingContext { access: MembershipAccess; currentPeriod: string }
+interface PortalContext extends BillingContext { access: MembershipAccess; currentPeriod: string; advanceBlocked?: boolean }
 interface History { items: BillingPayment[]; total: number; pageSize: number }
 const api = `${import.meta.env.VITE_API_URL}/membership-billing`;
 const canPay = (context: PortalContext) => context.access.canPay ?? (
@@ -41,6 +41,7 @@ function MembershipPaymentsPortal() {
   const [context, setContext] = useState<PortalContext | null>(null);
   const [tab, setTab] = useState('dues');
   const [beneficiary, setBeneficiary] = useState('');
+  const [payThrough, setPayThrough] = useState('');
   const [page, setPage] = useState(1);
   const [history, setHistory] = useState<History>({ items: [], total: 0, pageSize: 20 });
   const [payment, setPayment] = useState<MemberPaymentState | null>(null);
@@ -87,18 +88,19 @@ function MembershipPaymentsPortal() {
   }, [busy, loading, loadHome, loadHistory, tab]);
 
   useEffect(() => {
-    if (!reference || !context?.access.mpEnabled) return;
+    if (busy || !reference || !context?.access.mpEnabled) return;
     let active = true;
     const read = async () => {
       try {
         const { data } = await axios.get<MemberPaymentState>(`${api}/payments/${reference}`, { headers: headers(), timeout: 15000 });
-        if (!active) return;
+        if (!active || checkoutLock.current || data.reference !== reference) return;
         setPayment(data);
         if (['CONFIRMED', 'CANCELLED', 'REJECTED'].includes(data.status)) {
           requestIdentity.current = undefined;
           sessionStorage.removeItem(`${storageKey}:identity`);
         }
         if (data.status === 'CONFIRMED' && currentStatus.current !== 'CONFIRMED') {
+          setPayThrough('');
           currentStatus.current = data.status;
           await loadHome();
           window.dispatchEvent(new Event('focus'));
@@ -110,7 +112,7 @@ function MembershipPaymentsPortal() {
     const interval = window.setInterval(() => { if (!['CONFIRMED', 'CANCELLED', 'REJECTED', 'REVIEW_REQUIRED'].includes(currentStatus.current)) void read(); }, 5000);
     void read();
     return () => { active = false; window.clearInterval(interval); };
-  }, [context?.access.mpEnabled, headers, loadHistory, loadHome, reference, storageKey, tab]);
+  }, [busy, context?.access.mpEnabled, headers, loadHistory, loadHome, reference, storageKey, tab]);
 
   const remember = (value: string) => {
     if (!membershipReference(value)) return;
@@ -122,7 +124,45 @@ function MembershipPaymentsPortal() {
   };
   const currentPeriod = context?.currentPeriod || billingToday().slice(0, 7);
   const actorCanPay = context ? canPay(context) : false;
-  const selected = context && actorCanPay ? mandatoryFamilyDueIds(context, currentPeriod) : [];
+  const eligible = context?.members.filter(person => person.active && person.enrolled).map(person => person.id) || [];
+  const open = selectableMemberDues(context?.dues || [], eligible);
+  const periods = paymentPeriods(open, currentPeriod);
+  const pending = payment?.status === 'PENDING' ? payment : null;
+  const requested = pending ? pending.allocations.map(row => row.period).sort().at(-1) : payThrough;
+  const through = requested && periods.includes(requested) ? requested : periods[0] || currentPeriod;
+  const visibleDues = actorCanPay ? open.filter(due => due.period <= through) : open;
+  const selected = actorCanPay ? visibleDues.map(due => due.id) : [];
+  const changePeriod = async (value: string) => {
+    if (busy || checkoutLock.current || value === through) return;
+    if (!pending) return setPayThrough(value);
+    if (!canChangeCheckout(pending) || pending.reference !== reference) return;
+    checkoutLock.current = true;
+    try {
+      const answer = await Swal.fire({
+        icon: 'question', title: 'Cambiar período de pago',
+        text: `Se invalidará el enlace de ${billingMoney(pending.amount)} para pagar hasta ${billingPeriodLabel(value)}. No se realizará ningún cobro ahora.`,
+        showCancelButton: true, confirmButtonText: 'Cambiar período', cancelButtonText: 'Cancelar',
+      });
+      if (!answer.isConfirmed) return;
+      setBusy(true);
+      const { data } = await axios.post(`${api}/payments/${reference}/expire`, {}, { headers: headers(), timeout: 35000 });
+      if (!closedCheckoutMatches(pending, data)) throw new Error('Unverified closure');
+      requestIdentity.current = undefined;
+      currentStatus.current = '';
+      sessionStorage.removeItem(storageKey);
+      sessionStorage.removeItem(`${storageKey}:identity`);
+      setReference('');
+      setPayment(null);
+      setParams(previous => { previous.delete('reference'); return previous; }, { replace: true });
+      setPayThrough(value);
+      await loadHome();
+    } catch (error) {
+      await showError(error);
+    } finally {
+      checkoutLock.current = false;
+      setBusy(false);
+    }
+  };
   const checkout = async () => {
     if (!context || busy || checkoutLock.current || !selected.length || paymentBlocked) return;
     checkoutLock.current = true;
@@ -133,7 +173,14 @@ function MembershipPaymentsPortal() {
     setBusy(true);
     let redirecting = false;
     try {
-      if (resumeUrl && payment?.status === "PENDING" && !payment.providerPaymentId && payment.checkoutStatus === "READY") {
+      if (resumeUrl && pending) {
+        const { data } = await axios.get<MemberPaymentState>(`${api}/payments/${reference}`, { headers: headers(), timeout: 15000 });
+        setPayment(data);
+        if (!canChangeCheckout(data) || data.reference !== reference || data.amount !== total ||
+            !matchesCheckout(visibleDues, data) || data.initPoint !== resumeUrl) {
+          await loadHome();
+          return;
+        }
         window.location.assign(resumeUrl);
         redirecting = true;
         return;
@@ -148,7 +195,7 @@ function MembershipPaymentsPortal() {
       remember(data.reference);
       setPayment(data);
       const url = safeMembershipCheckoutUrl(data.initPoint);
-      if (url && data.status === "PENDING" && !data.providerPaymentId && data.checkoutStatus === "READY") { window.location.assign(url); redirecting = true; }
+      if (url && canChangeCheckout(data) && data.amount === total && matchesCheckout(visibleDues, data)) { window.location.assign(url); redirecting = true; }
       else await Swal.fire({ icon: 'info', title: paymentStatusLabel(data.status), text: 'Consulta este intento antes de iniciar otro pago.', confirmButtonText: 'Aceptar' });
     } catch (error) {
       if (axios.isAxiosError(error) && membershipReference(error.response?.data?.reference)) remember(error.response?.data?.reference);
@@ -157,16 +204,15 @@ function MembershipPaymentsPortal() {
     } finally { checkoutLock.current = false; }
   };
 
-  const eligible = context?.members.filter(person => person.active && person.enrolled).map(person => person.id) || [];
-  const visibleDues = selectableMemberDues(context?.dues || [], eligible, currentPeriod);
   const total = selectedDuesTotal(context?.dues || [], selected);
   const closedAttempt = (status: string) => ["CANCELLED", "REJECTED"].includes(status);
   const historyAttempts = history.items.filter(item => closedAttempt(item.status) || item.status === "PENDING");
   const historyPayments = history.items.filter(item => !closedAttempt(item.status) && item.status !== "PENDING");
   const allMembersReady = !!context?.members.length && context.members.every(person => person.active && person.enrolled);
-  const noPendingDues = allMembersReady && !visibleDues.length && !context?.access.householdHasOverdueDues && !context?.access.financiallyRestricted;
-  const resumeUrl = safeMembershipCheckoutUrl(payment?.initPoint);
-  const paymentBlocked = !!reference && (!payment || (!["CONFIRMED", "CANCELLED", "REJECTED"].includes(payment.status) && !(payment.status === "PENDING" && !payment.providerPaymentId && payment.checkoutStatus === "READY" && resumeUrl)));
+  const noPendingDues = allMembersReady && !context?.advanceBlocked && !visibleDues.length && !context?.access.householdHasOverdueDues && !context?.access.financiallyRestricted;
+  const resumeUrl = pending && pending.reference === reference && pending.amount === total && matchesCheckout(visibleDues, pending)
+    ? safeMembershipCheckoutUrl(pending.initPoint) : null;
+  const paymentBlocked = !!reference && (!payment || (!["CONFIRMED", "CANCELLED", "REJECTED"].includes(payment.status) && !(canChangeCheckout(payment) && resumeUrl)));
   useEffect(() => {
     const reset = () => { setBusy(false); checkoutLock.current = false; };
     window.addEventListener("pageshow", reset);
@@ -182,12 +228,19 @@ function MembershipPaymentsPortal() {
     <div className="mp-tabs" role="tablist" aria-label="Mensualidades"><button role="tab" id="mp-dues-tab" aria-controls="mp-dues-panel" aria-selected={tab === 'dues'} onClick={() => setTab('dues')}>Cuotas</button><button role="tab" id="mp-history-tab" aria-controls="mp-history-panel" aria-selected={tab === 'history'} onClick={() => setTab('history')}>Mi historial de pagos</button></div>
     {loading ? <div className="mp-loading"><LoadingSpinner size={56} /></div> : !context ? <div className="mp-empty"><p>No se pudieron cargar tus mensualidades.</p><button onClick={async () => { setLoading(true); try { await loadHome(); } catch (error) { await showError(error); } finally { setLoading(false); } }}>Reintentar</button></div> : tab === 'dues' ? <section id="mp-dues-panel" role="tabpanel" aria-labelledby="mp-dues-tab">
       {noPendingDues ? <div className="mp-clear-state"><FontAwesomeIcon icon={faCheckCircle} aria-hidden="true" /><h2>No tienes cuotas pendientes</h2><p>Tus mensualidades están al día.</p></div> : <>
+      {actorCanPay && periods.length > 1 && <div className="mp-filters">
+        <MembershipBillingSelect label="Pagar hasta" value={through} disabled={busy || (pending ? !canChangeCheckout(pending) : paymentBlocked)}
+          options={periods.map(value => ({ value, label: billingPeriodLabel(value) }))} onChange={changePeriod} />
+      </div>}
+      {context.advanceBlocked && <p className="mp-empty" role="status">Faltan cuotas por emitir para adelantar otros meses. Consulta con administración.</p>}
       {context.members.map(person => <section className="mp-beneficiary" key={person.id}>
         <h2>{context.members.length > 1 ? person.name : "Mis cuotas"} <small>{person.memberType}</small></h2>
         {!person.active || !person.enrolled ? <p>Requiere revisión administrativa antes de generar cuotas.</p> : <>
           <div className="mp-dues">{visibleDues.filter(due => due.beneficiaryId === person.id).map(due => (
               <div className="mp-due mp-due--readonly" key={due.id}>
-                <span>{billingPeriodLabel(due.period)}{due.pricingMode === 'TEST' && <small className="mp-test">Prueba</small>}</span>
+                <span>{billingPeriodLabel(due.period)}
+                  {due.period > currentPeriod && <small className="mp-test">Anticipada</small>}
+                  {due.pricingMode === 'TEST' && <small className="mp-test">Prueba</small>}</span>
                 <div className="mp-due-amount"><strong>{billingMoney(due.amount)}</strong></div>
               </div>
           ))}</div>
@@ -195,7 +248,7 @@ function MembershipPaymentsPortal() {
         </>}
       </section>)}
       {actorCanPay ? selected.length > 0 && <>
-        <div className="mp-checkout"><div><span>{selected.length} cuotas incluidas en el pago</span><strong>{billingMoney(total)}</strong></div><button className="mp-primary" disabled={busy || paymentBlocked || !selected.length || !context.access.mpEnabled} onClick={checkout}><FontAwesomeIcon icon={faCreditCard} /> Pagar con Mercado Pago</button></div>
+        <div className="mp-checkout"><div aria-live="polite"><span>{selected.length === 1 ? '1 cuota incluida' : selected.length + ' cuotas incluidas'} en el pago</span><strong>{billingMoney(total)}</strong></div><button className="mp-primary" disabled={busy || paymentBlocked || !selected.length || !context.access.mpEnabled} onClick={checkout}><FontAwesomeIcon icon={faCreditCard} /> Pagar con Mercado Pago</button></div>
         {paymentBlocked && payment?.status !== "REVIEW_REQUIRED" && <p className="mp-empty" role="status">Estamos verificando tu operación. No realices otro pago hasta conocer su resultado.</p>}
         {context.access.mpEnabled && <p className="mp-empty">También puedes pagar mediante efectivo, depósito o transferencia.</p>}
         {!context.access.mpEnabled && <p className="mp-empty">El pago en línea aún no está habilitado. Los pagos bancarios se registran con administración.</p>}

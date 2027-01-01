@@ -81,6 +81,8 @@ const Navigation: React.FC = () => {
         { to: '/adminreserves', label: 'Admin reservas', show: tokenExists && isUserRoleAdmin },
         { to: '/adminpayments', label: 'Mensualidades', show: tokenExists && isUserRoleAdmin },
         { to: '/adminchampionships', label: 'Admin campeonatos', show: tokenExists && isUserRoleAdmin },
+        { to: '/adminnews', label: 'Publicaciones CTQ', show: tokenExists && isUserRoleAdmin },
+        { to: '/admincarousel', label: 'Carrusel del inicio', show: tokenExists && isUserRoleAdmin },
         { to: '/multibooking', label: 'Multi-Booking', show: tokenExists && (isUserRoleAdmin || isUserRoleProfesor) },
         { to:'/resetpassword', label: 'Reset Pass', show: tokenExists && isUserRoleAdmin},
     ];
@@ -118,7 +120,7 @@ const Navigation: React.FC = () => {
 
             {/* Dropdown Structure */}
             <ul id="dropdown1" className="dropdown-content ctq-nav__dropdown" hidden={!tokenExists}>
-                {navItems.map(
+                {tokenExists && navItems.map(
                     (item, index) =>
                         item.show && (
                             <li key={index}>

@@ -152,7 +152,7 @@ export function billingPeriodShortLabel(period: string): string {
     timeZone: 'UTC',
   }).formatToParts(new Date(`${period}-01T12:00:00Z`))
     .filter((part) => part.type === 'month' || part.type === 'year')
-    .map((part) => part.value.replace(/\.$/, ''))
+    .map((part) => part.type === 'month' ? part.value.replace(/\.$/, '').slice(0, 3) : part.value)
     .join('-');
 }
 export function toggleDueSelection(

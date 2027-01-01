@@ -541,7 +541,7 @@ const Modal: React.FC<ModalProps> = ({
                         <h3>{title}</h3>
                     </div>
                     <button className="close-button" onClick={() => void closeReservation()} disabled={isSubmitting} aria-busy={closing}>
-                        {closing ? <LoadingSpinner size={24} label="Cerrando reserva" /> : <FontAwesomeIcon icon={faTimes} />}
+                        <FontAwesomeIcon icon={faTimes} />
                     </button>
                 </div>
 

@@ -11,6 +11,8 @@ import './hooks/useUnsavedCategoryChanges';
 import { MembershipSessionBoundary } from './components/MembershipSessionBoundary';
 import { AuthSessionBoundary } from './components/AuthSessionBoundary';
 
+const AdminHomeCarousel = lazy(() => import('./components/AdminHomeCarousel'));
+
 const Login = lazy(() => import('./components/Login.tsx'));
 const Dashboard = lazy(() => import('./components/Dashboard.tsx'));
 const PlayerForm = lazy(() => import('./components/PlayerForm.tsx'));
@@ -34,6 +36,7 @@ const PaymentFailure = lazy(() => import("./pages/payment/PaymentFailure.tsx"));
 const PaymentPending = lazy(() => import("./pages/payment/PaymentPending.tsx"));
 const AdminCategoriesPlayer = lazy(() => import("./components/AdminCategoriesPlayer.tsx"));
 const AdminMembershipPayments = lazy(() => import('./components/AdminMembershipPayments.tsx'));
+const AdminNews = lazy(() => import('./components/AdminNews.tsx'));
 const MembershipPayments = lazy(() => import('./components/MembershipPayments.tsx'));
 const MembershipPaymentReturn = lazy(() => import('./components/MembershipPaymentReturn.tsx'));
 
@@ -80,6 +83,8 @@ const App: React.FC = () => {
                                                         <Route path="/tournaments/return" element={<ProtectedRoute><TournamentPaymentReturn /></ProtectedRoute>} />
                                                         <Route path="/tournaments/:id" element={<MemberTournaments />} />
                                                         <Route path="/adminchampionships" element={<ProtectedRoute adminOnly={true}><AdminTournaments /></ProtectedRoute>} />
+                                                        <Route path="/adminnews" element={<ProtectedRoute adminOnly><AdminNews /></ProtectedRoute>} />
+                                                        <Route path="/admincarousel" element={<ProtectedRoute adminOnly><AdminHomeCarousel /></ProtectedRoute>} />
                                                         <Route path="/adminreserves"
                                                                element={<ProtectedRoute adminOnly={true}><AdminReserves /></ProtectedRoute>} />
                                                         <Route path="/multibooking"
